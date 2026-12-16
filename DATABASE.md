@@ -1,7 +1,7 @@
 # DATABASE.md — Ferreléctricos Costa Azul
 > Documentación de la base de datos en Supabase (PostgreSQL)
 > Proyecto: `qmeegynucijohagywdcr`
-> Última actualización: 2026-12-16 (esquema web preparado, pendiente de aplicar; ver nota 26)
+> Última actualización: 2026-12-16 (esquema web aplicado; ver nota 26)
 
 ---
 
@@ -120,7 +120,7 @@ producto).
 | orden_medida | int4 | YES | — | Orden manual dentro de su grupo de medidas; null = orden automático por tamaño |
 | peso_unitario_g | numeric | YES | — | Peso de una unidad en gramos, solo informativo (vender y contar pesando); null = no se maneja por peso. CHECK: null o > 0 (`productos_peso_unitario_g_check`) |
 | por_completar | boolean | NO | false | Creado con el alta rápida de Nueva venta y le faltan datos. Lo apaga `trg_revisar_por_completar` cuando tiene categoría, familia y un proveedor con costo > 0 (ver nota 19) |
-| web_publicar | boolean | NO | true | Se muestra en la página web. Solo lo cambia un administrador (`trg_proteger_campos_web`). Nota 26, pendiente de aplicar |
+| web_publicar | boolean | NO | true | Se muestra en la página web. Solo lo cambia un administrador (`trg_proteger_campos_web`). Nota 26 |
 | web_nombre | text | YES | — | Nombre para el público, con tildes; null = usa `nombre`. CHECK 1 a 200 caracteres. Nota 26 |
 | web_destacado | boolean | NO | false | Destacado en el inicio de la web. Solo lo cambia un administrador. Nota 26 |
 | created_at / updated_at | timestamptz | NO | now() | |
@@ -146,7 +146,7 @@ cada lado) y `unidad_medida = "<medida> <Unidad>"` (la unidad es la última pala
   sin código (null o en blanco), le asigna el siguiente de su prefijo; al editar sin código conserva el que tenía. Ver
   Notas importantes (Código corto)
 - `fn_proteger_campos_web` (`trg_proteger_campos_web`, BEFORE INSERT o UPDATE de `web_publicar` y `web_destacado`) —
-  solo un administrador publica, saca o destaca un producto en la web (nota 26, pendiente de aplicar)
+  solo un administrador publica, saca o destaca un producto en la web (nota 26)
 - `web_copia.tg_productos` (`trg_web_productos_insert`, `_update`, `_delete`, AFTER por sentencia) — copia al esquema web
   los grupos de medidas tocados; un error de la copia queda en `web_copia.errores` y no frena la operación (nota 26)
 
@@ -800,7 +800,7 @@ Singleton (un solo registro).
 | whatsapp_negocio | varchar | null | |
 | margen_default | numeric | 0.40 | 40% |
 | bonos_ventas | jsonb | `{"equipo": [], "individual": []}` | Topes de bonos por ventas (nota 25) |
-| horario_atencion | text | null | Horario que muestra la página web (nota 26, pendiente de aplicar) |
+| horario_atencion | text | null | Horario que muestra la página web (nota 26) |
 | redes_sociales | jsonb | `{}` | Enlaces a redes que muestra la web, ej. `{"facebook": "https://..."}` (nota 26) |
 | updated_at | timestamptz | now() | |
 
@@ -1131,21 +1131,21 @@ servicios ─────────────────────── 
 
 Desde el 2026-11-18 ninguna política queda "para public": todas son `to authenticated` (antes exigían sesión por dentro).
 
-**Rol anónimo (clave pública).** Hoy (2026-12-16) `anon` conserva los permisos de tabla que Supabase da por defecto
-(leer, agregar, cambiar, borrar y vaciar) en 44 tablas de public; RLS le deja todo vacío porque ninguna política es para
-`anon`. La migración `web_etapa1_esquema_web` (pendiente de aplicar) le quita todo permiso en public y le deja solo la
-lectura del esquema `web`. La prueba `sql/web_prueba_fuga.sql` lo comprueba.
+**Rol anónimo (clave pública).** Desde la migración `web_etapa1_esquema_web` (2026-12-16) `anon` no tiene ningún
+permiso sobre las tablas ni las secuencias de public; solo lee el esquema `web`. Antes conservaba los permisos que
+Supabase da por defecto (leer, agregar, cambiar, borrar y vaciar) en 44 tablas, frenados solo por RLS. La prueba
+`sql/web_prueba_fuga.sql` lo comprueba; en producción pasó el 2026-12-16 (85 de 85 tablas propias cerradas).
 
 **Registro de usuarios.** Todas las políticas de lectura piden solo tener sesión, así que el registro de usuarios nuevos
 de Supabase Auth tiene que estar cerrado (Authentication > Sign In / Providers > "Allow new users to sign up" apagado);
-los empleados entran por invitación. Ver `docs/seguridad-web-etapa-0.md`.
+el dueño lo cerró el 2026-12-16. Los empleados entran por invitación. Ver `docs/seguridad-web-etapa-0.md`.
 
 ---
 
 ## Esquema web (página pública)
 
-> Preparado en `sql/web_etapa1_esquema_web.sql` (2026-12-16). **Pendiente de aplicar** en producción con la aprobación
-> del dueño. Al aplicarlo, quitar esta línea y las marcas "pendiente de aplicar" de este archivo.
+> Migración `web_etapa1_esquema_web`, aplicada en producción el 2026-12-16 (SQL en `sql/web_etapa1_esquema_web.sql`).
+> Falta exponer el esquema en Data API para que la API lo sirva.
 
 Lo único que lee la página web. No tiene vistas ni funciones que apunten a public, para poder moverlo a una base propia
 sin tocar la web. Hay que agregarlo en Supabase a Data API > Exposed schemas; `web_copia` nunca se expone.
@@ -1362,8 +1362,7 @@ Nadie escribe salvo las funciones de `web_copia` (dueño postgres).
     hasta 3 de cada uno; la nómina los sugiere (`src/lib/bonos-ventas.ts`) y el administrador los aprueba antes de
     pagar; se guardan dentro de `nominas.bonificaciones` con su motivo.
 
-26. **Página web: esquema `web` aislado** (migración `web_etapa1_esquema_web`, preparada el 2026-12-16 y **pendiente de
-    aplicar**; SQL en `sql/web_etapa1_esquema_web.sql`). La web lee solo el esquema `web` (ver la sección Esquema web),
+26. **Página web: esquema `web` aislado** (migración `web_etapa1_esquema_web`, aplicada el 2026-12-16; SQL en `sql/web_etapa1_esquema_web.sql`). La web lee solo el esquema `web` (ver la sección Esquema web),
     que llenan en un solo sentido los triggers de `web_copia` y una reconstrucción nocturna. `anon` pierde todo permiso
     sobre las tablas y secuencias de public (y los privilegios por defecto de `postgres` en public dejan de dárselos); los
     de `supabase_admin` no los puede cambiar el dueño del proyecto y la prueba de fuga los informa como aviso. Columnas

@@ -1,7 +1,11 @@
 # Seguridad antes de la página web (etapa 0)
 
 Fecha: 2026-12-16. Revisión de lo que la clave pública de Supabase puede alcanzar hoy y pasos para dejarla limitada al
-esquema `web` antes de construir la página. La revisión se hizo solo leyendo la base de producción; nada se cambió.
+esquema `web` antes de construir la página. La revisión se hizo solo leyendo la base de producción.
+
+**Estado al 2026-12-16.** El dueño cerró el registro de usuarios nuevos (paso 1). La migración del esquema web quedó
+aplicada en producción y la prueba de fuga pasó allí: 85 de 85 tablas propias cerradas para la clave pública, sin
+fallas, solo los avisos de Supabase descritos abajo (paso 2). Quedan los pasos 3 a 6.
 
 ## Lo que se encontró
 
@@ -19,8 +23,8 @@ deja solo la lectura del esquema `web`.
 **El registro de usuarios no se pudo comprobar desde aquí.** Es una opción de Supabase Auth que no está en la base. Si
 está abierto, cualquiera puede crear una cuenta con la clave pública, y como las políticas de lectura piden solo tener
 sesión, esa cuenta leería clientes, costos, créditos y todo lo demás. No hay señales de que haya pasado: hay 6 usuarios,
-todos con su perfil de empleado, ninguno anónimo, y el último se creó el 2026-07-06. Aun así, hay que confirmarlo (paso
-1 de abajo). Por defecto Supabase deja el registro abierto.
+todos con su perfil de empleado, ninguno anónimo, y el último se creó el 2026-07-06. Por defecto Supabase deja el
+registro abierto. El dueño confirmó el 2026-12-16 que lo apagó (paso 1 de abajo).
 
 **Otros hallazgos.**
 
@@ -38,10 +42,10 @@ todos con su perfil de empleado, ninguno anónimo, y el último se creó el 2026
 
 Cada paso lo aprueba el dueño. Ninguno cuesta dinero.
 
-1. **Cerrar el registro de usuarios** (lo hace el dueño en el panel de Supabase): Authentication > Sign In / Providers >
+1. **Cerrar el registro de usuarios** (hecho por el dueño el 2026-12-16, en el panel de Supabase): Authentication > Sign In / Providers >
    apagar "Allow new users to sign up" y guardar. Las invitaciones a empleados siguen funcionando, porque las genera la
    app con la clave secreta. Si estaba encendido, revisar en Authentication > Users que no haya cuentas desconocidas.
-2. **Aplicar la migración** `sql/web_etapa1_esquema_web.sql` en producción (con `apply_migration`, nombre
+2. **Aplicar la migración** (hecho el 2026-12-16, con la aprobación del dueño) `sql/web_etapa1_esquema_web.sql` en producción (con `apply_migration`, nombre
    `web_etapa1_esquema_web`). Después: revisar los avisos de seguridad de Supabase, generar los tipos de TypeScript y
    correr `sql/web_prueba_fuga.sql` en el editor SQL. Debe terminar en "La clave pública no alcanza nada fuera del
    esquema web". Para deshacer, el final del archivo de la migración tiene los pasos.

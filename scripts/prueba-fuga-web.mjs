@@ -36,7 +36,9 @@ const COLUMNAS_PRIVADAS = new Set([
 
 const aqui = dirname(fileURLToPath(import.meta.url))
 const tipos = readFileSync(join(aqui, '..', 'src', 'lib', 'supabase', 'database.types.ts'), 'utf8')
-const bloquePublic = tipos.slice(tipos.indexOf('  public: {'))
+const inicioPublic = tipos.indexOf('  public: {')
+const finPublic = tipos.indexOf('\n  web: {', inicioPublic)
+const bloquePublic = tipos.slice(inicioPublic, finPublic === -1 ? undefined : finPublic)
 const tablas = [...bloquePublic.matchAll(/^ {6}(\w+): \{\r?\n {8}Row: \{/gm)].map((m) => m[1])
 if (tablas.length === 0) {
   console.error('No se encontraron tablas en database.types.ts; revisar el formato del archivo.')

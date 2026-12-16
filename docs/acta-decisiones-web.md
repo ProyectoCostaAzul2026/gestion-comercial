@@ -47,6 +47,13 @@ análisis inicial. Si una decisión cambia, se corrige aquí con la fecha.
     `next-cache-components`, `web-design-guidelines`, `vercel-composition-patterns` y `vercel-react-view-transitions`;
     `deploy-to-vercel` solo con aprobación de cada despliegue.
 
+## Seguridad confirmada
+
+- 2026-12-16: el dueño apagó en Supabase el registro de usuarios nuevos ("Allow new users to sign up"). Los empleados
+  siguen entrando por invitación.
+- 2026-12-16: con la aprobación del dueño se aplicó en producción la migración del esquema web. La prueba de fuga pasó
+  allí sin fallas.
+
 ## Reglas que salen de estas decisiones
 
 - La web nunca lee el esquema `public`. Lee solo el esquema `web`, que se llena en un solo sentido desde el sistema
