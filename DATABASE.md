@@ -1,7 +1,7 @@
 # DATABASE.md — Ferreléctricos Costa Azul
 > Documentación de la base de datos en Supabase (PostgreSQL)
 > Proyecto: `qmeegynucijohagywdcr`
-> Última actualización: 2026-11-19
+> Última actualización: 2026-12-16 (esquema web aplicado; ver nota 26)
 
 ---
 
@@ -12,6 +12,7 @@
 4. [RPCs (Funciones)](#rpcs)
 5. [Políticas RLS](#políticas-rls)
 6. [Triggers](#triggers)
+7. [Esquema web (página pública)](#esquema-web-página-pública)
 
 ---
 
@@ -119,6 +120,9 @@ producto).
 | orden_medida | int4 | YES | — | Orden manual dentro de su grupo de medidas; null = orden automático por tamaño |
 | peso_unitario_g | numeric | YES | — | Peso de una unidad en gramos, solo informativo (vender y contar pesando); null = no se maneja por peso. CHECK: null o > 0 (`productos_peso_unitario_g_check`) |
 | por_completar | boolean | NO | false | Creado con el alta rápida de Nueva venta y le faltan datos. Lo apaga `trg_revisar_por_completar` cuando tiene categoría, familia y un proveedor con costo > 0 (ver nota 19) |
+| web_publicar | boolean | NO | true | Se muestra en la página web. Solo lo cambia un administrador (`trg_proteger_campos_web`). Nota 26 |
+| web_nombre | text | YES | — | Nombre para el público, con tildes; null = usa `nombre`. CHECK 1 a 200 caracteres. Nota 26 |
+| web_destacado | boolean | NO | false | Destacado en el inicio de la web. Solo lo cambia un administrador. Nota 26 |
 | created_at / updated_at | timestamptz | NO | now() | |
 
 **Convención de nombres:** `nombre = "<producto_familias.nombre_base> - <caracteristica>"` (guion corto con un espacio a
@@ -141,6 +145,10 @@ cada lado) y `unidad_medida = "<medida> <Unidad>"` (la unidad es la última pala
 - `fn_asignar_codigo_producto` (`trg_asignar_codigo_producto`, BEFORE INSERT o UPDATE de `codigo`) — si el producto llega
   sin código (null o en blanco), le asigna el siguiente de su prefijo; al editar sin código conserva el que tenía. Ver
   Notas importantes (Código corto)
+- `fn_proteger_campos_web` (`trg_proteger_campos_web`, BEFORE INSERT o UPDATE de `web_publicar` y `web_destacado`) —
+  solo un administrador publica, saca o destaca un producto en la web (nota 26)
+- `web_copia.tg_productos` (`trg_web_productos_insert`, `_update`, `_delete`, AFTER por sentencia) — copia al esquema web
+  los grupos de medidas tocados; un error de la copia queda en `web_copia.errores` y no frena la operación (nota 26)
 
 ---
 
@@ -792,6 +800,8 @@ Singleton (un solo registro).
 | whatsapp_negocio | varchar | null | |
 | margen_default | numeric | 0.40 | 40% |
 | bonos_ventas | jsonb | `{"equipo": [], "individual": []}` | Topes de bonos por ventas (nota 25) |
+| horario_atencion | text | null | Horario que muestra la página web (nota 26) |
+| redes_sociales | jsonb | `{}` | Enlaces a redes que muestra la web, ej. `{"facebook": "https://..."}` (nota 26) |
 | updated_at | timestamptz | now() | |
 
 ### `ventas_en_curso`
@@ -1121,6 +1131,57 @@ servicios ─────────────────────── 
 
 Desde el 2026-11-18 ninguna política queda "para public": todas son `to authenticated` (antes exigían sesión por dentro).
 
+**Rol anónimo (clave pública).** Desde la migración `web_etapa1_esquema_web` (2026-12-16) `anon` no tiene ningún
+permiso sobre las tablas ni las secuencias de public; solo lee el esquema `web`. Antes conservaba los permisos que
+Supabase da por defecto (leer, agregar, cambiar, borrar y vaciar) en 44 tablas, frenados solo por RLS. La prueba
+`sql/web_prueba_fuga.sql` lo comprueba; en producción pasó el 2026-12-16 (85 de 85 tablas propias cerradas).
+
+**Registro de usuarios.** Todas las políticas de lectura piden solo tener sesión, así que el registro de usuarios nuevos
+de Supabase Auth tiene que estar cerrado (Authentication > Sign In / Providers > "Allow new users to sign up" apagado);
+el dueño lo cerró el 2026-12-16. Los empleados entran por invitación. Ver `docs/seguridad-web-etapa-0.md`.
+
+---
+
+## Esquema web (página pública)
+
+> Migración `web_etapa1_esquema_web`, aplicada en producción el 2026-12-16 (SQL en `sql/web_etapa1_esquema_web.sql`).
+> Falta exponer el esquema en Data API para que la API lo sirva.
+
+Lo único que lee la página web. No tiene vistas ni funciones que apunten a public, para poder moverlo a una base propia
+sin tocar la web. Hay que agregarlo en Supabase a Data API > Exposed schemas; `web_copia` nunca se expone.
+
+### `web.catalogo`
+Una fila por medida publicable. Clave `producto_id`. Columnas: `codigo` (solo para la lista de pedido y WhatsApp),
+`categoria_id`, `categoria`, `categoria_slug`, `categoria_imagen_url`, `familia_id`, `familia`, `familia_slug`,
+`familia_imagen_url`, `grupo_slug` (identificador estable del grupo de medidas, de `web_copia.grupos`), `nombre`
+(`web_nombre` o `nombre`), `caracteristica`, `marca`, `medida` (`unidad_medida`), `medida_slug` (único dentro del grupo;
+si dos medidas dan el mismo, la más antigua lo conserva y las demás le suman su código), `orden_medida`, `descripcion`,
+`imagen_url`, `foto_propia` (hay `imagen_subida`), `precio` (precio final con IVA, > 0), `vender_por_fraccion`,
+`medida_venta`, `precio_por_unidad_medida`, `cantidad_minima_venta`, `disponibilidad` (`disponible`, `pocas` si
+`stock_actual <= greatest(stock_minimo, 2)`, `agotado` si no hay stock ni remanente de fracción), `destacado`,
+`precios_cantidad` (jsonb `[{"desde", "precio"}]`), `creado_en`, `actualizado_en`. Nada de costos, márgenes, proveedores,
+stock exacto, bodega ni ubicación.
+
+Entra un producto si está activo, `web_publicar`, no `por_completar`, con precio > 0, categoría y familia, y no es de
+"prueba sistema".
+
+### `web.negocio`
+Registro único (`id = 1`): `nombre`, `direccion`, `ciudad`, `telefono`, `whatsapp` (de `whatsapp_negocio`),
+`horario_atencion`, `redes_sociales`, `logo_url`, `actualizado_en`. Sin NIT, correo, régimen ni montos de caja.
+
+### Permisos
+`anon` y `authenticated`: USAGE del esquema y SELECT de las dos tablas (RLS con política de lectura `using (true)`).
+Nadie escribe salvo las funciones de `web_copia` (dueño postgres).
+
+### `web_copia` (privado)
+- `grupos` (clave `familia_id|caracteristica|marca` en minúsculas → `slug` estable), `errores`, `revisiones`
+- `filas_catalogo(claves)` arma las filas esperadas; `refrescar_grupos(claves, productos)` las escribe (solo las que
+  cambiaron); `refrescar_negocio()`; `reconstruir_catalogo()` compara todo, corrige y deja el resumen en `revisiones`
+- Triggers AFTER por sentencia en `productos` (insert, update y delete; el update solo cuenta si cambió algo que la web
+  muestra o un umbral de disponibilidad), `precios_cantidad`, `categorias_producto`, `producto_familias` (update) y
+  `configuracion_negocio`. Envuelven la copia en un bloque que guarda el error y deja pasar la operación
+- Tarea `pg_cron` `web-reconstruir-catalogo`, diaria a las 8:30 UTC (3:30 a. m. en Bogotá)
+
 ---
 
 ## Notas importantes
@@ -1300,3 +1361,13 @@ Desde el 2026-11-18 ninguna política queda "para public": todas son `to authent
     avisa en ventana. `configuracion_negocio.bonos_ventas`: `{"equipo": [{tope, bono}], "individual": [{tope, bono}]}`,
     hasta 3 de cada uno; la nómina los sugiere (`src/lib/bonos-ventas.ts`) y el administrador los aprueba antes de
     pagar; se guardan dentro de `nominas.bonificaciones` con su motivo.
+
+26. **Página web: esquema `web` aislado** (migración `web_etapa1_esquema_web`, aplicada el 2026-12-16; SQL en `sql/web_etapa1_esquema_web.sql`). La web lee solo el esquema `web` (ver la sección Esquema web),
+    que llenan en un solo sentido los triggers de `web_copia` y una reconstrucción nocturna. `anon` pierde todo permiso
+    sobre las tablas y secuencias de public (y los privilegios por defecto de `postgres` en public dejan de dárselos); los
+    de `supabase_admin` no los puede cambiar el dueño del proyecto y la prueba de fuga los informa como aviso. Columnas
+    nuevas: `productos.web_publicar`, `web_nombre`, `web_destacado` y `configuracion_negocio.horario_atencion`,
+    `redes_sociales`. Prueba de fuga: `sql/web_prueba_fuga.sql` (desde la base) y `scripts/prueba-fuga-web.mjs` (desde
+    internet con la clave pública; workflow `.github/workflows/prueba-fuga-web.yml`). La bitácora (`trg_bitacora_cambio`)
+    no registra los cambios de `web_*`. Con un catálogo de unos miles de productos, un cambio de precio tarda unos 5 ms más por la copia y la
+    reconstrucción completa menos de medio segundo (medido en una base local de prueba).

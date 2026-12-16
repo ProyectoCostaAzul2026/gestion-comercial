@@ -1,6 +1,9 @@
 # Plan de la etapa 8. Página web de la ferretería
 
-Fecha: 2026-11-19. Estado: pendiente (va después de las etapas 6 y 7, o antes de la 7 si se prefiere; ver "Orden").
+Fecha: 2026-11-19. Estado: en construcción desde el 2026-12-16. Este es el análisis inicial: las decisiones del dueño
+(2026-12-16) están en `docs/acta-decisiones-web.md` y mandan sobre lo de aquí. El cambio principal es que en lugar de una
+vista pública la web lee un esquema propio, `web`, con tablas que se llenan desde el sistema (nota 26 de `DATABASE.md`),
+para poder moverlo a otra base cuando la web salga al público.
 
 ## Qué se pidió
 

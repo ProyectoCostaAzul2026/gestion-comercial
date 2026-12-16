@@ -434,6 +434,7 @@ export type Database = {
           ciudad: string | null
           direccion: string | null
           email: string | null
+          horario_atencion: string | null
           id: string
           logo_enlace: string | null
           logo_subido: string | null
@@ -446,6 +447,7 @@ export type Database = {
           monto_inicial_sencillo: number
           nit: string | null
           nombre: string
+          redes_sociales: Json
           regimen: string | null
           telefono: string | null
           updated_at: string
@@ -456,6 +458,7 @@ export type Database = {
           ciudad?: string | null
           direccion?: string | null
           email?: string | null
+          horario_atencion?: string | null
           id?: string
           logo_enlace?: string | null
           logo_subido?: string | null
@@ -468,6 +471,7 @@ export type Database = {
           monto_inicial_sencillo?: number
           nit?: string | null
           nombre?: string
+          redes_sociales?: Json
           regimen?: string | null
           telefono?: string | null
           updated_at?: string
@@ -478,6 +482,7 @@ export type Database = {
           ciudad?: string | null
           direccion?: string | null
           email?: string | null
+          horario_atencion?: string | null
           id?: string
           logo_enlace?: string | null
           logo_subido?: string | null
@@ -490,6 +495,7 @@ export type Database = {
           monto_inicial_sencillo?: number
           nit?: string | null
           nombre?: string
+          redes_sociales?: Json
           regimen?: string | null
           telefono?: string | null
           updated_at?: string
@@ -1435,6 +1441,9 @@ export type Database = {
           unidad_medida: string | null
           updated_at: string
           vender_por_fraccion: boolean
+          web_destacado: boolean
+          web_nombre: string | null
+          web_publicar: boolean
         }
         Insert: {
           activo?: boolean
@@ -1474,6 +1483,9 @@ export type Database = {
           unidad_medida?: string | null
           updated_at?: string
           vender_por_fraccion?: boolean
+          web_destacado?: boolean
+          web_nombre?: string | null
+          web_publicar?: boolean
         }
         Update: {
           activo?: boolean
@@ -1513,6 +1525,9 @@ export type Database = {
           unidad_medida?: string | null
           updated_at?: string
           vender_por_fraccion?: boolean
+          web_destacado?: boolean
+          web_nombre?: string | null
+          web_publicar?: boolean
         }
         Relationships: [
           {
@@ -2815,6 +2830,160 @@ export type Database = {
       [_ in never]: never
     }
   }
+  web: {
+    Tables: {
+      catalogo: {
+        Row: {
+          actualizado_en: string
+          cantidad_minima_venta: number | null
+          caracteristica: string | null
+          categoria: string
+          categoria_id: string
+          categoria_imagen_url: string | null
+          categoria_slug: string
+          codigo: string | null
+          creado_en: string
+          descripcion: string | null
+          destacado: boolean
+          disponibilidad: string
+          familia: string
+          familia_id: string
+          familia_imagen_url: string | null
+          familia_slug: string
+          foto_propia: boolean
+          grupo_slug: string
+          imagen_url: string | null
+          marca: string | null
+          medida: string | null
+          medida_slug: string
+          medida_venta: string | null
+          nombre: string
+          orden_medida: number | null
+          precio: number
+          precio_por_unidad_medida: number | null
+          precios_cantidad: Json
+          producto_id: string
+          vender_por_fraccion: boolean
+        }
+        Insert: {
+          actualizado_en?: string
+          cantidad_minima_venta?: number | null
+          caracteristica?: string | null
+          categoria: string
+          categoria_id: string
+          categoria_imagen_url?: string | null
+          categoria_slug: string
+          codigo?: string | null
+          creado_en: string
+          descripcion?: string | null
+          destacado?: boolean
+          disponibilidad: string
+          familia: string
+          familia_id: string
+          familia_imagen_url?: string | null
+          familia_slug: string
+          foto_propia?: boolean
+          grupo_slug: string
+          imagen_url?: string | null
+          marca?: string | null
+          medida?: string | null
+          medida_slug: string
+          medida_venta?: string | null
+          nombre: string
+          orden_medida?: number | null
+          precio: number
+          precio_por_unidad_medida?: number | null
+          precios_cantidad?: Json
+          producto_id: string
+          vender_por_fraccion?: boolean
+        }
+        Update: {
+          actualizado_en?: string
+          cantidad_minima_venta?: number | null
+          caracteristica?: string | null
+          categoria?: string
+          categoria_id?: string
+          categoria_imagen_url?: string | null
+          categoria_slug?: string
+          codigo?: string | null
+          creado_en?: string
+          descripcion?: string | null
+          destacado?: boolean
+          disponibilidad?: string
+          familia?: string
+          familia_id?: string
+          familia_imagen_url?: string | null
+          familia_slug?: string
+          foto_propia?: boolean
+          grupo_slug?: string
+          imagen_url?: string | null
+          marca?: string | null
+          medida?: string | null
+          medida_slug?: string
+          medida_venta?: string | null
+          nombre?: string
+          orden_medida?: number | null
+          precio?: number
+          precio_por_unidad_medida?: number | null
+          precios_cantidad?: Json
+          producto_id?: string
+          vender_por_fraccion?: boolean
+        }
+        Relationships: []
+      }
+      negocio: {
+        Row: {
+          actualizado_en: string
+          ciudad: string | null
+          direccion: string | null
+          horario_atencion: string | null
+          id: number
+          logo_url: string | null
+          nombre: string
+          redes_sociales: Json
+          telefono: string | null
+          whatsapp: string | null
+        }
+        Insert: {
+          actualizado_en?: string
+          ciudad?: string | null
+          direccion?: string | null
+          horario_atencion?: string | null
+          id?: number
+          logo_url?: string | null
+          nombre: string
+          redes_sociales?: Json
+          telefono?: string | null
+          whatsapp?: string | null
+        }
+        Update: {
+          actualizado_en?: string
+          ciudad?: string | null
+          direccion?: string | null
+          horario_atencion?: string | null
+          id?: number
+          logo_url?: string | null
+          nombre?: string
+          redes_sociales?: Json
+          telefono?: string | null
+          whatsapp?: string | null
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
 }
 
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
@@ -2936,6 +3105,9 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
+    Enums: {},
+  },
+  web: {
     Enums: {},
   },
 } as const
