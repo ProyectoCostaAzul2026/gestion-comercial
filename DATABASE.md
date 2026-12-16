@@ -757,6 +757,40 @@ Tareas que el administrador guarda para volver a crear con un toque (no se repit
 
 ---
 
+### `pedidos_web`
+> Migración `web_etapa5_pedidos`, **sin aplicar**. Solo la llena `web_copia.recibir_pedido()` (buzón `web.pedidos`).
+
+| Columna | Tipo | Nullable | Default |
+|---|---|---|---|
+| id | uuid | NO | gen_random_uuid() |
+| codigo | text | NO | — | único, `W-` y 5 caracteres sin 0, O, 1, I |
+| tipo | text | NO | — | `pedido`, `cotizacion` |
+| estado | text | NO | 'recibido' | `recibido`, `aceptado`, `alistamiento`, `listo`, `entregado`, `cancelado`, `cotizada` |
+| entrega | text | NO | 'recoger' | `recoger`, `domicilio` |
+| nombre, telefono | text | NO | — | teléfono de 10 dígitos |
+| empresa, correo | text | YES | — | solo cotización |
+| direccion, barrio | text | YES | — | solo domicilio |
+| notas | text | YES | — | |
+| zona_hasta_km | numeric | YES | — | zona de domicilio elegida |
+| costo_domicilio | numeric | NO | 0 | |
+| subtotal, total | numeric | NO | — | recalculados con `web.catalogo` |
+| total_cliente | numeric | YES | — | lo que vio el cliente, para avisar diferencias |
+| items | jsonb | NO | — | `[{producto_id, codigo, nombre, medida, modo (unidad o fraccion), unidad, cantidad, precio, total}]` |
+| autoriza_datos | boolean | NO | — | siempre true |
+| texto_autorizacion | text | NO | — | texto que aceptó |
+| motivo | text | YES | — | de la cancelación |
+| venta_id | uuid | YES | — | FK → ventas (on delete set null) |
+| historial | jsonb | NO | '[]' | `[{estado, por, en, motivo}]` |
+| creado_en, actualizado_en | timestamptz | NO | now() | |
+
+RLS: el administrador ve todo; el empleado activo ve los de tipo `pedido` en `aceptado`, `alistamiento`, `listo` y
+`entregado`. Nadie escribe directo: `cambiar_estado_pedido_web(p_id, p_estado, p_motivo)` mueve el estado (recibido →
+aceptado, cancelado o cotizada; cotizada → aceptado o cancelado; aceptado → alistamiento, listo o cancelado;
+alistamiento → listo o cancelado; listo → entregado o cancelado). Aceptar, cancelar (con motivo) y marcar cotizada son
+del administrador; el empleado solo alista, marca listo o entregado. `registrar_venta_pedido_web(p_id, p_venta_id)`
+deja el pedido entregado y unido a una venta no anulada que no esté en otro pedido. Ambas SECURITY DEFINER, solo
+`authenticated` y `service_role`.
+
 ### `tareas`
 Hoja de tareas. Solo el administrador crea, edita y borra; quien puede verla la marca hecha con `marcar_tarea`.
 
@@ -1175,8 +1209,9 @@ Registro único (`id = 1`): `nombre`, `direccion`, `ciudad`, `telefono`, `whatsa
 `actualizado_en`. Sin NIT, correo, régimen ni montos de caja.
 
 ### Permisos
-`anon` y `authenticated`: USAGE del esquema y SELECT de las dos tablas (RLS con política de lectura `using (true)`).
-Nadie escribe salvo las funciones de `web_copia` (dueño postgres).
+`anon` y `authenticated`: USAGE del esquema y SELECT de `catalogo` y `negocio` (RLS con política de lectura
+`using (true)`). Nadie escribe salvo las funciones de `web_copia` (dueño postgres). La excepción es `web.pedidos`: `anon`
+solo puede insertar, y el trigger se lleva el pedido (ver abajo). `sql/web_prueba_fuga.sql` revisa que siga así.
 
 ### `web_copia` (privado)
 - `grupos` (clave `familia_id|caracteristica|marca` en minúsculas → `slug` estable), `errores`, `revisiones`
@@ -1194,6 +1229,23 @@ Nadie escribe salvo las funciones de `web_copia` (dueño postgres).
   clave de los grupos y los nombres del sistema no se tocan. Sin permisos para `anon` ni `authenticated`. Al aplicarla:
   3.325 filas reescritas en 1.700 grupos, 539 grupos con tildes, 0 errores; prueba de fuga 86 de 86 tablas cerradas.
   No cambia los tipos generados (public y web quedan igual)
+
+### `web.pedidos` (buzón de pedidos de la tienda)
+> Migración `web_etapa5_pedidos`, **sin aplicar** (SQL en `sql/web_etapa5_pedidos.sql`).
+
+Única tabla del esquema web en la que `anon` escribe, y siempre está vacía. `anon` tiene solo INSERT por columnas
+(`codigo`, `tipo`, `entrega`, `nombre`, `telefono`, `empresa`, `correo`, `direccion`, `barrio`, `notas`,
+`zona_hasta_km`, `total_cliente`, `items`, `autoriza_datos`, `texto_autorizacion`; no `recibido_en`) y una política RLS
+de inserción que exige `autoriza_datos`. No puede leer, cambiar ni borrar. El trigger BEFORE INSERT
+`trg_recibir_pedido` llama a `web_copia.recibir_pedido()` (SECURITY DEFINER, `search_path` vacío, sin EXECUTE para
+nadie): valida teléfono (celular o fijo de 10 dígitos, quita +57), nombre, largos, correo y autorización; límite de 5
+pedidos por hora por teléfono y 40 cada 10 minutos en total; 1 a 80 productos sin repetir; cada producto existe en
+`web.catalogo`, no está agotado (en cotización sí puede); la fracción exige venta por fracción y múltiplos de
+`cantidad_minima_venta`; las unidades son enteras y llevan el precio del tramo que alcanzan. Recalcula todos los precios
+con `web.catalogo` (lo que mandó la tienda no cuenta salvo `total_cliente`, que solo se guarda para comparar). La
+cotización siempre es "recoger". El domicilio exige dirección, barrio y una zona de `web.negocio.domicilios` (por
+`hasta_km`) con su mínimo de compra; el costo sale de la zona. Guarda en `public.pedidos_web` y devuelve NULL (no queda
+nada en el buzón). Los errores para el cliente salen con código P0001; el código repetido da 23505 y la tienda reintenta.
 
 ---
 

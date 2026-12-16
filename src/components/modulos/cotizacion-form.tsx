@@ -15,6 +15,7 @@ import { precioConCantidad, type TramoPrecio } from '@/lib/precios-cantidad'
 import { AvisoPrecioCantidad } from './precios-cantidad'
 import { enlaceWhatsApp } from '@/lib/whatsapp'
 import { useNavegacion } from '@/lib/navegacion'
+import { cantidadTexto, type PedidoWeb } from '@/lib/pedidos-web'
 
 interface ProductoSearch {
   id: string; nombre: string; codigo: string | null
@@ -55,6 +56,35 @@ interface ServicioCotizacion {
   precio_aplicado: number; descuento_habilitado: boolean; descuento_porcentaje: number
 }
 
+/** Cotización pedida desde la página web, con los productos como están hoy en el sistema */
+export interface CotizacionDesdeWeb {
+  pedido: PedidoWeb
+  productos: (ProductoSearch & { precio_por_unidad_medida: number | null })[]
+}
+
+// Las líneas de la cotización web con los precios de hoy: unidades con su precio por cantidad, y la fracción
+// (metros, kilos) como una sola línea con su total
+function carritoDesdeWeb({ pedido, productos }: CotizacionDesdeWeb): ItemCotizacion[] {
+  return pedido.items.map((i, n) => {
+    const pr = productos.find(x => x.id === i.producto_id)
+    const key = `${i.producto_id}-web-${n}`
+    if (i.modo === 'fraccion') {
+      const total = pr?.precio_por_unidad_medida ? Math.round(pr.precio_por_unidad_medida * Number(i.cantidad)) : Number(i.total)
+      return {
+        key, producto_id: i.producto_id, nombre: `${pr?.nombre ?? i.nombre} (${cantidadTexto(i)})`, imagen_url: pr?.imagen_url ?? null,
+        precio_unitario: total, cantidad: 1, descuento_habilitado: false, descuento_porcentaje: 0,
+        agotado: (pr?.stock_almacen ?? 0) <= 0, precio_base: total, tramos: [], tramo_desde: null,
+      }
+    }
+    const precio = pr?.precio_venta ?? Number(i.precio)
+    return conCantidad({
+      key, producto_id: i.producto_id, nombre: pr?.nombre ?? i.nombre, imagen_url: pr?.imagen_url ?? null,
+      precio_unitario: precio, cantidad: 1, descuento_habilitado: false, descuento_porcentaje: 0,
+      agotado: (pr?.stock_almacen ?? 0) <= 0, precio_base: precio, tramos: pr?.precios_cantidad ?? [], tramo_desde: null,
+    }, Math.max(1, Math.round(Number(i.cantidad))))
+  })
+}
+
 function redondear100(v: number) { return v % 100 === 0 ? v : Math.ceil(v / 100) * 100 }
 function fmt(n: number) { return `$${Math.round(n).toLocaleString('es-CO')}` }
 function fmtFecha(f: string) {
@@ -66,20 +96,24 @@ function fmtFecha(f: string) {
 const INPUT_CLS = 'border-linea bg-superficie-2 text-tinta placeholder:text-tenue focus:border-accion focus:ring-3 focus:ring-accion/25'
 const LABEL_CLS = 'text-sm font-semibold text-suave'
 
-export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10 }: {
+export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10, desdeWeb }: {
   catalogo: ServicioSearch[]
   config: any
   maxDescuentoPct?: number
+  /** Cotización pedida desde la página web (?pedido=): llena el cliente, la nota y los productos */
+  desdeWeb?: CotizacionDesdeWeb | null
 }) {
   const supabase = createClient()
   const { volver } = useNavegacion()
 
-  const [nombreCotizante, setNombreCotizante] = useState('')
-  const [telefonoCotizante, setTelefonoCotizante] = useState('')
-  const [observaciones, setObservaciones] = useState('')
+  const web = desdeWeb?.pedido
+  const [nombreCotizante, setNombreCotizante] = useState(web ? `${web.nombre}${web.empresa ? ` (${web.empresa})` : ''}` : '')
+  const [telefonoCotizante, setTelefonoCotizante] = useState(web?.telefono ?? '')
+  const [observaciones, setObservaciones] = useState(web ? `Cotización web ${web.codigo}${web.notas ? `. ${web.notas}` : ''}` : '')
+  const [marcadaEnviada, setMarcadaEnviada] = useState(web?.estado !== 'recibido')
   const [validezDias, setValidezDias] = useState(30)
 
-  const [carrito, setCarrito] = useState<ItemCotizacion[]>([])
+  const [carrito, setCarrito] = useState<ItemCotizacion[]>(() => (desdeWeb ? carritoDesdeWeb(desdeWeb) : []))
   const [serviciosCarrito, setServiciosCarrito] = useState<ServicioCotizacion[]>([])
   const [queryProducto, setQueryProducto] = useState('')
   const [resultadosProducto, setResultadosProducto] = useState<ProductoSearch[]>([])
@@ -297,6 +331,16 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10 }: {
     const enlace = enlaceWhatsApp(telefonoCotizante, lineas)
     if (!enlace) { toast.error('El teléfono no es válido'); return }
     window.open(enlace, '_blank')
+    void marcarWebEnviada()
+  }
+
+  // La cotización pedida desde la página queda como enviada en Pedidos web
+  const marcarWebEnviada = async () => {
+    if (!web || marcadaEnviada) return
+    const { error } = await supabase.rpc('cambiar_estado_pedido_web', { p_id: web.id, p_estado: 'cotizada' })
+    if (error) { toast.error('No se pudo marcar la cotización web como enviada', { description: error.message }); return }
+    setMarcadaEnviada(true)
+    toast.success(`Cotización ${web.codigo} marcada como enviada`)
   }
 
   const validarDesc = (v: number) => Math.min(Math.max(0, v), 10)

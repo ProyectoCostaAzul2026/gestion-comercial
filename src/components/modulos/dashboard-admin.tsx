@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import {
   AlertTriangle, Package, Wallet, BarChart3, Truck, BookOpen, Users, PackageX, CalendarClock,
-  AlertCircle, CalendarOff, ClipboardList, ClipboardCheck, DollarSign, ListChecks, ShieldCheck,
+  AlertCircle, CalendarOff, ClipboardList, ClipboardCheck, DollarSign, ListChecks, ShieldCheck, Globe,
 } from 'lucide-react'
 import { Aviso } from '@/components/ui/aviso'
 import { EnlaceA, ProductoConFoto } from '@/components/ui/producto-miniatura'
@@ -37,9 +37,11 @@ interface Props {
   fechaHoyBogota: string
   /** Tareas pendientes de todo el equipo (null si la hoja de tareas aún no está activa) */
   tareasPendientes: number | null
+  /** Pedidos y cotizaciones de la página web por revisar */
+  pedidosWebNuevos: number
 }
 
-export function DashboardAdmin({ profile, config, fechaHoy, kpisHoy, ultimasVentas, alertas, fechaHoyBogota, tareasPendientes }: Props) {
+export function DashboardAdmin({ profile, config, fechaHoy, kpisHoy, ultimasVentas, alertas, fechaHoyBogota, tareasPendientes, pedidosWebNuevos }: Props) {
   if (!profile) {
     return (
       <div className="rounded-2xl bg-superficie p-6 text-center text-sm text-steel-300">
@@ -131,10 +133,16 @@ export function DashboardAdmin({ profile, config, fechaHoy, kpisHoy, ultimasVent
 
         <div className="space-y-6">
           {/* Avisos */}
-          {(alertas.permisos.length + alertas.porCompletar.length + alertas.productosAgotados.length
+          {(pedidosWebNuevos + alertas.permisos.length + alertas.porCompletar.length + alertas.productosAgotados.length
             + alertas.facturasPendientes.length + alertas.pagosProgramados.length) > 0 && (
             <section className="space-y-2.5">
               <h2 className={TITULO}>Para tener en cuenta</h2>
+              {pedidosWebNuevos > 0 && (
+                <Aviso icono={Globe} accion={{ href: '/dashboard/pedidos-web', texto: 'Revisar' }}
+                  titulo={pedidosWebNuevos === 1 ? '1 pedido nuevo de la página web' : `${pedidosWebNuevos} pedidos nuevos de la página web`}>
+                  Los clientes esperan respuesta por WhatsApp.
+                </Aviso>
+              )}
               {alertas.permisos.length > 0 && (
                 <Aviso tono="info" icono={CalendarOff} accion={{ href: '/dashboard/empleados/horario', texto: 'Horario' }}
                   titulo={`${plural(alertas.permisos.length, 'permiso', 'permisos')} en los próximos días`}>

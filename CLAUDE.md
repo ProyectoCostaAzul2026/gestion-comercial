@@ -61,7 +61,8 @@ nómina).
 - No romper la lógica existente: proponer las mejoras primero y hacer los cambios grandes en una rama propia.
 - **Página web**: lee solo el esquema `web` (tablas propias que llena `web_copia` desde el sistema); nunca `public`. El
   rol `anon` (clave pública) solo lee `web`: no darle permisos en `public` ni crear funciones `SECURITY DEFINER` que
-  pueda ejecutar. Después de tocar permisos, correr `sql/web_prueba_fuga.sql`. Decisiones del dueño en
+  pueda ejecutar. Única excepción: INSERT en el buzón `web.pedidos`, que un trigger vacía hacia `pedidos_web`.
+  Después de tocar permisos, correr `sql/web_prueba_fuga.sql`. Decisiones del dueño en
   `docs/acta-decisiones-web.md`; esquema en la sección Esquema web de `DATABASE.md`.
 - Responder en español.
 
@@ -274,6 +275,12 @@ nómina).
   para el público (`web_nombre`; vacío = nombre sugerido por la base). Muestra de dónde viene cada foto (propia, tienda,
   proveedor, libre) para cambiar las de terceros por propias antes de abrir al público. Lee `web.catalogo` para ver lo
   que de verdad sale.
+- **Pedidos web** (`/dashboard/pedidos-web`, ambos roles; `pedidos-web-panel.tsx`, `src/lib/pedidos-web.ts`): bandeja de
+  lo que llega de la tienda (tabla `pedidos_web`). Por revisar, Alistando, Listos y Cerrados; aceptar, alistar, listo y
+  cancelar con `cambiar_estado_pedido_web`. "Convertir en venta" abre `/dashboard/ventas/nueva?pedido=` con los
+  productos y el domicilio cargados (`lineaConCantidad` en `nueva-venta-form.tsx`); al registrar la venta,
+  `registrar_venta_pedido_web` lo deja entregado. La cotización se arma en `/dashboard/ventas/cotizacion?pedido=` y al
+  enviarla por WhatsApp queda "cotizada". El Inicio del administrador avisa los pedidos por revisar.
 - **Borrado de productos desactivados** (misma migración): `eliminar_producto_desactivado` (administrador) borra solo
   los que no tienen registros (ventas, devoluciones, garantías, recepciones, ni movimientos distintos de la carga inicial, que es tipo `entrada` con
   `referencia_tipo` = `carga_inicial`, y de los ajustes) y están sin stock; `purgar_productos_desactivados` los borra solos a los 3 meses de desactivados

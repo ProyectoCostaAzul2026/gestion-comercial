@@ -2,9 +2,11 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { VentasParalelas } from '@/components/modulos/ventas-paralelas'
 import { COLUMNAS_VENTA_EN_CURSO, type VentaEnCurso } from '@/lib/ventas-en-curso'
+import { CAMPOS_PEDIDO_WEB, ESTADOS_PARA_VENDER, type PedidoWeb } from '@/lib/pedidos-web'
+import type { PedidoParaVender } from '@/components/modulos/ventas-paralelas'
 
-export default async function NuevaVentaPage({ searchParams }: { searchParams: Promise<{ venta?: string }> }) {
-  const { venta } = await searchParams
+export default async function NuevaVentaPage({ searchParams }: { searchParams: Promise<{ venta?: string; pedido?: string }> }) {
+  const { venta, pedido } = await searchParams
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
@@ -46,11 +48,16 @@ export default async function NuevaVentaPage({ searchParams }: { searchParams: P
 
   if (!clienteGeneral) redirect('/dashboard/ventas')
 
+  // Venta desde un pedido de la página web (?pedido=): sus productos con los datos que la venta necesita hoy
+  // undefined: no viene de un pedido; null: el pedido no existe o ya no se puede vender
+  const pedidoWeb = !pedido ? undefined : /^[0-9a-f-]{36}$/i.test(pedido) ? await cargarPedido(supabase, pedido) : null
+
   return (
     <VentasParalelas
       usuarioId={user.id}
       guardadas={(guardadas as unknown as VentaEnCurso[]) ?? []}
       abrir={venta}
+      pedidoWeb={pedidoWeb}
       vendedores={vendedores ?? []}
       clienteGeneral={clienteGeneral}
       catalogo={catalogo ?? []}
@@ -58,4 +65,22 @@ export default async function NuevaVentaPage({ searchParams }: { searchParams: P
       whatsappNegocio={(config as any)?.whatsapp_negocio ?? null}
     />
   )
+}
+
+const CAMPOS_PRODUCTO_VENTA =
+  'id, nombre, codigo, precio_venta, stock_almacen, stock_bodega, ubicacion, vender_por_fraccion, medida_venta, cantidad_total_unidad, cantidad_minima_venta, precio_por_unidad_medida, remanente_fraccion, tiene_iva, iva_incluido, porcentaje_iva, imagen_url, peso_unitario_g, precios_cantidad(cantidad_minima, precio_unitario)'
+
+async function cargarPedido(supabase: Awaited<ReturnType<typeof createClient>>, id: string): Promise<PedidoParaVender | null> {
+  const { data } = await supabase.from('pedidos_web').select(CAMPOS_PEDIDO_WEB).eq('id', id).maybeSingle()
+  const p = data as unknown as PedidoWeb | null
+  if (!p || p.tipo !== 'pedido' || p.venta_id || !ESTADOS_PARA_VENDER.includes(p.estado)) return null
+  const ids = [...new Set(p.items.map(i => i.producto_id))]
+  const { data: productos } = await supabase.from('productos').select(CAMPOS_PRODUCTO_VENTA).in('id', ids)
+  return {
+    pedido: p,
+    productos: (productos ?? []).map(pr => {
+      const { precios_cantidad, ...resto } = pr as typeof pr & { precios_cantidad: { cantidad_minima: number; precio_unitario: number }[] | null }
+      return { ...resto, precios_cantidad: [...(precios_cantidad ?? [])].sort((a, b) => a.cantidad_minima - b.cantidad_minima) }
+    }) as unknown as PedidoParaVender['productos'],
+  }
 }

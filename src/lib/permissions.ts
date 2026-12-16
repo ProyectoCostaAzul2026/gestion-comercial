@@ -83,6 +83,7 @@ export const navItems: NavItem[] = [
   { label: 'Inventario', href: '/dashboard/inventario', icon: 'Package', grupo: 'Operación' },
   { label: 'Recepción', href: '/dashboard/recepcion', icon: 'ClipboardCheck', grupo: 'Operación' },
   { label: 'Clientes', href: '/dashboard/clientes', icon: 'Users', grupo: 'Operación' },
+  { label: 'Pedidos web', href: '/dashboard/pedidos-web', icon: 'ClipboardList', grupo: 'Operación' },
   { label: 'Tareas', href: '/dashboard/tareas', icon: 'ListChecks', grupo: 'Equipo' },
   // Empleados reúne Equipo, Horario y permisos, y Nómina; el empleado solo entra a Horario y permisos
   { label: 'Empleados', href: '/dashboard/empleados', icon: 'UserCog', grupo: 'Equipo', soloAdmin: true },

@@ -138,6 +138,8 @@ export interface EstadoVenta {
   emailFactura: string
   observaciones: string
   paso: 'venta' | 'cobro'
+  /** Pedido de la página web del que salió la venta: al registrarla, el pedido queda entregado con esta venta */
+  pedidoWebId?: string
 }
 
 /** Lo que se ve de una venta en su pestaña */
@@ -211,6 +213,51 @@ function conCantidad(item: ItemCarrito, cantidad: number): ItemCarrito {
 function esMultiplo(cantidad: number, minimo: number): boolean {
   const veces = Math.round(cantidad / minimo)
   return Math.abs(veces * minimo - cantidad) < 1e-6
+}
+
+export type ProductoVenta = ProductoSearch
+
+/** Línea nueva del carrito para un producto: una unidad completa, o la fracción mínima (metros, kilos) */
+function nuevaLinea(p: ProductoSearch, modo: 'completo' | 'fraccion'): ItemCarrito {
+  if (modo === 'completo') {
+    return {
+      key: `${p.id}-completo-${Date.now()}`,
+      producto_id: p.id, nombre: p.nombre,
+      precio_unitario: p.precio_venta, iva_unitario: calcularIva(p),
+      cantidad: 1, stock_almacen: p.stock_almacen, stock_bodega: p.stock_bodega, ubicacion: p.ubicacion,
+      descuento_habilitado: false, descuento_porcentaje: 0,
+      es_fraccionado: false, cantidad_fraccion: 0,
+      medida_venta: null, cantidad_minima_venta: null,
+      remanente_fraccion: p.remanente_fraccion, cantidad_total_unidad: p.cantidad_total_unidad,
+      imagen_url: p.imagen_url, peso_unitario_g: p.peso_unitario_g ?? null,
+      precio_base: p.precio_venta, porcentaje_iva: p.tiene_iva ? p.porcentaje_iva : 0,
+      tramos: p.precios_cantidad ?? [], tramo_desde: null,
+    }
+  }
+  return {
+    key: `${p.id}-fraccion-${Date.now()}`,
+    producto_id: p.id, nombre: `${p.nombre} (fracción)`,
+    // IVA contenido en el precio de cada metro o kilo
+    precio_unitario: p.precio_por_unidad_medida ?? 0,
+    iva_unitario: p.tiene_iva ? calcularIvaUnitario(p.precio_por_unidad_medida ?? 0, p.porcentaje_iva) : 0,
+    cantidad: 1, stock_almacen: p.stock_almacen, stock_bodega: p.stock_bodega, ubicacion: p.ubicacion,
+    descuento_habilitado: false, descuento_porcentaje: 0,
+    es_fraccionado: true, cantidad_fraccion: p.cantidad_minima_venta ?? 1,
+    medida_venta: p.medida_venta, cantidad_minima_venta: p.cantidad_minima_venta,
+    remanente_fraccion: p.remanente_fraccion, cantidad_total_unidad: p.cantidad_total_unidad,
+    imagen_url: p.imagen_url, peso_unitario_g: null,
+    precio_base: p.precio_por_unidad_medida ?? 0, porcentaje_iva: 0, tramos: [], tramo_desde: null,
+  }
+}
+
+/**
+ * Línea del carrito con la cantidad ya elegida (pedido de la página web): unidades con su precio por cantidad, o una
+ * fracción con los metros o kilos pedidos. El stock se revisa al cobrar, como en cualquier venta.
+ */
+export function lineaConCantidad(p: ProductoSearch, modo: 'completo' | 'fraccion', cantidad: number, n = 0): ItemCarrito {
+  const base = { ...nuevaLinea(p, modo), key: `${p.id}-${modo}-pedido-${n}` }
+  if (modo === 'fraccion') return { ...base, cantidad_fraccion: cantidad }
+  return conCantidad(base, Math.max(1, Math.round(cantidad)))
 }
 
 export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.10, whatsappNegocio, inicial, onCambio, onRegistrada, onSalir, pestanas, accionesCabecera, prefijoId = '' }: NuevaVentaFormProps) {
@@ -398,20 +445,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
         return
       }
 
-      const iva = calcularIva(p)
-      setCarrito(prev => [...prev, {
-        key: `${p.id}-completo-${Date.now()}`,
-        producto_id: p.id, nombre: p.nombre,
-        precio_unitario: p.precio_venta, iva_unitario: iva,
-        cantidad: 1, stock_almacen: p.stock_almacen, stock_bodega: p.stock_bodega, ubicacion: p.ubicacion,
-        descuento_habilitado: false, descuento_porcentaje: 0,
-        es_fraccionado: false, cantidad_fraccion: 0,
-        medida_venta: null, cantidad_minima_venta: null,
-        remanente_fraccion: p.remanente_fraccion, cantidad_total_unidad: p.cantidad_total_unidad,
-        imagen_url: p.imagen_url, peso_unitario_g: p.peso_unitario_g ?? null,
-        precio_base: p.precio_venta, porcentaje_iva: p.tiene_iva ? p.porcentaje_iva : 0,
-        tramos: p.precios_cantidad ?? [], tramo_desde: null,
-      }])
+      setCarrito(prev => [...prev, nuevaLinea(p, 'completo')])
       return
     }
 
@@ -420,20 +454,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
       return
     }
 
-    setCarrito(prev => [...prev, {
-      key: `${p.id}-fraccion-${Date.now()}`,
-      producto_id: p.id, nombre: `${p.nombre} (fracción)`,
-      // IVA contenido en el precio de cada metro o kilo
-      precio_unitario: p.precio_por_unidad_medida ?? 0,
-      iva_unitario: p.tiene_iva ? calcularIvaUnitario(p.precio_por_unidad_medida ?? 0, p.porcentaje_iva) : 0,
-      cantidad: 1, stock_almacen: p.stock_almacen, stock_bodega: p.stock_bodega, ubicacion: p.ubicacion,
-      descuento_habilitado: false, descuento_porcentaje: 0,
-      es_fraccionado: true, cantidad_fraccion: p.cantidad_minima_venta ?? 1,
-      medida_venta: p.medida_venta, cantidad_minima_venta: p.cantidad_minima_venta,
-      remanente_fraccion: p.remanente_fraccion, cantidad_total_unidad: p.cantidad_total_unidad,
-      imagen_url: p.imagen_url, peso_unitario_g: null,
-      precio_base: p.precio_por_unidad_medida ?? 0, porcentaje_iva: 0, tramos: [], tramo_desde: null,
-    }])
+    setCarrito(prev => [...prev, nuevaLinea(p, 'fraccion')])
   }
 
   // Cantidad de una línea por unidades: si pasa del stock del almacén, ofrece traer de bodega o avisa el máximo
@@ -706,7 +727,8 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
     if (primerDibujo.current) { primerDibujo.current = false; return }
     onCambioRef.current?.(
       { cliente, carrito, serviciosCarrito, descuentoHabilitado, descuentoTotalActivo, descuentoTotalPct, editandoTotalManual, totalManual,
-        esCredito, fechaPagoCredito, esMixto, metodoPagoUnico, pagos, facturaElectronica, emailFactura, observaciones, paso },
+        esCredito, fechaPagoCredito, esMixto, metodoPagoUnico, pagos, facturaElectronica, emailFactura, observaciones, paso,
+        ...(inicial?.pedidoWebId ? { pedidoWebId: inicial.pedidoWebId } : {}) },
       { cliente: cliente.es_cliente_generico ? 'Mostrador' : cliente.nombre, lineas: carrito.length + serviciosCarrito.length, total: totalRedondeado },
     )
   }, [cliente, carrito, serviciosCarrito, descuentoHabilitado, descuentoTotalActivo, descuentoTotalPct, editandoTotalManual, totalManual,

@@ -48,6 +48,10 @@ export default async function DashboardPage({
     .maybeSingle()
 
   if (esAdmin) {
+    // Pedidos y cotizaciones de la página que nadie ha revisado (si la tabla aún no existe, no se muestra)
+    const { count: pedidosWebNuevos } = await supabase.from('pedidos_web')
+      .select('id', { count: 'exact', head: true }).eq('estado', 'recibido')
+
     // Permisos de hoy a 7 días: el empleado no asiste ese día
     const [
       { data: ventasHoy },
@@ -108,6 +112,7 @@ export default async function DashboardPage({
     return (
       <DashboardAdmin
         tareasPendientes={tareasPendientes ?? null}
+        pedidosWebNuevos={pedidosWebNuevos ?? 0}
         profile={profile as any}
         config={config as any}
         fechaHoy={hoy}

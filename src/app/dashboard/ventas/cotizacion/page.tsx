@@ -1,9 +1,11 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { BotonAtras } from '@/components/ui/boton-atras'
-import { CotizacionForm } from '@/components/modulos/cotizacion-form'
+import { CotizacionForm, type CotizacionDesdeWeb } from '@/components/modulos/cotizacion-form'
+import { CAMPOS_PEDIDO_WEB, type PedidoWeb } from '@/lib/pedidos-web'
 
-export default async function CotizacionPage() {
+export default async function CotizacionPage({ searchParams }: { searchParams: Promise<{ pedido?: string }> }) {
+  const { pedido } = await searchParams
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
@@ -12,6 +14,9 @@ export default async function CotizacionPage() {
     supabase.from('servicios').select('id, nombre, descripcion, precio').eq('activo', true).order('nombre'),
     supabase.from('configuracion_negocio').select('nombre, nit, direccion, telefono, ciudad, regimen, mensaje_pie, logo_url, whatsapp_negocio, max_descuento_porcentaje').single(),
   ])
+
+  // Cotización pedida desde la página web (?pedido=)
+  const desdeWeb = pedido && /^[0-9a-f-]{36}$/i.test(pedido) ? await cargarCotizacionWeb(supabase, pedido) : null
 
   return (
     <div>
@@ -23,7 +28,25 @@ export default async function CotizacionPage() {
         catalogo={catalogo ?? []}
         config={config as any}
         maxDescuentoPct={(config as any)?.max_descuento_porcentaje ?? 0.10}
+        desdeWeb={desdeWeb}
       />
     </div>
   )
+}
+async function cargarCotizacionWeb(supabase: Awaited<ReturnType<typeof createClient>>, id: string): Promise<CotizacionDesdeWeb | null> {
+  const { data } = await supabase.from('pedidos_web').select(CAMPOS_PEDIDO_WEB).eq('id', id).maybeSingle()
+  const p = data as unknown as PedidoWeb | null
+  if (!p || p.tipo !== 'cotizacion' || !['recibido', 'cotizada'].includes(p.estado)) return null
+  const ids = [...new Set(p.items.map(i => i.producto_id))]
+  const { data: productos } = await supabase.from('productos')
+    .select('id, nombre, codigo, precio_venta, stock_almacen, tiene_iva, iva_incluido, porcentaje_iva, imagen_url, precio_por_unidad_medida, precios_cantidad(cantidad_minima, precio_unitario)')
+    .in('id', ids)
+  return {
+    pedido: p,
+    productos: (productos ?? []).map(pr => ({
+      ...pr,
+      precios_cantidad: [...((pr as { precios_cantidad?: { cantidad_minima: number; precio_unitario: number }[] }).precios_cantidad ?? [])]
+        .sort((a, b) => a.cantidad_minima - b.cantidad_minima),
+    })) as unknown as CotizacionDesdeWeb['productos'],
+  }
 }
