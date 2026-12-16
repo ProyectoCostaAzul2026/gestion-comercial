@@ -1182,12 +1182,14 @@ Nadie escribe salvo las funciones de `web_copia` (dueño postgres).
   muestra o un umbral de disponibilidad), `precios_cantidad`, `categorias_producto`, `producto_familias` (update) y
   `configuracion_negocio`. Envuelven la copia en un bloque que guarda el error y deja pasar la operación
 - Tarea `pg_cron` `web-reconstruir-catalogo`, diaria a las 8:30 UTC (3:30 a. m. en Bogotá)
-- Etapa 2 (migración `web_etapa2_contenido`, **pendiente de aplicar**; SQL en `sql/web_etapa2_contenido.sql`):
+- Etapa 2 (migración `web_etapa2_contenido`, aplicada el 2026-12-16; SQL en `sql/web_etapa2_contenido.sql`):
   `palabras` (diccionario `palabra` sin tildes en minúscula → `forma` escrita para el público: tildes, siglas en
   mayúscula, marcas y letras sueltas), `texto_publico(texto)` (pasa cada palabra por el diccionario y deja el resto en
   minúscula; las palabras con números quedan como están) y `nombre_publico(familia, caracteristica)` (familia y
   característica, sin "estándar", primera letra en mayúscula). Solo cambian `web.catalogo.nombre` y `familia`; la
-  clave de los grupos y los nombres del sistema no se tocan. Sin permisos para `anon` ni `authenticated`
+  clave de los grupos y los nombres del sistema no se tocan. Sin permisos para `anon` ni `authenticated`. Al aplicarla:
+  3.325 filas reescritas en 1.700 grupos, 539 grupos con tildes, 0 errores; prueba de fuga 86 de 86 tablas cerradas.
+  No cambia los tipos generados (public y web quedan igual)
 
 ---
 

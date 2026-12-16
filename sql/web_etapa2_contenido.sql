@@ -1,4 +1,4 @@
--- Migración web_etapa2_contenido (preparada el 2026-12-16; se aplica solo con la aprobación del dueño)
+-- Migración web_etapa2_contenido (aplicada en producción el 2026-12-16 con la aprobación del dueño)
 --
 -- Etapa 2 del plan de la página web: el contenido del catálogo.
 --
