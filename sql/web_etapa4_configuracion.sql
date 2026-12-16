@@ -1,4 +1,4 @@
--- Migración web_etapa4_configuracion (pendiente de aplicar: espera la aprobación del dueño)
+-- Migración web_etapa4_configuracion (aplicada el 16 dic 2026)
 --
 -- Etapa 4 del plan de la página web: la tienda toma su configuración del sistema.
 --
