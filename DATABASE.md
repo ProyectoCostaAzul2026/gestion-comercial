@@ -758,7 +758,7 @@ Tareas que el administrador guarda para volver a crear con un toque (no se repit
 ---
 
 ### `pedidos_web`
-> Migración `web_etapa5_pedidos`, **sin aplicar**. Solo la llena `web_copia.recibir_pedido()` (buzón `web.pedidos`).
+> Migración `web_etapa5_pedidos`, aplicada el 2026-12-16. Solo la llena `web_copia.recibir_pedido()` (buzón `web.pedidos`).
 
 | Columna | Tipo | Nullable | Default |
 |---|---|---|---|
@@ -1231,7 +1231,7 @@ solo puede insertar, y el trigger se lleva el pedido (ver abajo). `sql/web_prueb
   No cambia los tipos generados (public y web quedan igual)
 
 ### `web.pedidos` (buzón de pedidos de la tienda)
-> Migración `web_etapa5_pedidos`, **sin aplicar** (SQL en `sql/web_etapa5_pedidos.sql`).
+> Migración `web_etapa5_pedidos`, aplicada el 2026-12-16 (SQL en `sql/web_etapa5_pedidos.sql`).
 
 Única tabla del esquema web en la que `anon` escribe, y siempre está vacía. `anon` tiene solo INSERT por columnas
 (`codigo`, `tipo`, `entrega`, `nombre`, `telefono`, `empresa`, `correo`, `direccion`, `barrio`, `notas`,

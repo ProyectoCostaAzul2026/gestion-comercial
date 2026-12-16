@@ -3106,7 +3106,7 @@ export type Database = {
           zona_hasta_km: number | null
         }
         Insert: {
-          autoriza_datos: boolean
+          autoriza_datos?: boolean
           barrio?: string | null
           codigo: string
           correo?: string | null
@@ -3141,8 +3141,7 @@ export type Database = {
           total_cliente?: number | null
           zona_hasta_km?: number | null
         }
-        Relationships: [
-        ]
+        Relationships: []
       }
     Views: {
       [_ in never]: never

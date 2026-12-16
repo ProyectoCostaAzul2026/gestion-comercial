@@ -1,4 +1,4 @@
--- Migración web_etapa5_pedidos (sin aplicar)
+-- Migración web_etapa5_pedidos (aplicada en la base real el 2026-12-16)
 --
 -- Etapa 5 del plan de la página web: los pedidos y las solicitudes de cotización de la tienda llegan al sistema.
 --
