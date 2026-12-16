@@ -13,7 +13,7 @@ export default async function PaginaWebPage() {
   const { data: perfil } = await supabase.from('profiles').select('rol').eq('id', user.id).single()
   if (perfil?.rol !== 'administrador') redirect('/dashboard')
 
-  const [productos, familias, categorias, catalogo, config] = await Promise.all([
+  const [productos, familias, categorias, catalogo, config, ubicacion] = await Promise.all([
     traerTodo<ProductoWeb>((desde, hasta) =>
       supabase
         .from('productos')
@@ -32,6 +32,8 @@ export default async function PaginaWebPage() {
     ),
     // Configuración de la tienda (horario, domicilios y dirección). Si las columnas aún no existen, la sección no sale.
     supabase.from('configuracion_negocio').select('id, web_url, web_horario, web_domicilios').limit(1).maybeSingle(),
+    // Ubicación del local para calcular el domicilio: aparte, para que la sección salga aunque la columna aún no exista.
+    supabase.from('configuracion_negocio').select('web_ubicacion').limit(1).maybeSingle(),
   ])
 
   const error = productos.error ?? familias.error ?? categorias.error
@@ -55,7 +57,10 @@ export default async function PaginaWebPage() {
       grupos={grupos}
       error={error?.message ?? null}
       errorCatalogo={catalogo.error ? catalogo.error.message : null}
-      tienda={config.error ? null : <TiendaWebConfig config={(config.data as ConfigTiendaWeb | null) ?? null} />}
+      tienda={config.error ? null : <TiendaWebConfig
+        config={(config.data as ConfigTiendaWeb | null) ?? null}
+        ubicacion={ubicacion.error ? undefined : (ubicacion.data?.web_ubicacion ?? null)}
+      />}
     />
   )
 }

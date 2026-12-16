@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 import { EncabezadoPagina } from '@/components/ui/encabezado-pagina'
 import { PedidosWebPanel } from '@/components/modulos/pedidos-web-panel'
 import { bogotaEnDias } from '@/lib/fechas'
-import { CAMPOS_PEDIDO_WEB, type PedidoWeb } from '@/lib/pedidos-web'
+import { CAMPOS_PEDIDO_WEB, CAMPOS_UBICACION_PEDIDO_WEB, type PedidoWeb } from '@/lib/pedidos-web'
 
 export default async function PedidosWebPage() {
   const supabase = await createClient()
@@ -16,7 +16,7 @@ export default async function PedidosWebPage() {
   // La tabla nace con la migración web_etapa5_pedidos, posterior a los tipos generados en algunas ramas.
   // Lo que cada rol ve lo decide la base (RLS): el empleado solo ve pedidos ya aceptados.
   const desde = `${bogotaEnDias(-30)}T00:00:00-05:00`
-  const [abiertos, cerrados, { data: config }] = await Promise.all([
+  const [abiertos, cerrados, { data: config }, ubicaciones] = await Promise.all([
     supabase.from('pedidos_web').select(CAMPOS_PEDIDO_WEB)
       .in('estado', ['recibido', 'cotizada', 'aceptado', 'alistamiento', 'listo'])
       .order('creado_en').limit(300),
@@ -24,7 +24,18 @@ export default async function PedidosWebPage() {
       .in('estado', ['entregado', 'cancelado']).gte('actualizado_en', desde)
       .order('actualizado_en', { ascending: false }).limit(200),
     supabase.from('configuracion_negocio').select('nombre').single(),
+    // Solo los domicilios guardan ubicación. Si la columna aún no existe, la consulta falla y se sigue sin ella.
+    supabase.from('pedidos_web').select(CAMPOS_UBICACION_PEDIDO_WEB)
+      .eq('entrega', 'domicilio').not('cliente_lat', 'is', null)
+      .gte('creado_en', `${bogotaEnDias(-60)}T00:00:00-05:00`).limit(500),
   ])
+
+  const ubicacionDe = new Map(
+    ubicaciones.error ? [] : ((ubicaciones.data ?? []) as unknown as Pick<PedidoWeb, 'id' | 'cliente_lat' | 'cliente_lng' | 'distancia_km' | 'zona_por'>[])
+      .map(u => [u.id, u] as const),
+  )
+  const pedidos = ([...(abiertos.data ?? []), ...(cerrados.data ?? [])] as unknown as PedidoWeb[])
+    .map(p => ({ ...p, ...ubicacionDe.get(p.id) }))
 
   const error = abiertos.error ?? cerrados.error
   return (
@@ -42,7 +53,7 @@ export default async function PedidosWebPage() {
         </p>
       ) : (
         <PedidosWebPanel
-          pedidos={[...(abiertos.data ?? []), ...(cerrados.data ?? [])] as unknown as PedidoWeb[]}
+          pedidos={pedidos}
           esAdmin={esAdmin}
           negocio={(config as { nombre?: string } | null)?.nombre ?? 'la ferretería'}
         />

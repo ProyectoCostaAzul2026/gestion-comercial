@@ -3,10 +3,11 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { AlertTriangle, Bike, FileText, MessageCircle, Package, ShoppingCart, Store } from 'lucide-react'
+import { AlertTriangle, Bike, FileText, MapPin, MessageCircle, Package, ShoppingCart, Store } from 'lucide-react'
 import { toast } from '@/lib/avisos'
 import { createClient } from '@/lib/supabase/client'
 import { enlaceWhatsApp } from '@/lib/whatsapp'
+import { enlaceMapa } from '@/lib/tienda-web'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { confirmar } from '@/components/ui/confirmar'
 import {
@@ -199,6 +200,17 @@ function Detalle({ pedido: p, esAdmin, negocio, ocupado, onCambiar, onCancelar }
               ? `Domicilio: ${p.direccion ?? ''}, ${p.barrio ?? ''}${p.zona_hasta_km ? ` (hasta ${String(p.zona_hasta_km).replace('.', ',')} km)` : ''}`
               : 'Recoge en la tienda.'}
           </p>
+          {p.entrega === 'domicilio' && p.cliente_lat != null && p.cliente_lng != null && (
+            <p className="mt-1 text-sm text-suave">
+              {p.zona_por === 'ubicacion' && p.distancia_km != null
+                ? `Zona calculada con la ubicación del cliente: ${String(p.distancia_km).replace('.', ',')} km en línea recta.`
+                : 'El cliente compartió su ubicación; la zona la eligió a mano.'}{' '}
+              <a href={enlaceMapa({ lat: Number(p.cliente_lat), lng: Number(p.cliente_lng) })} target="_blank" rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-tinta underline underline-offset-2">
+                <MapPin className="h-3.5 w-3.5" aria-hidden />Ver en el mapa
+              </a>
+            </p>
+          )}
           {p.notas && <p className="mt-2 rounded-xl bg-velo/5 p-3 text-sm text-tinta">“{p.notas}”</p>}
           {whatsapp && (
             <a href={whatsapp} target="_blank" rel="noopener noreferrer"

@@ -279,7 +279,8 @@ nómina).
   lo que llega de la tienda (tabla `pedidos_web`). Por revisar, Alistando, Listos y Cerrados; aceptar, alistar, listo y
   cancelar con `cambiar_estado_pedido_web`. "Convertir en venta" abre `/dashboard/ventas/nueva?pedido=` con los
   productos y el domicilio cargados (`lineaConCantidad` en `nueva-venta-form.tsx`); al registrar la venta,
-  `registrar_venta_pedido_web` lo deja entregado. La cotización se arma en `/dashboard/ventas/cotizacion?pedido=` y al
+  `registrar_venta_pedido_web` lo deja entregado. Si el cliente compartió su ubicación, el detalle muestra la distancia y
+  "Ver en el mapa" (columnas de `web_etapa5_ubicacion`, leídas aparte para no romper la bandeja sin esa migración). La cotización se arma en `/dashboard/ventas/cotizacion?pedido=` y al
   enviarla por WhatsApp queda "cotizada". El Inicio del administrador avisa los pedidos por revisar.
 - **Borrado de productos desactivados** (misma migración): `eliminar_producto_desactivado` (administrador) borra solo
   los que no tienen registros (ventas, devoluciones, garantías, recepciones, ni movimientos distintos de la carga inicial, que es tipo `entrada` con

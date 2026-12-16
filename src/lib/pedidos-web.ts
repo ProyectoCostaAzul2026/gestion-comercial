@@ -49,7 +49,18 @@ export interface PedidoWeb {
   historial: HistorialPedidoWeb[]
   creado_en: string
   actualizado_en: string
+  /** Ubicación que compartió el cliente (solo domicilios). Llega aparte: ver CAMPOS_UBICACION_PEDIDO_WEB. */
+  cliente_lat?: number | null
+  cliente_lng?: number | null
+  distancia_km?: number | null
+  zona_por?: 'ubicacion' | 'manual' | null
 }
+
+/**
+ * Columnas de la migración web_etapa5_ubicacion. Se leen en otra consulta para que la bandeja siga funcionando
+ * mientras esa migración no esté aplicada (la consulta falla y los pedidos salen sin ubicación).
+ */
+export const CAMPOS_UBICACION_PEDIDO_WEB = 'id, cliente_lat, cliente_lng, distancia_km, zona_por'
 
 export const CAMPOS_PEDIDO_WEB =
   'id, codigo, tipo, estado, entrega, nombre, telefono, empresa, correo, direccion, barrio, notas, zona_hasta_km, costo_domicilio, subtotal, total, total_cliente, items, motivo, venta_id, historial, creado_en, actualizado_en'

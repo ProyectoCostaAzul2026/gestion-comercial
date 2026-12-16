@@ -453,6 +453,7 @@ export type Database = {
           updated_at: string
           web_domicilios: Json
           web_horario: Json | null
+          web_ubicacion: Json | null
           web_url: string | null
           whatsapp_negocio: string | null
         }
@@ -480,6 +481,7 @@ export type Database = {
           updated_at?: string
           web_domicilios?: Json
           web_horario?: Json | null
+          web_ubicacion?: Json | null
           web_url?: string | null
           whatsapp_negocio?: string | null
         }
@@ -507,6 +509,7 @@ export type Database = {
           updated_at?: string
           web_domicilios?: Json
           web_horario?: Json | null
+          web_ubicacion?: Json | null
           web_url?: string | null
           whatsapp_negocio?: string | null
         }
@@ -1560,11 +1563,14 @@ export type Database = {
           actualizado_en: string
           autoriza_datos: boolean
           barrio: string | null
+          cliente_lat: number | null
+          cliente_lng: number | null
           codigo: string
           correo: string | null
           costo_domicilio: number
           creado_en: string
           direccion: string | null
+          distancia_km: number | null
           empresa: string | null
           entrega: string
           estado: string
@@ -1582,16 +1588,20 @@ export type Database = {
           total_cliente: number | null
           venta_id: string | null
           zona_hasta_km: number | null
+          zona_por: string | null
         }
         Insert: {
           actualizado_en?: string
           autoriza_datos: boolean
           barrio?: string | null
+          cliente_lat?: number | null
+          cliente_lng?: number | null
           codigo: string
           correo?: string | null
           costo_domicilio?: number
           creado_en?: string
           direccion?: string | null
+          distancia_km?: number | null
           empresa?: string | null
           entrega?: string
           estado?: string
@@ -1609,16 +1619,20 @@ export type Database = {
           total_cliente?: number | null
           venta_id?: string | null
           zona_hasta_km?: number | null
+          zona_por?: string | null
         }
         Update: {
           actualizado_en?: string
           autoriza_datos?: boolean
           barrio?: string | null
+          cliente_lat?: number | null
+          cliente_lng?: number | null
           codigo?: string
           correo?: string | null
           costo_domicilio?: number
           creado_en?: string
           direccion?: string | null
+          distancia_km?: number | null
           empresa?: string | null
           entrega?: string
           estado?: string
@@ -1636,6 +1650,7 @@ export type Database = {
           total_cliente?: number | null
           venta_id?: string | null
           zona_hasta_km?: number | null
+          zona_por?: string | null
         }
         Relationships: [
           {
@@ -3053,6 +3068,7 @@ export type Database = {
           nombre: string
           redes_sociales: Json
           telefono: string | null
+          ubicacion_local: Json | null
           whatsapp: string | null
         }
         Insert: {
@@ -3067,6 +3083,7 @@ export type Database = {
           nombre: string
           redes_sociales?: Json
           telefono?: string | null
+          ubicacion_local?: Json | null
           whatsapp?: string | null
         }
         Update: {
@@ -3081,6 +3098,7 @@ export type Database = {
           nombre?: string
           redes_sociales?: Json
           telefono?: string | null
+          ubicacion_local?: Json | null
           whatsapp?: string | null
         }
         Relationships: []
@@ -3090,6 +3108,8 @@ export type Database = {
         Row: {
           autoriza_datos: boolean
           barrio: string | null
+          cliente_lat: number | null
+          cliente_lng: number | null
           codigo: string
           correo: string | null
           direccion: string | null
@@ -3108,6 +3128,8 @@ export type Database = {
         Insert: {
           autoriza_datos?: boolean
           barrio?: string | null
+          cliente_lat?: number | null
+          cliente_lng?: number | null
           codigo: string
           correo?: string | null
           direccion?: string | null
@@ -3126,6 +3148,8 @@ export type Database = {
         Update: {
           autoriza_datos?: boolean
           barrio?: string | null
+          cliente_lat?: number | null
+          cliente_lng?: number | null
           codigo?: string
           correo?: string | null
           direccion?: string | null

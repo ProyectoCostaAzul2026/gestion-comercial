@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { ExternalLink, Plus, Store, Trash2 } from 'lucide-react'
+import { ExternalLink, LocateFixed, MapPin, Plus, Store, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,7 +11,7 @@ import { Switch } from '@/components/ui/switch'
 import { toast } from '@/lib/avisos'
 import type { Json } from '@/lib/supabase/database.types'
 import {
-  leerHorario, leerZonas, revisarConfiguracion, textoHorario,
+  enlaceMapa, leerHorario, leerPunto, leerZonas, puntoDeTexto, revisarConfiguracion, textoHorario, textoPunto,
   type Franja, type HorarioWeb, type ZonaDomicilio,
 } from '@/lib/tienda-web'
 
@@ -35,7 +35,11 @@ const aDia = (f: Franja | null, respaldo: Franja): Dia =>
   f ? { abierto: true, ...f } : { abierto: false, ...respaldo }
 const aFranja = (d: Dia): Franja | null => (d.abierto ? { abre: d.abre, cierra: d.cierra } : null)
 
-export function TiendaWebConfig({ config }: { config: ConfigTiendaWeb | null }) {
+/**
+ * ubicacion: lo guardado en configuracion_negocio.web_ubicacion. undefined quiere decir que la columna aún no existe
+ * en la base (migración sin aplicar): entonces el campo no sale y no se intenta guardar.
+ */
+export function TiendaWebConfig({ config, ubicacion }: { config: ConfigTiendaWeb | null; ubicacion?: unknown }) {
   const router = useRouter()
   const [, iniciar] = useTransition()
   const guardado = leerHorario(config?.web_horario)
@@ -48,9 +52,40 @@ export function TiendaWebConfig({ config }: { config: ConfigTiendaWeb | null }) 
       hasta_km: String(z.hasta_km), costo: String(z.costo), minimo: String(z.minimo),
     })),
   )
+  const conUbicacion = ubicacion !== undefined
+  const puntoGuardado = leerPunto(ubicacion)
+  const [punto, setPunto] = useState(puntoGuardado ? textoPunto(puntoGuardado) : '')
+  const [buscando, setBuscando] = useState(false)
   const [guardando, setGuardando] = useState(false)
 
   const urlGuardada = config?.web_url ?? ''
+
+  function usarUbicacionActual() {
+    if (!('geolocation' in navigator)) {
+      toast.error('Este navegador no deja leer la ubicación. Pega las coordenadas desde Google Maps.')
+      return
+    }
+    setBuscando(true)
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        setBuscando(false)
+        const p = puntoDeTexto(`${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`)
+        if (p) setPunto(textoPunto(p))
+        if (pos.coords.accuracy > 100) {
+          toast.warning(`La ubicación tiene un margen de unos ${Math.round(pos.coords.accuracy)} m`, {
+            description: 'Si no es exacta, pega las coordenadas del local desde Google Maps.',
+          })
+        }
+      },
+      () => {
+        setBuscando(false)
+        toast.error('No se pudo leer la ubicación', {
+          description: 'Revisa el permiso de ubicación del navegador o pega las coordenadas desde Google Maps.',
+        })
+      },
+      { enableHighAccuracy: true, timeout: 15000 },
+    )
+  }
 
   function cambiarZona(i: number, campo: keyof FilaZona, valor: string) {
     setZonas(zs => zs.map((z, j) => (j === i ? { ...z, [campo]: valor } : z)))
@@ -75,6 +110,12 @@ export function TiendaWebConfig({ config }: { config: ConfigTiendaWeb | null }) 
       return
     }
     const sinHorario = !horario.lunes_sabado && !horario.domingo_festivo
+    const textoUbicacion = punto.trim()
+    const puntoNuevo = textoUbicacion ? puntoDeTexto(textoUbicacion) : null
+    if (conUbicacion && textoUbicacion && !puntoNuevo) {
+      toast.error('Revisa la ubicación del local: deben ser dos números con punto, como 4.711000, -74.072100.')
+      return
+    }
     setGuardando(true)
     const supabase = createClient()
     const { error } = await supabase
@@ -84,6 +125,7 @@ export function TiendaWebConfig({ config }: { config: ConfigTiendaWeb | null }) 
         web_horario: sinHorario ? null : (horario as unknown as Json),
         web_domicilios: lista as unknown as Json,
         horario_atencion: sinHorario ? null : textoHorario(horario),
+        ...(conUbicacion ? { web_ubicacion: puntoNuevo as unknown as Json } : {}),
         updated_at: new Date().toISOString(),
       })
       .eq('id', config.id)
@@ -175,6 +217,38 @@ export function TiendaWebConfig({ config }: { config: ConfigTiendaWeb | null }) 
               <Plus className="h-4 w-4" aria-hidden /> Agregar zona
             </Button>
           </fieldset>
+
+          {conUbicacion && (
+            <fieldset className="space-y-3">
+              <legend className="mb-1 font-bold text-tinta">Ubicación del local</legend>
+              <p className="text-xs text-suave">
+                Con ella la página mide la distancia hasta el cliente que comparte su ubicación y le asigna la zona y el
+                costo del domicilio. Sin ella, el cliente elige la zona a mano.
+              </p>
+              <div className="space-y-1">
+                <Label htmlFor="web_ubicacion" className="text-xs text-suave">Coordenadas (latitud, longitud)</Label>
+                <Input id="web_ubicacion" inputMode="decimal" autoComplete="off" spellCheck={false} className={campo}
+                  value={punto} onChange={e => setPunto(e.target.value)} placeholder="4.711000, -74.072100" />
+              </div>
+              <p className="text-xs text-suave">
+                En Google Maps, mantén presionado el local y copia los números que aparecen. También puedes pegar el
+                enlace del lugar si trae las coordenadas.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" className="h-10" disabled={buscando} onClick={usarUbicacionActual}>
+                  <LocateFixed className="h-4 w-4" aria-hidden />
+                  {buscando ? 'Buscando…' : 'Usar mi ubicación actual'}
+                </Button>
+                {puntoDeTexto(punto) && (
+                  <a href={enlaceMapa(puntoDeTexto(punto)!)} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex h-10 items-center gap-2 rounded-lg border border-linea px-3 text-sm font-semibold text-tinta hover:bg-superficie">
+                    <MapPin className="h-4 w-4" aria-hidden /> Ver en el mapa
+                  </a>
+                )}
+              </div>
+              <p className="text-xs text-suave">Usa “Usar mi ubicación actual” solo si estás en el local.</p>
+            </fieldset>
+          )}
 
           <Button type="submit" disabled={guardando}
             className="h-12 w-full rounded-xl bg-accion text-base font-bold text-sobre-accion hover:bg-accion hover:brightness-105">
