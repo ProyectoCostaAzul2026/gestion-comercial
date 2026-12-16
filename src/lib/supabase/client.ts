@@ -1,9 +1,10 @@
 ﻿import { createBrowserClient } from '@supabase/ssr'
 import { Database } from './database.types'
+import { SUPABASE_CLAVE_PUBLICA, SUPABASE_URL } from './claves'
 
 export function createClient() {
   return createBrowserClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    SUPABASE_URL,
+    SUPABASE_CLAVE_PUBLICA
   )
 }

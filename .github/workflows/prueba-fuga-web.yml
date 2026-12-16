@@ -1,0 +1,39 @@
+# Prueba de fuga de la página web: comprueba con la clave pública que nada fuera del esquema web se puede leer.
+# Corre en cada cambio que llega a main (cada despliegue), una vez por semana y a mano desde la pestaña Actions.
+#
+# Necesita dos variables del repositorio (Settings > Secrets and variables > Actions > Variables), ambas públicas:
+#   SUPABASE_URL              https://<ref>.supabase.co
+#   SUPABASE_PUBLISHABLE_KEY  la clave publicable (sb_publishable_...), la misma que ve el navegador
+# Mientras no estén, la prueba se salta con un aviso. ESQUEMA_WEB_EXPUESTO=no si el esquema web aún no está expuesto.
+name: Prueba de fuga web
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 13 * * 1'   # lunes 8:00 a. m. en Bogotá
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prueba-fuga:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Probar la clave pública
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          ESQUEMA_WEB_EXPUESTO: ${{ vars.ESQUEMA_WEB_EXPUESTO || 'si' }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::warning::Faltan las variables SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY; la prueba de fuga no corrió."
+            exit 0
+          fi
+          node scripts/prueba-fuga-web.mjs

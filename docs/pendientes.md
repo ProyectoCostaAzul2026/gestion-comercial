@@ -1,6 +1,6 @@
 # Pendientes
 
-Lista viva de lo que falta. Se actualiza al cerrar cada tarea. Última revisión: 2026-11-21.
+Lista viva de lo que falta. Se actualiza al cerrar cada tarea. Última revisión: 2026-12-16.
 
 ## Dependen del dueño o del administrador
 
@@ -22,6 +22,13 @@ Lista viva de lo que falta. Se actualiza al cerrar cada tarea. Última revisión
    foto, y los bonos por ventas (poner los topes en Configuración y revisar la nómina del día).
 9. **Plan gratuito de Supabase**: se pausa tras unos 7 días sin uso y no tiene copias de seguridad diarias; la protección
    de contraseñas filtradas requiere el plan Pro.
+10. **Seguridad antes de la página web** (pasos en `docs/seguridad-web-etapa-0.md`): confirmar que el registro de usuarios
+    nuevos de Supabase está cerrado; aprobar la migración `sql/web_etapa1_esquema_web.sql` en producción; exponer el
+    esquema `web` en la API; crear las variables de la prueba de fuga en GitHub; pasar a las claves nuevas de Supabase
+    en Vercel y luego desactivar las anteriores.
+11. **Datos de la web**: poner el horario de atención y las redes en Configuración (columnas nuevas de
+    `configuracion_negocio`), cambiar las tarifas de domicilio provisionales del acta por las reales y elegir los
+    productos destacados.
 
 ## Técnicos
 
@@ -37,7 +44,8 @@ Lista viva de lo que falta. Se actualiza al cerrar cada tarea. Última revisión
 - La búsqueda del inventario filtra en el navegador (bien con ~3300 productos; pasar al servidor si crece).
 - `pg_trgm` sigue en el esquema `public` (moverla puede romper `buscar_productos`).
 - Lint: unos 300 avisos de `any` heredados; no bloquean el build.
-- No hay pruebas automáticas ni CI.
+- No hay pruebas automáticas de la app. La única automática es la prueba de fuga de la web (`.github/workflows/prueba-fuga-web.yml`).
+- Web: la bitácora no registra los cambios de `web_publicar`, `web_nombre` y `web_destacado` (se pueden agregar a `trg_bitacora_cambio`).
 
 ## Orden del catálogo con la referencia de Ranger
 
@@ -59,7 +67,9 @@ completo:
 - **Etapa 7**: asistente de ventas por WhatsApp (con preparativos que se pueden ir haciendo desde la etapa 6).
 - **Etapa 8**: página web pública de la ferretería alimentada por la base, con el concepto de la tienda de Ranger y la
   identidad propia, instalable en el celular como app de ventas (aparte de la app del sistema). Plan, viabilidad y
-  tiempos en `docs/plan-pagina-web.md`.
+  tiempos en `docs/plan-pagina-web.md`. **En construcción desde el 2026-12-16**: decisiones en
+  `docs/acta-decisiones-web.md`; etapas 0 (seguridad) y 1 (esquema `web` aislado) preparadas, pendientes de aplicar en
+  producción.
 
 ## Videos promocionales
 

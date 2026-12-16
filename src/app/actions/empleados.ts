@@ -3,6 +3,16 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies, headers } from 'next/headers'
 
+/**
+ * Clave de servicio de Supabase (solo servidor). Usa la clave secreta nueva (sb_secret_...) si está configurada y, si
+ * no, la service_role anterior, para cambiar de clave en Vercel sin tocar el código.
+ */
+function claveSecretaSupabase(): string {
+  const clave = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!clave) throw new Error('Falta la clave de servicio de Supabase (SUPABASE_SECRET_KEY) en el servidor')
+  return clave
+}
+
 /** Dirección de la app que está atendiendo (sirve en producción y en vistas previas); si falta, la de la variable */
 async function origenApp(): Promise<string> {
   const h = await headers()
@@ -24,7 +34,7 @@ export async function invitarEmpleado(data: {
   // Cliente admin con service_role — solo disponible en servidor
   const supabaseAdmin = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    claveSecretaSupabase(),
     {
       cookies: {
         getAll: () => cookieStore.getAll(),
@@ -91,7 +101,7 @@ export async function enlaceNuevaContrasena(empleadoId: string): Promise<{ enlac
   const cookieStore = await cookies()
   const supabaseAdmin = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    claveSecretaSupabase(),
     { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } }
   )
 
@@ -117,7 +127,7 @@ export async function desactivarEmpleado(empleadoId: string) {
 
   const supabaseAdmin = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    claveSecretaSupabase(),
     {
       cookies: {
         getAll: () => cookieStore.getAll(),
@@ -156,7 +166,7 @@ export async function reactivarEmpleado(empleadoId: string) {
 
   const supabaseAdmin = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    claveSecretaSupabase(),
     {
       cookies: {
         getAll: () => cookieStore.getAll(),

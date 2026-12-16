@@ -47,9 +47,10 @@ nómina).
   `.env.local` local tiene la URL y la anon key públicas (suficiente para `npm run dev` y `npm run build`); la
   clave de servicio sigue como marcador. Plantilla en `.env.example`.
 - Repositorio: GitHub `ProyectoCostaAzul2026/gestion-comercial`, rama principal `main`.
-- Variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`,
-  `SUPABASE_SERVICE_ROLE_KEY` (solo servidor, en `src/app/actions/empleados.ts`), `DATABASE_URL` y
-  `DIRECT_URL` (solo Prisma).
+- Variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (o la anterior
+  `NEXT_PUBLIC_SUPABASE_ANON_KEY`; ver `src/lib/supabase/claves.ts`), `NEXT_PUBLIC_SITE_URL`, `SUPABASE_SECRET_KEY` (o la
+  anterior `SUPABASE_SERVICE_ROLE_KEY`; solo servidor, en `src/app/actions/empleados.ts`), `DATABASE_URL` y
+  `DIRECT_URL` (solo Prisma). El paso a las claves nuevas está en `docs/seguridad-web-etapa-0.md`.
 
 ## Reglas de trabajo
 
@@ -58,6 +59,10 @@ nómina).
 - Cambios de esquema con `apply_migration`, nunca DDL suelto. Después, correr `get_advisors` y actualizar
   `DATABASE.md` y `src/lib/supabase/database.types.ts`.
 - No romper la lógica existente: proponer las mejoras primero y hacer los cambios grandes en una rama propia.
+- **Página web**: lee solo el esquema `web` (tablas propias que llena `web_copia` desde el sistema); nunca `public`. El
+  rol `anon` (clave pública) solo lee `web`: no darle permisos en `public` ni crear funciones `SECURITY DEFINER` que
+  pueda ejecutar. Después de tocar permisos, correr `sql/web_prueba_fuga.sql`. Decisiones del dueño en
+  `docs/acta-decisiones-web.md`; esquema en la sección Esquema web de `DATABASE.md`.
 - Responder en español.
 
 ## Sesiones en la nube (Claude Code en la web)
@@ -69,7 +74,8 @@ nómina).
 - `.claude/settings.json` tiene un hook `SessionStart` que corre `scripts/install_pkgs.sh`: instala las dependencias
   con `npm ci` solo en la nube (`CLAUDE_CODE_REMOTE=true`) y se salta la instalación mientras `package.json` y
   `package-lock.json` no cambien. En local no hace nada.
-- `npm run build` necesita `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` en las variables del entorno
+- `npm run build` necesita `NEXT_PUBLIC_SUPABASE_URL` y la clave pública (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` o
+  `NEXT_PUBLIC_SUPABASE_ANON_KEY`) en las variables del entorno
   de nube (son valores públicos; la clave de servicio nunca va ahí). Si faltan, verificar con `npm run lint` y
   `npx tsc --noEmit`.
 - La BD solo se toca con el conector de Supabase de claude.ai y con las mismas reglas de arriba (producción: mostrar
