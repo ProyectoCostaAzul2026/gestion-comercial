@@ -42,10 +42,11 @@ const cumple = (g: GrupoWeb, filtro: Filtro) => {
 
 const cifra = (n: number) => n.toLocaleString('es-CO')
 
-export function PaginaWebPanel({ grupos, error, errorCatalogo }: {
+export function PaginaWebPanel({ grupos, error, errorCatalogo, tienda }: {
   grupos: GrupoWeb[]
   error: string | null
   errorCatalogo: string | null
+  tienda?: React.ReactNode
 }) {
   const router = useRouter()
   const [, iniciar] = useTransition()
@@ -106,6 +107,8 @@ export function PaginaWebPanel({ grupos, error, errorCatalogo }: {
         atras="/dashboard"
         subtitulo="Qué productos salen en la página, con qué nombre y cuáles van destacados."
       />
+
+      {tienda}
 
       {error && <p className="rounded-2xl border border-brand-red/40 bg-brand-red/10 px-3 py-2 text-sm text-sale">No se pudieron leer los productos: {error}</p>}
       {errorCatalogo && <p className="rounded-2xl border border-aviso/40 bg-aviso/15 px-3 py-2 text-sm text-tinta">No se pudo leer lo que hoy muestra la página, así que los nombres son los del sistema. Detalle: {errorCatalogo}</p>}
