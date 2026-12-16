@@ -451,6 +451,9 @@ export type Database = {
           regimen: string | null
           telefono: string | null
           updated_at: string
+          web_domicilios: Json
+          web_horario: Json | null
+          web_url: string | null
           whatsapp_negocio: string | null
         }
         Insert: {
@@ -475,6 +478,9 @@ export type Database = {
           regimen?: string | null
           telefono?: string | null
           updated_at?: string
+          web_domicilios?: Json
+          web_horario?: Json | null
+          web_url?: string | null
           whatsapp_negocio?: string | null
         }
         Update: {
@@ -499,6 +505,9 @@ export type Database = {
           regimen?: string | null
           telefono?: string | null
           updated_at?: string
+          web_domicilios?: Json
+          web_horario?: Json | null
+          web_url?: string | null
           whatsapp_negocio?: string | null
         }
         Relationships: []
@@ -2936,6 +2945,8 @@ export type Database = {
           actualizado_en: string
           ciudad: string | null
           direccion: string | null
+          domicilios: Json
+          horario: Json | null
           horario_atencion: string | null
           id: number
           logo_url: string | null
@@ -2948,6 +2959,8 @@ export type Database = {
           actualizado_en?: string
           ciudad?: string | null
           direccion?: string | null
+          domicilios?: Json
+          horario?: Json | null
           horario_atencion?: string | null
           id?: number
           logo_url?: string | null
@@ -2960,6 +2973,8 @@ export type Database = {
           actualizado_en?: string
           ciudad?: string | null
           direccion?: string | null
+          domicilios?: Json
+          horario?: Json | null
           horario_atencion?: string | null
           id?: number
           logo_url?: string | null

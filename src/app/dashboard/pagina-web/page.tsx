@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { traerTodo } from '@/lib/supabase/traer-todo'
 import { redirect } from 'next/navigation'
 import { PaginaWebPanel } from '@/components/modulos/pagina-web-panel'
+import { TiendaWebConfig, type ConfigTiendaWeb } from '@/components/modulos/tienda-web-config'
 import { agruparParaWeb, type FilaCatalogoWeb, type ProductoWeb } from '@/lib/pagina-web'
 import { SUPABASE_URL } from '@/lib/supabase/claves'
 
@@ -12,7 +13,7 @@ export default async function PaginaWebPage() {
   const { data: perfil } = await supabase.from('profiles').select('rol').eq('id', user.id).single()
   if (perfil?.rol !== 'administrador') redirect('/dashboard')
 
-  const [productos, familias, categorias, catalogo] = await Promise.all([
+  const [productos, familias, categorias, catalogo, config] = await Promise.all([
     traerTodo<ProductoWeb>((desde, hasta) =>
       supabase
         .from('productos')
@@ -29,6 +30,8 @@ export default async function PaginaWebPage() {
     traerTodo<FilaCatalogoWeb>((desde, hasta) =>
       supabase.schema('web').from('catalogo').select('producto_id, nombre, grupo_slug').order('producto_id').range(desde, hasta)
     ),
+    // Configuración de la tienda (horario, domicilios y dirección). Si las columnas aún no existen, la sección no sale.
+    supabase.from('configuracion_negocio').select('id, web_url, web_horario, web_domicilios').limit(1).maybeSingle(),
   ])
 
   const error = productos.error ?? familias.error ?? categorias.error
@@ -52,6 +55,7 @@ export default async function PaginaWebPage() {
       grupos={grupos}
       error={error?.message ?? null}
       errorCatalogo={catalogo.error ? catalogo.error.message : null}
+      tienda={config.error ? null : <TiendaWebConfig config={(config.data as ConfigTiendaWeb | null) ?? null} />}
     />
   )
 }

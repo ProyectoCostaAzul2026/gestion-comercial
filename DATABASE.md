@@ -802,6 +802,9 @@ Singleton (un solo registro).
 | bonos_ventas | jsonb | `{"equipo": [], "individual": []}` | Topes de bonos por ventas (nota 25) |
 | horario_atencion | text | null | Horario que muestra la página web (nota 26) |
 | redes_sociales | jsonb | `{}` | Enlaces a redes que muestra la web, ej. `{"facebook": "https://..."}` (nota 26) |
+| web_horario | jsonb | null | Horario de la tienda por días: `{"lunes_sabado": {"abre","cierra"}, "domingo_festivo": {...} o null}` (nota 27) |
+| web_domicilios | jsonb | `[]` | Zonas de domicilio `[{"hasta_km","costo","minimo"}]`; vacía = sin domicilio (nota 27) |
+| web_url | text | null | Dirección de la tienda para el botón del sistema; solo `https://`. No se copia a la web (nota 27) |
 | updated_at | timestamptz | now() | |
 
 ### `ventas_en_curso`
@@ -1168,7 +1171,8 @@ Entra un producto si está activo, `web_publicar`, no `por_completar`, con preci
 
 ### `web.negocio`
 Registro único (`id = 1`): `nombre`, `direccion`, `ciudad`, `telefono`, `whatsapp` (de `whatsapp_negocio`),
-`horario_atencion`, `redes_sociales`, `logo_url`, `actualizado_en`. Sin NIT, correo, régimen ni montos de caja.
+`horario_atencion`, `redes_sociales`, `logo_url`, `horario` y `domicilios` (de `web_horario` y `web_domicilios`, nota 27),
+`actualizado_en`. Sin NIT, correo, régimen ni montos de caja.
 
 ### Permisos
 `anon` y `authenticated`: USAGE del esquema y SELECT de las dos tablas (RLS con política de lectura `using (true)`).
@@ -1380,3 +1384,8 @@ Nadie escribe salvo las funciones de `web_copia` (dueño postgres).
     internet con la clave pública; workflow `.github/workflows/prueba-fuga-web.yml`). La bitácora (`trg_bitacora_cambio`)
     no registra los cambios de `web_*`. Con un catálogo de unos miles de productos, un cambio de precio tarda unos 5 ms más por la copia y la
     reconstrucción completa menos de medio segundo (medido en una base local de prueba).
+27. **Página web: configuración de la tienda** (migración `web_etapa4_configuracion`, aplicada el 16 dic 2026; SQL en
+    `sql/web_etapa4_configuracion.sql`). `configuracion_negocio` gana `web_horario`, `web_domicilios` y `web_url`, que se
+    editan en Sistema > Página web > Configuración de la tienda (solo administrador). La copia pasa horario y domicilios
+    a `web.negocio`; la dirección de la tienda no se publica. La tienda muestra horario y domicilio solo si están
+    guardados aquí; los precios de los productos ya salen solo del sistema (`web.catalogo`).
