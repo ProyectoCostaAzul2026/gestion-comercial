@@ -1447,7 +1447,7 @@ nada en el buzón). Los errores para el cliente salen con código P0001; el cód
     editan en Sistema > Página web > Configuración de la tienda (solo administrador). La copia pasa horario y domicilios
     a `web.negocio`; la dirección de la tienda no se publica. La tienda muestra horario y domicilio solo si están
     guardados aquí; los precios de los productos ya salen solo del sistema (`web.catalogo`).
-28. **Página web: domicilio por ubicación** (migración `web_etapa5_ubicacion`, sin aplicar; SQL en
+28. **Página web: domicilio por ubicación** (migración `web_etapa5_ubicacion`, aplicada el 2026-12-16; SQL en
     `sql/web_etapa5_ubicacion.sql`). El administrador guarda la ubicación del local en Página web > Configuración de la
     tienda (`configuracion_negocio.web_ubicacion`, copiada a `web.negocio.ubicacion_local`). En la tienda, el cliente
     puede tocar "Usar mi ubicación" (permiso del navegador, sin servicios pagos); manda `cliente_lat` y `cliente_lng` al

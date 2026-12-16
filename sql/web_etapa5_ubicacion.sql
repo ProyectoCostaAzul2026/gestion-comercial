@@ -1,4 +1,4 @@
--- Migración web_etapa5_ubicacion (sin aplicar)
+-- Migración web_etapa5_ubicacion (aplicada en la base real el 2026-12-16)
 --
 -- Domicilio según la ubicación de la persona (pedido del dueño, 16 dic 2026). Gratis: sin servicios de mapas. La persona
 -- toca "Usar mi ubicación" en la tienda, el navegador le pide permiso y la zona sale de la distancia en línea recta
