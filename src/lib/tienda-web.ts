@@ -51,7 +51,8 @@ export function horaLegible(h: string): string {
 /** Texto que se guarda en horario_atencion para los recibos y la web. */
 export function textoHorario(h: HorarioWeb): string {
   const parte = (nombre: string, f: Franja | null) =>
-    f ? `${nombre}, ${horaLegible(f.abre)} a ${horaLegible(f.cierra)}.` : `${nombre}, cerrado.`
+    // "p. m." ya termina en punto: no se agrega otro.
+    (f ? `${nombre}, ${horaLegible(f.abre)} a ${horaLegible(f.cierra)}` : `${nombre}, cerrado`).replace(/\.?$/, '.')
   return `${parte('Lunes a sábado', h.lunes_sabado)} ${parte('Domingos y festivos', h.domingo_festivo)}`
 }
 
