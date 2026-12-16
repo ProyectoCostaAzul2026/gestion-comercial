@@ -8,7 +8,7 @@ import { Suspense, useEffect, useState } from 'react'
 import {
   Home, Package, Users, ShoppingCart, Wallet, Truck, UserCog,
   BarChart3, LogOut, Settings, Calendar, DollarSign, BookOpen,
-  Menu, X, HelpCircle, ClipboardCheck, Plus, ShieldCheck, ListChecks,
+  Menu, X, HelpCircle, ClipboardCheck, Plus, ShieldCheck, ListChecks, Globe,
 } from 'lucide-react'
 import { GRUPOS_NAV, navItems, rutaActiva, type NavItem } from '@/lib/permissions'
 import { createClient } from '@/lib/supabase/client'
@@ -17,7 +17,7 @@ import { BarraProgreso } from './barra-progreso'
 
 const iconMap: Record<string, React.ElementType> = {
   Home, Package, Users, ShoppingCart, Wallet, Truck, UserCog,
-  BarChart3, Settings, Calendar, DollarSign, BookOpen, HelpCircle, ClipboardCheck, ShieldCheck, ListChecks,
+  BarChart3, Settings, Calendar, DollarSign, BookOpen, HelpCircle, ClipboardCheck, ShieldCheck, ListChecks, Globe,
 }
 
 const RUTA_VENDER = '/dashboard/ventas/nueva'

@@ -269,6 +269,11 @@ nómina).
   Borrar la bitácora solo se puede en la base y deja una fila en `bitacora_borrados`, que rechaza UPDATE, DELETE y
   TRUNCATE. Migración `bitacora_y_borrado_productos` (2026-11-13), SQL en `sql/bitacora_y_borrado_productos.sql`. También
   registra gastos y pagos a proveedores.
+- **Página web** (`/dashboard/pagina-web`, solo administrador; `pagina-web-panel.tsx`, `src/lib/pagina-web.ts`): por
+  grupo de medidas, qué sale en la web (`productos.web_publicar`), cuáles son destacados (`web_destacado`) y el nombre
+  para el público (`web_nombre`; vacío = nombre sugerido por la base). Muestra de dónde viene cada foto (propia, tienda,
+  proveedor, libre) para cambiar las de terceros por propias antes de abrir al público. Lee `web.catalogo` para ver lo
+  que de verdad sale.
 - **Borrado de productos desactivados** (misma migración): `eliminar_producto_desactivado` (administrador) borra solo
   los que no tienen registros (ventas, devoluciones, garantías, recepciones, ni movimientos distintos de la carga inicial, que es tipo `entrada` con
   `referencia_tipo` = `carga_inicial`, y de los ajustes) y están sin stock; `purgar_productos_desactivados` los borra solos a los 3 meses de desactivados

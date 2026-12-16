@@ -1154,7 +1154,8 @@ sin tocar la web. Hay que agregarlo en Supabase a Data API > Exposed schemas; `w
 Una fila por medida publicable. Clave `producto_id`. Columnas: `codigo` (solo para la lista de pedido y WhatsApp),
 `categoria_id`, `categoria`, `categoria_slug`, `categoria_imagen_url`, `familia_id`, `familia`, `familia_slug`,
 `familia_imagen_url`, `grupo_slug` (identificador estable del grupo de medidas, de `web_copia.grupos`), `nombre`
-(`web_nombre` o `nombre`), `caracteristica`, `marca`, `medida` (`unidad_medida`), `medida_slug` (único dentro del grupo;
+(`web_nombre`; si no hay, desde la etapa 2 el nombre sugerido `web_copia.nombre_publico(familia, caracteristica)`; si
+tampoco, `nombre`), `caracteristica`, `marca`, `medida` (`unidad_medida`), `medida_slug` (único dentro del grupo;
 si dos medidas dan el mismo, la más antigua lo conserva y las demás le suman su código), `orden_medida`, `descripcion`,
 `imagen_url`, `foto_propia` (hay `imagen_subida`), `precio` (precio final con IVA, > 0), `vender_por_fraccion`,
 `medida_venta`, `precio_por_unidad_medida`, `cantidad_minima_venta`, `disponibilidad` (`disponible`, `pocas` si
@@ -1181,6 +1182,12 @@ Nadie escribe salvo las funciones de `web_copia` (dueño postgres).
   muestra o un umbral de disponibilidad), `precios_cantidad`, `categorias_producto`, `producto_familias` (update) y
   `configuracion_negocio`. Envuelven la copia en un bloque que guarda el error y deja pasar la operación
 - Tarea `pg_cron` `web-reconstruir-catalogo`, diaria a las 8:30 UTC (3:30 a. m. en Bogotá)
+- Etapa 2 (migración `web_etapa2_contenido`, **pendiente de aplicar**; SQL en `sql/web_etapa2_contenido.sql`):
+  `palabras` (diccionario `palabra` sin tildes en minúscula → `forma` escrita para el público: tildes, siglas en
+  mayúscula, marcas y letras sueltas), `texto_publico(texto)` (pasa cada palabra por el diccionario y deja el resto en
+  minúscula; las palabras con números quedan como están) y `nombre_publico(familia, caracteristica)` (familia y
+  característica, sin "estándar", primera letra en mayúscula). Solo cambian `web.catalogo.nombre` y `familia`; la
+  clave de los grupos y los nombres del sistema no se tocan. Sin permisos para `anon` ni `authenticated`
 
 ---
 

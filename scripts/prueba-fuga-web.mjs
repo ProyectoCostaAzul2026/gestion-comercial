@@ -15,8 +15,8 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
-const URL_BASE = (process.env.SUPABASE_URL || '').replace(/\/+$/, '')
-const CLAVE = process.env.SUPABASE_PUBLISHABLE_KEY || ''
+const URL_BASE = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '').replace(/\/rest\/v1$/, '')
+const CLAVE = (process.env.SUPABASE_PUBLISHABLE_KEY || '').trim()
 const WEB_EXPUESTO = (process.env.ESQUEMA_WEB_EXPUESTO || 'si').toLowerCase() !== 'no'
 
 if (!URL_BASE || !CLAVE) {
