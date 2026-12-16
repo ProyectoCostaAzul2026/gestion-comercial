@@ -192,7 +192,8 @@ nómina).
   app): graba la app con datos ficticios (`demo/`, servidor que imita a Supabase en el 54321) y arma el video con
   `src/linea.json` (pulsos a 120 por minuto), la música de `musica/generar.py` y los efectos de `musica/efectos.py` (las
   teclas y toques caen donde los anota `demo/grabar.js` en `src/eventos.json`). Pasos en su `README.md`.
-- `src/app/manifest.ts` e íconos `public/icono-*.png`: la app se puede instalar en la pantalla de inicio del celular.
+- `src/app/manifest.ts` e íconos `public/icono-*.png`: la app se puede instalar en la pantalla de inicio del celular con
+  el nombre **Costa Azul Gestión** (fondo amarillo); la tienda web instalable se llama Costa Azul (fondo azul).
 - `src/proxy.ts`: exige sesión en `/dashboard`, cierra la sesión si el perfil está inactivo y manda a los
   empleados fuera de las rutas de administrador.
 - `DATABASE.md`: tablas, RPC, índices y políticas RLS (al día al 2026-11-19; `database.types.ts` regenerado ese día). Mantenerlo actualizado.

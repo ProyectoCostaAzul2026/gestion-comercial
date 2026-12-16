@@ -1,10 +1,11 @@
 import type { MetadataRoute } from 'next'
 
-// Permite instalar la app en la pantalla de inicio del celular (se abre sin la barra del navegador)
+// Permite instalar la app en la pantalla de inicio del celular (se abre sin la barra del navegador).
+// Se llama Costa Azul Gestión para no confundirla con la app de la tienda, que se llama Costa Azul.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Ferreléctricos Costa Azul',
-    short_name: 'Costa Azul',
+    name: 'Costa Azul Gestión',
+    short_name: 'Costa Azul Gestión',
     description: 'Sistema de gestión comercial',
     start_url: '/dashboard',
     display: 'standalone',
