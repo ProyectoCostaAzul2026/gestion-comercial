@@ -225,10 +225,10 @@ function Detalle({ pedido: p, esAdmin, negocio, ocupado, onCambiar, onCancelar }
           <h3 className="mb-2 text-sm font-bold text-tinta">Productos</h3>
           <ul className="divide-y divide-linea rounded-2xl border border-linea">
             {p.items.map(i => (
-              <li key={`${i.producto_id}-${i.modo}`} className="flex items-start justify-between gap-3 p-3 text-sm">
+              <li key={`${i.producto_id}-${i.modo}-${i.kit_id ?? ''}`} className="flex items-start justify-between gap-3 p-3 text-sm">
                 <span className="min-w-0">
                   <span className="block font-semibold text-tinta">{i.nombre}{i.medida ? ` ${i.medida}` : ''}</span>
-                  <span className="block text-xs text-suave">{cantidadTexto(i)} × {pesosWeb(i.precio)}{i.codigo ? ` · ${i.codigo}` : ''}</span>
+                  <span className="block text-xs text-suave">{cantidadTexto(i)} × {pesosWeb(i.precio)}{i.codigo ? ` · ${i.codigo}` : ''}{i.kit ? ` · kit ${i.kit}` : ''}</span>
                 </span>
                 <span className="shrink-0 font-semibold text-tinta">{pesosWeb(i.total)}</span>
               </li>

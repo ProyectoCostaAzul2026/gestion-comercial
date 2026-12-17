@@ -39,7 +39,8 @@ function ventaDesdePedido({ pedido: p, productos }: PedidoParaVender): { inicial
   const carrito = p.items.flatMap((i, n) => {
     const pr = productos.find(x => x.id === i.producto_id)
     if (!pr || (i.modo === 'fraccion' && !pr.vender_por_fraccion)) { faltan.push(i.nombre); return [] }
-    return [lineaConCantidad(pr, i.modo === 'fraccion' ? 'fraccion' : 'completo', Number(i.cantidad), n)]
+    return [lineaConCantidad(pr, i.modo === 'fraccion' ? 'fraccion' : 'completo', Number(i.cantidad), n,
+      i.kit_id ? { id: i.kit_id, nombre: i.kit ?? 'Kit' } : null)]
   })
   const serviciosCarrito = p.entrega === 'domicilio' && Number(p.costo_domicilio) > 0
     ? [{ key: `domicilio-${p.id}`, servicio_id: null, nombre_servicio: `Domicilio pedido web ${p.codigo}`, precio_aplicado: Number(p.costo_domicilio), descuento_habilitado: false, descuento_porcentaje: 0 }]

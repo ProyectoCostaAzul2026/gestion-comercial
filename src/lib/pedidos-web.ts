@@ -19,6 +19,9 @@ export interface ItemPedidoWeb {
   cantidad: number
   precio: number
   total: number
+  /** Kit completo con descuento del que hace parte la línea (sql/kits_descuento.sql), con su nombre */
+  kit_id?: string | null
+  kit?: string | null
 }
 
 export interface HistorialPedidoWeb {
