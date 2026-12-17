@@ -1642,8 +1642,9 @@ nada en el buzón). Los errores para el cliente salen con código P0001; el cód
       costo de un producto del kit, y no se reescribe si nada cambió.
     - Lo que no va en un kit con descuento se cobra exactamente igual que antes.
 
-34. **Cupones** (SQL en `sql/cupones.sql`, prueba en `sql/pruebas_web/10_cupones.sql`; sin aplicar en la base real
-    todavía; el bloque comentado al final del archivo la deshace):
+34. **Cupones** (migraciones `cupones_1_tablas_y_copia`, `cupones_2_funciones` y `cupones_3_pedidos_web`, aplicadas
+    el 2026-12-17; SQL en `sql/cupones.sql`, prueba en `sql/pruebas_web/10_cupones.sql`; el bloque comentado al final
+    del archivo la deshace):
     - `cupones`: los crea, pausa, cambia y borra solo un administrador (`guardar_cupon`, `eliminar_cupon`; página
       `/dashboard/cupones`). Dos tipos: `codigo` (el administrador escribe el código, de 5 a 20 letras y números, y lo
       reparte por fuera, por ejemplo en un evento) y `automatico` (se entrega solo cuando el cliente hace algo:
