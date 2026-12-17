@@ -47,7 +47,7 @@ export default async function DashboardPage({
   if (esAdmin) {
     // Pedidos y cotizaciones de la página que nadie ha revisado (si la tabla aún no existe, no se muestra)
     const { count: pedidosWebNuevos } = await supabase.from('pedidos_web')
-      .select('id', { count: 'exact', head: true }).eq('estado', 'recibido')
+      .select('id', { count: 'exact', head: true }).in('estado', ['recibido', 'venta_anulada'])
 
     // Permisos de hoy a 7 días: el empleado no asiste ese día
     const [

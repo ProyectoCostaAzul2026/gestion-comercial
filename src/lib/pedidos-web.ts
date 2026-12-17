@@ -3,7 +3,10 @@
 // Las reglas de verdad están en la base: cambiar_estado_pedido_web y registrar_venta_pedido_web.
 
 export type TipoPedidoWeb = 'pedido' | 'cotizacion'
-export type EstadoPedidoWeb = 'recibido' | 'aceptado' | 'alistamiento' | 'listo' | 'entregado' | 'cancelado' | 'cotizada'
+export type EstadoPedidoWeb =
+  | 'recibido' | 'aceptado' | 'alistamiento' | 'listo' | 'entregado' | 'cancelado' | 'cotizada'
+  /** Su venta se anuló (lo pone la base al anular la venta): el administrador lo cancela o lo vuelve a aceptar */
+  | 'venta_anulada'
 export type EntregaPedidoWeb = 'recoger' | 'domicilio'
 
 export interface ItemPedidoWeb {
@@ -73,6 +76,7 @@ export const ETIQUETA_ESTADO: Record<EstadoPedidoWeb, string> = {
   entregado: 'Entregado',
   cancelado: 'Cancelado',
   cotizada: 'Cotización enviada',
+  venta_anulada: 'Venta anulada',
 }
 
 /** Estados en que el pedido todavía se puede convertir en venta */
@@ -87,6 +91,8 @@ const PASOS: Record<EstadoPedidoWeb, EstadoPedidoWeb[]> = {
   listo: ['entregado', 'cancelado'],
   entregado: [],
   cancelado: [],
+  // Volver a aceptarlo suelta la venta anulada para registrar otra (cambiar_estado_pedido_web)
+  venta_anulada: ['aceptado', 'cancelado'],
 }
 
 /** Lo que una persona puede hacer con el pedido ahora, según su rol */
@@ -107,12 +113,19 @@ export const TEXTO_PASO: Record<EstadoPedidoWeb, string> = {
   entregado: 'Entregado sin venta',
   cancelado: 'Cancelar',
   cotizada: 'Marcar cotización enviada',
+  venta_anulada: 'Venta anulada',
+}
+
+/** Texto del botón para pasar el pedido a `destino`, según dónde está */
+export function textoPaso(p: Pick<PedidoWeb, 'estado'>, destino: EstadoPedidoWeb): string {
+  if (p.estado === 'venta_anulada' && destino === 'aceptado') return 'Volver a aceptar para vender de nuevo'
+  return TEXTO_PASO[destino]
 }
 
 export type GrupoBandeja = 'revisar' | 'alistar' | 'listos' | 'cerrados'
 
 export function grupoDe(estado: EstadoPedidoWeb): GrupoBandeja {
-  if (estado === 'recibido' || estado === 'cotizada') return 'revisar'
+  if (estado === 'recibido' || estado === 'cotizada' || estado === 'venta_anulada') return 'revisar'
   if (estado === 'aceptado' || estado === 'alistamiento') return 'alistar'
   if (estado === 'listo') return 'listos'
   return 'cerrados'
@@ -144,6 +157,8 @@ export function textoClientePedidoWeb(negocio: string, p: PedidoWeb): string {
       return p.entrega === 'domicilio'
         ? `${saludo} Tu pedido ya va en camino. Total a pagar: ${pesosWeb(p.total)}.`
         : `${saludo} Tu pedido está listo para recoger. Total a pagar: ${pesosWeb(p.total)}.`
+    case 'venta_anulada':
+      return `${saludo} Tuvimos que anular la venta registrada. Te escribimos para revisar contigo cómo seguimos.`
     case 'cancelado':
       return `${saludo} No pudimos atenderlo${p.motivo ? `: ${p.motivo}` : ''}. Si quieres, te ayudamos por aquí.`
     default:

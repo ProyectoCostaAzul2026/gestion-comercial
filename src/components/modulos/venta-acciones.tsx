@@ -195,7 +195,7 @@ export function VentaAcciones({
       tono: 'peligro',
       textoConfirmar: 'Anular venta',
     })
-    if (!ok) return
+    if (!ok) { toast.info('La venta no se anuló', { description: 'Cerraste la confirmación sin tocar "Anular venta".' }); return }
     setAnulando(true)
     try {
       const { error } = await supabase.rpc('anular_venta', { p_venta_id: ventaId, p_motivo: motivo })

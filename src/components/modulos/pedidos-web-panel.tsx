@@ -11,7 +11,7 @@ import { enlaceMapa } from '@/lib/tienda-web'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { confirmar } from '@/components/ui/confirmar'
 import {
-  ESTADOS_PARA_VENDER, ETIQUETA_ESTADO, TEXTO_PASO, cantidadTexto, diferenciaConCliente, grupoDe, pasosPosibles, pesosWeb,
+  ESTADOS_PARA_VENDER, ETIQUETA_ESTADO, TEXTO_PASO, textoPaso, cantidadTexto, diferenciaConCliente, grupoDe, pasosPosibles, pesosWeb,
   textoClientePedidoWeb, type EstadoPedidoWeb, type GrupoBandeja, type PedidoWeb,
 } from '@/lib/pedidos-web'
 
@@ -36,6 +36,7 @@ const COLOR_ESTADO: Record<EstadoPedidoWeb, string> = {
   listo: 'bg-[color-mix(in_oklab,var(--entra)_16%,transparent)] text-tinta',
   entregado: 'bg-velo/5 text-suave',
   cancelado: 'bg-[color-mix(in_oklab,var(--sale)_12%,transparent)] text-suave',
+  venta_anulada: 'bg-[color-mix(in_oklab,var(--sale)_16%,transparent)] text-tinta',
 }
 
 const hora = (iso: string) => new Date(iso).toLocaleString('es-CO', {
@@ -248,6 +249,13 @@ function Detalle({ pedido: p, esAdmin, negocio, ocupado, onCambiar, onCancelar }
           )}
         </section>
 
+        {p.estado === 'venta_anulada' && (
+          <p className="flex gap-2 rounded-xl bg-[color-mix(in_oklab,var(--sale)_12%,transparent)] p-3 text-sm text-tinta">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-sale" aria-hidden />
+            Se anuló la venta de este pedido. Cancélalo si ya no va, o vuelve a aceptarlo para registrar una venta nueva.
+          </p>
+        )}
+
         {p.motivo && (
           <p className="rounded-xl bg-[color-mix(in_oklab,var(--sale)_12%,transparent)] p-3 text-sm text-tinta">Motivo: {p.motivo}</p>
         )}
@@ -285,14 +293,14 @@ function Detalle({ pedido: p, esAdmin, negocio, ocupado, onCambiar, onCancelar }
               puedeVender || (p.tipo === 'cotizacion' && p.estado === 'recibido')
                 ? 'border border-linea text-tinta hover:border-linea-fuerte'
                 : 'bg-brand-yellow text-steel-900 hover:brightness-105'}`}>
-            {TEXTO_PASO[principal]}
+            {textoPaso(p, principal)}
           </button>
         )}
         <div className="flex flex-wrap gap-2">
           {avance.slice(1).map(e => (
             <button key={e} type="button" disabled={ocupado} onClick={() => onCambiar(p, e)}
               className="min-h-11 flex-1 rounded-xl border border-linea px-3 text-sm font-semibold text-tinta hover:border-linea-fuerte disabled:opacity-50">
-              {TEXTO_PASO[e]}
+              {textoPaso(p, e)}
             </button>
           ))}
           {pasos.includes('entregado') && (

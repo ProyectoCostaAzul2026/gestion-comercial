@@ -18,7 +18,7 @@ export default async function PedidosWebPage() {
   const desde = `${bogotaEnDias(-30)}T00:00:00-05:00`
   const [abiertos, cerrados, { data: config }, ubicaciones] = await Promise.all([
     supabase.from('pedidos_web').select(CAMPOS_PEDIDO_WEB)
-      .in('estado', ['recibido', 'cotizada', 'aceptado', 'alistamiento', 'listo'])
+      .in('estado', ['recibido', 'cotizada', 'aceptado', 'alistamiento', 'listo', 'venta_anulada'])
       .order('creado_en').limit(300),
     supabase.from('pedidos_web').select(CAMPOS_PEDIDO_WEB)
       .in('estado', ['entregado', 'cancelado']).gte('actualizado_en', desde)

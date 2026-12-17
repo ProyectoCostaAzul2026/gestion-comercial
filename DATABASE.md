@@ -765,7 +765,7 @@ Tareas que el administrador guarda para volver a crear con un toque (no se repit
 | id | uuid | NO | gen_random_uuid() |
 | codigo | text | NO | — | único, `W-` y 5 caracteres sin 0, O, 1, I |
 | tipo | text | NO | — | `pedido`, `cotizacion` |
-| estado | text | NO | 'recibido' | `recibido`, `aceptado`, `alistamiento`, `listo`, `entregado`, `cancelado`, `cotizada` |
+| estado | text | NO | 'recibido' | `recibido`, `aceptado`, `alistamiento`, `listo`, `entregado`, `cancelado`, `cotizada`, `venta_anulada` |
 | entrega | text | NO | 'recoger' | `recoger`, `domicilio` |
 | nombre, telefono | text | NO | — | teléfono de 10 dígitos |
 | empresa, correo | text | YES | — | solo cotización |
@@ -789,10 +789,13 @@ Tareas que el administrador guarda para volver a crear con un toque (no se repit
 RLS: el administrador ve todo; el empleado activo ve los de tipo `pedido` en `aceptado`, `alistamiento`, `listo` y
 `entregado`. Nadie escribe directo: `cambiar_estado_pedido_web(p_id, p_estado, p_motivo)` mueve el estado (recibido →
 aceptado, cancelado o cotizada; cotizada → aceptado o cancelado; aceptado → alistamiento, listo o cancelado;
-alistamiento → listo o cancelado; listo → entregado o cancelado). Aceptar, cancelar (con motivo) y marcar cotizada son
+alistamiento → listo o cancelado; listo → entregado o cancelado; venta_anulada → aceptado, que suelta la venta
+anulada, o cancelado). Aceptar, cancelar (con motivo) y marcar cotizada son
 del administrador; el empleado solo alista, marca listo o entregado. `registrar_venta_pedido_web(p_id, p_venta_id)`
 deja el pedido entregado y unido a una venta no anulada que no esté en otro pedido. Ambas SECURITY DEFINER, solo
-`authenticated` y `service_role`.
+`authenticated` y `service_role`. Al anular una venta, el trigger `trg_pedido_web_venta_anulada` (sobre `ventas`,
+función `fn_pedido_web_venta_anulada`) pasa su pedido web a `venta_anulada` y lo anota en el historial
+(`sql/pedido_web_venta_anulada.sql`).
 
 ### `tareas`
 Hoja de tareas. Solo el administrador crea, edita y borra; quien puede verla la marca hecha con `marcar_tarea`.
