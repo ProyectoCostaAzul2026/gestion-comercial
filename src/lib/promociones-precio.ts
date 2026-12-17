@@ -37,6 +37,13 @@ export function leerPromocion(valor: unknown): PromocionVigente | null {
   return { id: v.id, nombre: v.nombre, precio, hasta: v.hasta }
 }
 
+/** Si la promoción ya terminó en ese momento (vale hasta "hasta", excluido). Una venta abierta no la puede seguir usando. */
+export function promocionTerminada(promocion: PromocionVigente | null | undefined, ahora: number): boolean {
+  if (!promocion) return false
+  const fin = Date.parse(promocion.hasta)
+  return Number.isNaN(fin) || fin <= ahora
+}
+
 /** Precio base por unidad de un producto: el de la promoción vigente o el normal. */
 export function precioBase(precioVenta: number, promocion: PromocionVigente | null | undefined): number {
   return promocion && promocion.precio > 0 && promocion.precio < precioVenta ? promocion.precio : precioVenta

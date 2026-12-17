@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   aHoraLocal, deHoraLocal, errorPrecioPromocion, estadoPromocion, leerPromocion, precioBase, precioConPorcentaje,
-  precioEnPromocion,
+  precioEnPromocion, promocionTerminada,
 } from '../src/lib/promociones-precio.ts'
 import { precioConCantidad } from '../src/lib/precios-cantidad.ts'
 
@@ -68,4 +68,13 @@ test('el formulario rechaza lo mismo que guardar_promocion', () => {
   const conIva = { precioVenta: 1200, costo: 952, tieneIva: true, ivaIncluido: true, porcentajeIva: 19 }
   assert.equal(errorPrecioPromocion(conIva, 960, null), null)
   assert.match(errorPrecioPromocion(conIva, 940, null), /costo/)
+})
+
+test('una promoción terminada no se puede seguir cobrando en una venta abierta', () => {
+  const promo = { id: 'p', nombre: 'Relámpago', precio: 850, hasta: '2026-12-17T15:01:48.007632+00:00' }
+  assert.equal(promocionTerminada(promo, Date.parse('2026-12-17T15:01:00Z')), false)
+  assert.equal(promocionTerminada(promo, Date.parse('2026-12-17T15:01:48.007632Z')), true)
+  assert.equal(promocionTerminada(promo, Date.parse('2026-12-17T16:00:00Z')), true)
+  assert.equal(promocionTerminada(null, Date.now()), false)
+  assert.equal(promocionTerminada({ ...promo, hasta: 'mañana' }, Date.now()), true)
 })

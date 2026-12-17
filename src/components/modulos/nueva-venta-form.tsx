@@ -4,7 +4,7 @@ import { useState, useMemo, useSyncExternalStore, useEffect, useRef } from 'reac
 import { createClient } from '@/lib/supabase/client'
 import { calcularIvaUnitario } from '@/lib/precio-utils'
 import { precioConCantidad, type TramoPrecio } from '@/lib/precios-cantidad'
-import { leerPromocion, precioBase, textoHasta, type PromocionVigente } from '@/lib/promociones-precio'
+import { leerPromocion, precioBase, promocionTerminada, textoHasta, type PromocionVigente } from '@/lib/promociones-precio'
 import { AvisoPrecioCantidad } from './precios-cantidad'
 import { toast } from '@/lib/avisos'
 import { Button } from '@/components/ui/button'
@@ -225,6 +225,19 @@ function conCantidad(item: ItemCarrito, cantidad: number): ItemCarrito {
   }
 }
 
+// Una línea cuya promoción ya terminó vuelve al precio normal (con su precio por cantidad, si alcanza): la base de
+// datos tampoco la cobraría con el precio de la promoción.
+function sinPromocionVencida(item: ItemCarrito, ahora: number): ItemCarrito {
+  if (item.es_fraccionado || item.precio_normal == null || !promocionTerminada(item.promocion, ahora)) return item
+  return conCantidad({ ...item, promocion: null, precio_base: item.precio_normal }, item.cantidad)
+}
+
+// El carrito con las promociones terminadas quitadas, o null si ninguna terminó
+function sinPromocionesVencidas(carrito: ItemCarrito[]): ItemCarrito[] | null {
+  const ahora = Date.now()
+  return carrito.some(it => sinPromocionVencida(it, ahora) !== it) ? carrito.map(it => sinPromocionVencida(it, ahora)) : null
+}
+
 // Si cantidad es múltiplo de minimo, tolerando el error de coma flotante (0.3 / 0.1 da 2.9999999999999996)
 function esMultiplo(cantidad: number, minimo: number): boolean {
   const veces = Math.round(cantidad / minimo)
@@ -333,6 +346,19 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
 
   // ── Carrito ──
   const [carrito, setCarrito] = useState<ItemCarrito[]>(inicial?.carrito ?? [])
+  // Si una promoción termina con la venta abierta, sus líneas pasan al precio normal: se revisa cada 30 segundos y
+  // antes de cobrar, así la pantalla nunca muestra un precio que la base de datos ya no cobra.
+  useEffect(() => {
+    const revisar = () => {
+      const nuevo = sinPromocionesVencidas(carrito)
+      if (!nuevo) return
+      setCarrito(nuevo)
+      toast.info('Terminó una promoción: esos productos pasaron a su precio normal')
+    }
+    revisar()
+    const reloj = window.setInterval(revisar, 30_000)
+    return () => window.clearInterval(reloj)
+  }, [carrito])
   // Pantalla: armar la venta o cobrar; paneles que se abren a pedido
   const [paso, setPaso] = useState<'venta' | 'cobro'>(inicial?.paso ?? 'venta')
   const [mostrarCliente, setMostrarCliente] = useState(false)
@@ -640,6 +666,12 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
   const handleSubmit = async (action: 'con_recibo' | 'sin_recibo') => {
     const error = validate()
     if (error) { toast.error(error); return }
+    const sinVencidas = sinPromocionesVencidas(carrito)
+    if (sinVencidas) {
+      setCarrito(sinVencidas)
+      toast.error('Terminó una promoción: esos productos pasaron a su precio normal. Revisa el total antes de cobrar.')
+      return
+    }
     setSubmitting(true)
     setSubmitAction(action)
     try {
