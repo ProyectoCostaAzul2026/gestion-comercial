@@ -207,6 +207,32 @@ UNIQUE (`producto_id`, `cantidad_minima`): `precios_cantidad_producto_cantidad_k
 
 ---
 
+### `promociones`
+Promociones con fecha (nota 30): un precio especial para una lista de productos entre `desde` y `hasta`. Las leen todos
+los usuarios con sesión y solo las escriben `guardar_promocion` y `eliminar_promocion` (administrador).
+
+| Columna | Tipo | Nullable | Default |
+|---|---|---|---|
+| id | uuid | NO | gen_random_uuid() |
+| nombre | varchar(80) | NO | — | Lo ve el cliente (caja, cotización y tienda). CHECK 1 a 80 letras |
+| descuento_pct | numeric(5,2) | YES | — | Porcentaje para los productos sin precio fijo. CHECK > 0 y ≤ 90 |
+| desde | timestamptz | NO | — | Desde cuándo vale (incluido) |
+| hasta | timestamptz | NO | — | Hasta cuándo vale (excluido). CHECK `hasta > desde` |
+| activa | boolean | NO | true | Pausada = no se cobra aunque esté entre las fechas |
+| creado_por | uuid | YES | — | FK → profiles (on delete set null) |
+| created_at, updated_at | timestamptz | NO | now() | |
+
+### `promocion_productos`
+| Columna | Tipo | Nullable | Default |
+|---|---|---|---|
+| promocion_id | uuid | NO | — | FK → promociones (on delete cascade) |
+| producto_id | uuid | NO | — | FK → productos (on delete cascade) |
+| precio | numeric(14,2) | YES | — | Precio fijo en la promoción; null = usa `descuento_pct`. CHECK > 0 |
+
+PK (`promocion_id`, `producto_id`); índice por `producto_id`.
+
+---
+
 ### `unidades_medida`
 Catálogo de unidades que se ofrecen al crear productos y familias (se administra desde Configuración).
 
@@ -288,6 +314,7 @@ Relación muchos-a-muchos entre productos y proveedores.
 | descuento_porcentaje | numeric | NO | 0 | |
 | costo_unitario | numeric | YES | — | Snapshot del costo al momento de venta |
 | precio_cantidad_desde | int4 | YES | — | Si la línea se cobró con precio por cantidad, la cantidad mínima del tramo aplicado; null = precio normal |
+| promocion_id | uuid | YES | — | FK → promociones (on delete set null). La promoción con la que se cobró la línea (nota 30) |
 
 ---
 
@@ -1042,7 +1069,7 @@ servicios ─────────────────────── 
 ### Inventario
 | Función | Descripción |
 |---|---|
-| `buscar_productos(p_query)` | Búsqueda fuzzy con pg_trgm (Ventas, Cotización y Cambios). Devuelve hasta 10 productos activos con sus datos de venta, `peso_unitario_g`, `precios_cantidad` (jsonb `[{ cantidad_minima, precio_unitario }]`, de menor a mayor cantidad) y `similitud`. `SECURITY DEFINER` |
+| `buscar_productos(p_query)` | Búsqueda fuzzy con pg_trgm (Ventas, Cotización y Cambios). Devuelve hasta 10 productos activos con sus datos de venta, `peso_unitario_g`, `precios_cantidad` (jsonb `[{ cantidad_minima, precio_unitario }]`, de menor a mayor cantidad), `promocion` (jsonb `{ id, nombre, precio, hasta }` o null, nota 30) y `similitud`. `SECURITY DEFINER` |
 | `mover_stock_bodega_almacen(p_producto_id, p_cantidad, p_direccion)` | Traslado entre bodega y almacén |
 | `calcular_rotacion_productos(...)` | KPIs de rotación por período |
 | `guardar_producto(p_datos, p_proveedores, p_producto_id?, p_activar?, p_proveedores_eliminados?, p_empleado_id?)` | Crea o edita un producto con sus proveedores (y el movimiento de stock inicial al crear) en una sola transacción. `SECURITY INVOKER`: aplica RLS del usuario. Guarda `peso_unitario_g` si `p_datos` trae la clave; al editar sin ella, conserva el que había. Al editar, si cambia el stock de bodega o de almacén deja un movimiento `ajuste` por lugar (`referencia_tipo` = `producto_edicion`) con la nota `p_datos->>'nota_stock'` (el formulario manda "Conteo por peso" si se usó la báscula) o "Ajuste de stock al editar el producto" |
@@ -1053,6 +1080,10 @@ servicios ─────────────────────── 
 | `mover_productos(p_producto_ids, p_categoria_id?, p_familia?, p_caracteristica?)` | Mueve uno o varios productos (o un grupo de medidas completo) a otra categoría, familia o grupo. Solo categoría: no cambia el nombre. Con familia o característica: busca la familia por nombre sin importar mayúsculas (o la crea), deja `nombre = familia - característica` y borra las familias que quedan vacías. Rechaza nombres que choquen con el índice único y `" - "` dentro de la familia o la característica. No cambia código, stock, precios ni marca. Administrador y empleado (un empleado no mueve inactivos). `SECURITY DEFINER` (borra familias vacías, que no tienen política de DELETE). Ver nota 17 |
 | `ordenar_medidas(p_producto_ids, p_restablecer?)` | Guarda el orden manual de las medidas de un grupo (`orden_medida` = posición en el arreglo) o lo quita con `p_restablecer`. `SECURITY INVOKER` |
 | `guardar_pesos_unitarios(p_pesos)` | Guarda el peso por unidad de varias medidas (panel del grupo) en una sola transacción: `p_pesos` = `[{ producto_id, peso_unitario_g }]`, null lo quita. Si un peso no es mayor que 0 o un producto no existe (o el usuario no lo ve por RLS, como un empleado con un inactivo), no guarda ninguno. `SECURITY INVOKER`. Devuelve cuántos productos actualizó |
+| `guardar_promocion(p_id, p_nombre, p_descuento_pct, p_desde, p_hasta, p_activa, p_productos)` | Solo administrador. Crea (`p_id` null) o actualiza una promoción y su lista de productos `[{ producto_id, precio }]` (1 a 500, sin repetir). Cada producto necesita precio fijo o el porcentaje, debe quedar más barato que el normal y no bajo el costo (misma fórmula que los precios por cantidad). `SECURITY DEFINER`. Devuelve el id |
+| `eliminar_promocion(p_id)` | Solo administrador. Si ya se vendió algo con ella la pausa (`'desactivada'`); si no, la borra (`'eliminada'`). `SECURITY DEFINER` |
+| `precio_promocion(p_producto_id, p_momento?)` | Promoción vigente de un producto en un momento (por defecto ahora): `(promocion_id, nombre, precio, hasta)`, la más barata. `SECURITY INVOKER` |
+| `promociones_vigentes(p_productos uuid[])` | La promoción vigente de cada producto de la lista: `(producto_id, promocion jsonb { id, nombre, precio, hasta })`. La usan Ventas y Cotización al abrir un pedido web. `SECURITY INVOKER` |
 | `guardar_precios_cantidad(p_productos, p_origen?)` | Solo administrador. Reemplaza los precios por cantidad de uno o varios productos en una sola transacción: `p_productos` = `[{ producto_id, tramos: [{ cantidad_minima, precio_unitario }] }]` (una lista vacía los quita). Valida las reglas de Notas importantes (Precios por cantidad); si un producto no cumple, no guarda ninguno. Deja cada cambio en `historial_precios` (campo `precio_cantidad`, origen `p_origen`: `producto` por defecto o `grupo`). `SECURITY DEFINER`. Devuelve cuántos productos guardó |
 
 > **Permisos de las RPC:** ninguna función de negocio se puede ejecutar sin sesión (se revocó `EXECUTE` a `public` y `anon`).
@@ -1262,7 +1293,9 @@ si dos medidas dan el mismo, la más antigua lo conserva y las demás le suman s
 `imagen_url`, `foto_propia` (hay `imagen_subida`), `precio` (precio final con IVA, > 0), `vender_por_fraccion`,
 `medida_venta`, `precio_por_unidad_medida`, `cantidad_minima_venta`, `disponibilidad` (`disponible`, `pocas` si
 `stock_actual <= greatest(stock_minimo, 2)`, `agotado` si no hay stock ni remanente de fracción), `destacado`,
-`precios_cantidad` (jsonb `[{"desde", "precio"}]`), `creado_en`, `actualizado_en`. Nada de costos, márgenes, proveedores,
+`precios_cantidad` (jsonb `[{"desde", "precio"}]`), `promociones` (jsonb `[{"nombre", "precio", "desde", "hasta"}]`:
+las activas que no han terminado y son más baratas, también las programadas; la tienda elige la vigente según la hora,
+nota 30), `creado_en`, `actualizado_en`. Nada de costos, márgenes, proveedores,
 stock exacto, bodega ni ubicación.
 
 Entra un producto si está activo, `web_publicar`, no `por_completar`, con precio > 0, categoría y familia, y no es de
@@ -1532,3 +1565,19 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
     `web_categorias`, con revisiones de forma (aviso con mensaje de 1 a 160 letras, hasta 6 banners, 60 días y 200
     categorías). Se editan en Sistema > Página web > Portada y Tienda (solo administrador) y la copia las pasa a
     `web.negocio`. Sin tablas nuevas ni cambios de permisos; la tienda revisa cada valor antes de mostrarlo.
+
+30. **Promociones con fecha** (SQL en `sql/promociones.sql`; pendiente de aplicar en la base real): un precio especial
+    por producto entre dos momentos, que se cobra igual en caja, en cotización, en cambios y en la tienda web. Las
+    reglas son las mismas en la base, en `src/lib/promociones-precio.ts` y en `src/lib/precios.ts` de la tienda:
+    - El precio fijo del producto manda; si no tiene, el porcentaje de la promoción redondeado hacia abajo a $50. Vale
+      desde `desde` (incluido) hasta `hasta` (excluido) y solo si está activa. Si hay varias, gana la más barata, y
+      solo si es más barata que el precio normal. Aplica a la venta por unidades, no a la venta por fracción.
+    - El precio de la promoción reemplaza al normal como base: un precio por cantidad aplica solo si es más barato que
+      esa base. En ese caso la línea lleva el tramo y no la promoción (`promocion_id` null).
+    - Una línea en promoción no admite descuento, y la venta que la tenga no admite descuento global ni total editado.
+      `registrar_venta` y `registrar_venta_credito` rechazan la venta si el precio que mostró la pantalla no coincide.
+    - En un cambio, lo agregado toma la promoción vigente, salvo en una venta con descuento global (va a precio normal).
+    - `recibir_pedido` calcula el precio de la web con la promoción vigente en el momento del pedido;
+      `web.catalogo.promociones` lleva las activas y programadas para que la tienda muestre el precio sin esperar.
+      Los disparadores de `promociones` y `promocion_productos` refrescan el catálogo de los productos tocados.
+

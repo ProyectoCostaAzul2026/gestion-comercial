@@ -15,6 +15,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Ban, Repeat, Search, Trash2, Undo2 } from 'lucide-react'
 import { precioConCantidad, type TramoPrecio } from '@/lib/precios-cantidad'
 import { AvisoPrecioCantidad } from './precios-cantidad'
+import { leerPromocion, precioBase, textoHasta, type PromocionVigente } from '@/lib/promociones-precio'
 import {
   MEDIOS_AJUSTE, MEDIO_AJUSTE_LABEL, calcularCambio, calcularMontoDevolucion, medioPorDefecto,
   repartirAjusteCredito, type MedioAjuste,
@@ -43,6 +44,8 @@ interface ProductoSearch {
   imagen_url?: string | null
   /** Precios por cantidad (buscar_productos), de menor a mayor cantidad mínima */
   precios_cantidad?: TramoPrecio[] | null
+  /** Promoción vigente (buscar_productos) */
+  promocion?: PromocionVigente | null
 }
 
 interface ItemDevolucion {
@@ -67,6 +70,8 @@ interface ItemAgregar {
   /** Precio normal; el que se cobra puede ser el de un tramo de precio por cantidad (precioAgregado) */
   precio_venta: number; cantidad: number; stock_almacen: number
   tramos: TramoPrecio[]
+  /** Promoción vigente al buscarlo; como cambiar_productos, solo cuenta si la venta no tiene descuento global */
+  promocion: PromocionVigente | null
 }
 
 interface GarantiaItem {
@@ -311,17 +316,19 @@ export function VentaAcciones({
       if (idx >= 0) {
         const n = [...prev]; n[idx] = { ...n[idx], cantidad: n[idx].cantidad + 1 }; return n
       }
-      return [...prev, { key: `${p.id}-${Date.now()}`, producto_id: p.id, nombre: p.nombre, imagen_url: p.imagen_url, precio_venta: p.precio_venta, cantidad: 1, stock_almacen: p.stock_almacen, tramos: p.precios_cantidad ?? [] }]
+      return [...prev, { key: `${p.id}-${Date.now()}`, producto_id: p.id, nombre: p.nombre, imagen_url: p.imagen_url, precio_venta: p.precio_venta, cantidad: 1, stock_almacen: p.stock_almacen, tramos: p.precios_cantidad ?? [], promocion: leerPromocion(p.promocion) }]
     })
     setQueryProducto(''); setResultadosProducto([])
   }
 
-  // Precio de lo que se agrega, como cambiar_productos: el del tramo de precio por cantidad que alcance lo que se agrega
-  // de ese producto, salvo en una venta con descuento global (va a precio normal)
+  // Precio de lo que se agrega, como cambiar_productos: el de la promoción vigente o, si es más barato, el del tramo de
+  // precio por cantidad que alcance lo que se agrega de ese producto, salvo en una venta con descuento global (va a
+  // precio normal)
   const cantidadAgregada = (productoId: string) =>
     itemsAgregar.filter(i => i.producto_id === productoId).reduce((suma, i) => suma + i.cantidad, 0)
   const precioAgregado = (item: ItemAgregar): number =>
-    conDescuentoGlobal ? item.precio_venta : precioConCantidad(item.precio_venta, item.tramos, cantidadAgregada(item.producto_id)).precio
+    conDescuentoGlobal ? item.precio_venta
+      : precioConCantidad(precioBase(item.precio_venta, item.promocion), item.tramos, cantidadAgregada(item.producto_id)).precio
 
   // Misma fórmula que cambiar_productos: se cobra (o devuelve) lo que cambia el valor de la venta con sus descuentos
   const seleccionadosCambio = itemsRetirar.filter(i => i.seleccionado)
@@ -711,7 +718,9 @@ export function VentaAcciones({
                         onClick={() => agregarProductoCambio(p)}>
                         <MiniaturaProducto url={p.imagen_url} nombre={p.nombre} tam="xs" />
                         <span className="flex-1 text-tinta">{p.nombre}</span>
-                        <span className="text-xs text-steel-300">${p.precio_venta?.toLocaleString('es-CO')} · Stock: {p.stock_almacen}</span>
+                        <span className="text-xs text-steel-300">
+                          {(() => { const b = precioBase(p.precio_venta, leerPromocion(p.promocion)); return b < p.precio_venta ? <>${b.toLocaleString('es-CO')} <s>${p.precio_venta?.toLocaleString('es-CO')}</s></> : <>${p.precio_venta?.toLocaleString('es-CO')}</> })()} · Stock: {p.stock_almacen}
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -732,7 +741,13 @@ export function VentaAcciones({
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
-                      <AvisoPrecioCantidad tramos={item.tramos} precioVenta={item.precio_venta} soloNormal={conDescuentoGlobal}
+                      {item.promocion && !conDescuentoGlobal && precioAgregado(item) === precioBase(item.precio_venta, item.promocion) && (
+                        <p className="text-xs font-semibold text-entra">Promoción {item.promocion.nombre}, {textoHasta(item.promocion.hasta)}</p>
+                      )}
+                      {item.promocion && conDescuentoGlobal && (
+                        <p className="text-xs text-suave">Esta venta tiene descuento global: va a precio normal, sin la promoción.</p>
+                      )}
+                      <AvisoPrecioCantidad tramos={item.tramos} precioVenta={conDescuentoGlobal ? item.precio_venta : precioBase(item.precio_venta, item.promocion)} soloNormal={conDescuentoGlobal}
                         cantidad={cantidadAgregada(item.producto_id)} />
                     </div>
                   ))}

@@ -75,12 +75,21 @@ async function cargarPedido(supabase: Awaited<ReturnType<typeof createClient>>, 
   const p = data as unknown as PedidoWeb | null
   if (!p || p.tipo !== 'pedido' || p.venta_id || !ESTADOS_PARA_VENDER.includes(p.estado)) return null
   const ids = [...new Set(p.items.map(i => i.producto_id))]
-  const { data: productos } = await supabase.from('productos').select(CAMPOS_PRODUCTO_VENTA).in('id', ids)
+  const [{ data: productos }, { data: promociones }] = await Promise.all([
+    supabase.from('productos').select(CAMPOS_PRODUCTO_VENTA).in('id', ids),
+    // Promoción vigente de cada producto: la venta la cobra igual que el pedido web
+    supabase.rpc('promociones_vigentes', { p_productos: ids }),
+  ])
+  const promocionDe = new Map((promociones ?? []).map(f => [f.producto_id, f.promocion]))
   return {
     pedido: p,
     productos: (productos ?? []).map(pr => {
       const { precios_cantidad, ...resto } = pr as typeof pr & { precios_cantidad: { cantidad_minima: number; precio_unitario: number }[] | null }
-      return { ...resto, precios_cantidad: [...(precios_cantidad ?? [])].sort((a, b) => a.cantidad_minima - b.cantidad_minima) }
+      return {
+        ...resto,
+        precios_cantidad: [...(precios_cantidad ?? [])].sort((a, b) => a.cantidad_minima - b.cantidad_minima),
+        promocion: promocionDe.get(resto.id) ?? null,
+      }
     }) as unknown as PedidoParaVender['productos'],
   }
 }
