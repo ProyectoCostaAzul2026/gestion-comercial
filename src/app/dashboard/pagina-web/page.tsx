@@ -1,19 +1,22 @@
 import { createClient } from '@/lib/supabase/server'
 import { traerTodo } from '@/lib/supabase/traer-todo'
 import { redirect } from 'next/navigation'
-import { PaginaWebPanel } from '@/components/modulos/pagina-web-panel'
-import { TiendaWebConfig, type ConfigTiendaWeb } from '@/components/modulos/tienda-web-config'
-import { agruparParaWeb, type FilaCatalogoWeb, type ProductoWeb } from '@/lib/pagina-web'
+import { PaginaWebPanel, PESTANAS, type PestanaWeb } from '@/components/modulos/pagina-web-panel'
+import type { ConfigTiendaWeb } from '@/components/modulos/tienda-web-config'
+import type { ConfigPortada } from '@/components/modulos/pagina-web-portada'
+import { agruparParaWeb, medidasPorCategoria, type FilaCatalogoWeb, type ProductoWeb } from '@/lib/pagina-web'
 import { SUPABASE_URL } from '@/lib/supabase/claves'
 
-export default async function PaginaWebPage() {
+export default async function PaginaWebPage({ searchParams }: { searchParams: Promise<{ pestana?: string }> }) {
+  const { pestana } = await searchParams
+  const pestanaInicial: PestanaWeb = PESTANAS.some(p => p.id === pestana) ? (pestana as PestanaWeb) : 'resumen'
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
   const { data: perfil } = await supabase.from('profiles').select('rol').eq('id', user.id).single()
   if (perfil?.rol !== 'administrador') redirect('/dashboard')
 
-  const [productos, familias, categorias, catalogo, config, ubicacion] = await Promise.all([
+  const [productos, familias, categorias, catalogo, config, ubicacion, portada, pedidos] = await Promise.all([
     traerTodo<ProductoWeb>((desde, hasta) =>
       supabase
         .from('productos')
@@ -34,6 +37,10 @@ export default async function PaginaWebPage() {
     supabase.from('configuracion_negocio').select('id, web_url, web_horario, web_domicilios').limit(1).maybeSingle(),
     // Ubicación del local para calcular el domicilio: aparte, para que la sección salga aunque la columna aún no exista.
     supabase.from('configuracion_negocio').select('web_ubicacion').limit(1).maybeSingle(),
+    // Portada (franja, banners, categorías y días especiales): aparte por la misma razón.
+    supabase.from('configuracion_negocio').select('web_aviso, web_banners, web_categorias, web_dias_especiales').limit(1).maybeSingle(),
+    // Pedidos y cotizaciones de la página que nadie ha revisado
+    supabase.from('pedidos_web').select('id', { count: 'exact', head: true }).eq('estado', 'recibido'),
   ])
 
   const error = productos.error ?? familias.error ?? categorias.error
@@ -52,15 +59,25 @@ export default async function PaginaWebPage() {
     hostPropio,
   )
 
+  // Categorías con productos en la web, con la misma cuenta que usa la tienda para ordenarlas
+  const enWebPorCategoria = medidasPorCategoria(grupos)
+  const categoriasWeb = (categorias.data ?? [])
+    .filter(c => enWebPorCategoria.has(c.id))
+    .map(c => ({ id: c.id, nombre: c.nombre, productos: enWebPorCategoria.get(c.id)! }))
+
   return (
     <PaginaWebPanel
       grupos={grupos}
       error={error?.message ?? null}
       errorCatalogo={catalogo.error ? catalogo.error.message : null}
-      tienda={config.error ? null : <TiendaWebConfig
-        config={(config.data as ConfigTiendaWeb | null) ?? null}
-        ubicacion={ubicacion.error ? undefined : (ubicacion.data?.web_ubicacion ?? null)}
-      />}
+      pestanaInicial={pestanaInicial}
+      configId={config.data?.id ?? null}
+      tienda={config.error ? null : ((config.data as ConfigTiendaWeb | null) ?? { id: null, web_url: null, web_horario: null, web_domicilios: [] })}
+      ubicacion={ubicacion.error ? undefined : (ubicacion.data?.web_ubicacion ?? null)}
+      portada={portada.error ? null : ((portada.data as ConfigPortada | null) ?? { web_aviso: null, web_banners: [], web_categorias: [] })}
+      diasEspeciales={portada.error ? undefined : (portada.data?.web_dias_especiales ?? [])}
+      categorias={categoriasWeb}
+      pedidosPorAtender={pedidos.error ? null : (pedidos.count ?? 0)}
     />
   )
 }

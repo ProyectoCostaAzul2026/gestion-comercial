@@ -93,6 +93,8 @@ export interface GrupoWeb {
   ids: string[]
   familiaId: string
   familia: string
+  /** id de categorias_producto, o null si el producto no tiene */
+  categoriaId: string | null
   categoria: string
   caracteristica: string | null
   marca: string | null
@@ -153,6 +155,7 @@ export function agruparParaWeb(
       ids: lista.map(p => p.id),
       familiaId: primero.familia_id!,
       familia: familias.get(primero.familia_id!) ?? '',
+      categoriaId: primero.categoria_id,
       categoria: (primero.categoria_id && categorias.get(primero.categoria_id)) || 'Sin categoría',
       caracteristica: primero.caracteristica,
       marca: primero.marca,
@@ -194,4 +197,14 @@ export function resumirWeb(grupos: GrupoWeb[]): ResumenWeb {
     if (g.destacado) destacados++
   }
   return { grupos: grupos.length, gruposEnWeb, medidasEnWeb, destacados, porOrigen }
+}
+
+/** Medidas en la web por categoría: la misma cuenta que usa la tienda para ordenar sus categorías. */
+export function medidasPorCategoria(grupos: GrupoWeb[]): Map<string, number> {
+  const cuenta = new Map<string, number>()
+  for (const g of grupos) {
+    if (!g.categoriaId || g.enWeb === 0) continue
+    cuenta.set(g.categoriaId, (cuenta.get(g.categoriaId) ?? 0) + g.enWeb)
+  }
+  return cuenta
 }

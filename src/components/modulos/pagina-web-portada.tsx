@@ -1,0 +1,458 @@
+'use client'
+
+import { useMemo, useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
+import { ArrowDown, ArrowUp, ImageIcon, Megaphone, Plus, RotateCcw, Shapes, Trash2 } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
+import { CampoImagen } from '@/components/ui/campo-imagen'
+import { confirmar } from '@/components/ui/confirmar'
+import { toast } from '@/lib/avisos'
+import { imagenVisible, valorImagen, type ValorImagen } from '@/lib/imagenes'
+import type { Database, Json } from '@/lib/supabase/database.types'
+import {
+  CATEGORIAS_PORTADA_POR_DEFECTO, LIMITES, TONOS_AVISO, estadoVigencia, leerAviso, leerBanners, leerCategoriasWeb,
+  ordenarCategorias, revisarAviso, revisarBanners, type AvisoWeb, type BannerWeb, type TonoAviso,
+} from '@/lib/portada-web'
+
+export interface ConfigPortada {
+  web_aviso: unknown
+  web_banners: unknown
+  web_categorias: unknown
+}
+
+export interface CategoriaConProductos { id: string; nombre: string; productos: number }
+
+const campo = 'h-11 border-linea-fuerte bg-superficie text-[16px] text-tinta placeholder:text-tenue'
+const etiqueta = 'text-sm font-semibold text-suave'
+
+type CambiosConfig = Database['public']['Tables']['configuracion_negocio']['Update']
+
+/** Guarda columnas de configuracion_negocio; devuelve true si salió bien. */
+function useGuardarConfig(configId: string | null) {
+  const router = useRouter()
+  const [, iniciar] = useTransition()
+  return async (cambios: CambiosConfig, aviso: string) => {
+    if (!configId) {
+      toast.error('Primero guarda los datos del negocio en Configuración')
+      return false
+    }
+    const { error } = await createClient()
+      .from('configuracion_negocio')
+      .update({ ...cambios, updated_at: new Date().toISOString() })
+      .eq('id', configId)
+    if (error) {
+      toast.error('No se guardó', { description: error.message })
+      return false
+    }
+    toast.success(aviso, { description: 'La tienda lo muestra en unos minutos.' })
+    iniciar(() => router.refresh())
+    return true
+  }
+}
+
+function Seccion({ id, icono: Icono, titulo, ayuda, children }: {
+  id: string
+  icono: typeof Megaphone
+  titulo: string
+  ayuda: string
+  children: React.ReactNode
+}) {
+  return (
+    <section aria-labelledby={id} className="space-y-4 rounded-2xl border border-linea bg-superficie p-4">
+      <div>
+        <h2 id={id} className="flex items-center gap-2 text-lg font-bold text-tinta">
+          <Icono className="h-5 w-5" aria-hidden /> {titulo}
+        </h2>
+        <p className="text-sm text-suave">{ayuda}</p>
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function EstadoChip({ x }: { x: { activo: boolean; desde: string | null; hasta: string | null } }) {
+  const e = estadoVigencia(x)
+  const tono = e.tono === 'activo' ? 'bg-entra/15 text-entra' : e.tono === 'espera' ? 'bg-aviso/15 text-tinta' : 'bg-realce text-suave'
+  return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tono}`}>{e.texto}</span>
+}
+
+function Fechas({ id, desde, hasta, alCambiar }: {
+  id: string
+  desde: string
+  hasta: string
+  alCambiar: (desde: string, hasta: string) => void
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <div className="space-y-1">
+        <Label htmlFor={`${id}-desde`} className="text-xs text-suave">Desde (opcional)</Label>
+        <Input id={`${id}-desde`} type="date" className={campo} value={desde} onChange={e => alCambiar(e.target.value, hasta)} />
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor={`${id}-hasta`} className="text-xs text-suave">Hasta (opcional)</Label>
+        <Input id={`${id}-hasta`} type="date" className={campo} value={hasta} onChange={e => alCambiar(desde, e.target.value)} />
+      </div>
+    </div>
+  )
+}
+
+export function PaginaWebPortada({ configId, config, categorias }: {
+  configId: string | null
+  config: ConfigPortada
+  categorias: CategoriaConProductos[]
+}) {
+  return (
+    <div className="space-y-4">
+      <FranjaAviso configId={configId} guardado={leerAviso(config.web_aviso)} />
+      <Banners configId={configId} guardados={leerBanners(config.web_banners)} />
+      <CategoriasPortada configId={configId} categorias={categorias} guardado={config.web_categorias} />
+    </div>
+  )
+}
+
+// ── Franja de aviso ────────────────────────────────────────────────────────────────────────────────────────────────
+
+function FranjaAviso({ configId, guardado }: { configId: string | null; guardado: AvisoWeb | null }) {
+  const guardarConfig = useGuardarConfig(configId)
+  const [mensaje, setMensaje] = useState(guardado?.mensaje ?? '')
+  const [enlace, setEnlace] = useState(guardado?.enlace ?? '')
+  const [tono, setTono] = useState<TonoAviso>(guardado?.tono ?? 'info')
+  const [desde, setDesde] = useState(guardado?.desde ?? '')
+  const [hasta, setHasta] = useState(guardado?.hasta ?? '')
+  const [activo, setActivo] = useState(guardado?.activo ?? true)
+  const [guardando, setGuardando] = useState(false)
+
+  const aviso: AvisoWeb = {
+    mensaje: mensaje.trim().replace(/\s+/g, ' '),
+    enlace: enlace.trim() || null,
+    tono,
+    desde: desde || null,
+    hasta: hasta || null,
+    activo,
+  }
+  const muestra = TONOS_AVISO.find(t => t.id === tono)!.muestra
+
+  async function guardar(e: React.FormEvent) {
+    e.preventDefault()
+    const problema = revisarAviso(aviso)
+    if (problema) {
+      toast.error(problema)
+      return
+    }
+    setGuardando(true)
+    await guardarConfig({ web_aviso: aviso as unknown as Json }, 'Franja de aviso guardada')
+    setGuardando(false)
+  }
+
+  async function quitar() {
+    const ok = await confirmar({ titulo: 'Quitar la franja de aviso', mensaje: 'La tienda deja de mostrarla.', textoConfirmar: 'Quitar' })
+    if (!ok) return
+    setGuardando(true)
+    const listo = await guardarConfig({ web_aviso: null }, 'Franja de aviso quitada')
+    setGuardando(false)
+    if (listo) {
+      setMensaje('')
+      setEnlace('')
+      setDesde('')
+      setHasta('')
+      setActivo(true)
+    }
+  }
+
+  return (
+    <Seccion id="franja-titulo" icono={Megaphone} titulo="Franja de aviso"
+      ayuda="Un mensaje corto arriba de todas las páginas de la tienda: horarios de fin de año, envíos, una oferta.">
+      {guardado && <div><EstadoChip x={guardado} /></div>}
+      <form onSubmit={guardar} className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="aviso-mensaje" className={etiqueta}>Mensaje</Label>
+          <Textarea id="aviso-mensaje" value={mensaje} maxLength={LIMITES.mensaje} rows={2}
+            onChange={e => setMensaje(e.target.value)} placeholder="Ej.: El 24 y el 31 de diciembre cerramos a las 2 p. m." />
+          <p className="text-right text-xs text-suave">{mensaje.length}/{LIMITES.mensaje}</p>
+        </div>
+
+        <div className="space-y-2">
+          <p className={etiqueta}>Color</p>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Color de la franja">
+            {TONOS_AVISO.map(t => (
+              <button key={t.id} type="button" aria-pressed={tono === t.id} onClick={() => setTono(t.id)}
+                className={`h-9 rounded-full px-3.5 text-sm font-semibold ${t.muestra} ${tono === t.id ? 'ring-2 ring-tinta ring-offset-2 ring-offset-superficie' : 'opacity-70'}`}>
+                {t.etiqueta}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="aviso-enlace" className={etiqueta}>Enlace (opcional)</Label>
+          <Input id="aviso-enlace" className={campo} value={enlace} onChange={e => setEnlace(e.target.value)}
+            autoComplete="off" spellCheck={false} placeholder="/contacto" />
+          <p className="text-xs text-suave">Una página de la tienda, como /contacto o /catalogo, o una dirección que empiece por https://.</p>
+        </div>
+
+        <Fechas id="aviso" desde={desde} hasta={hasta} alCambiar={(d, h) => { setDesde(d); setHasta(h) }} />
+
+        <label className="flex items-center gap-2 text-sm font-semibold text-tinta">
+          <Switch checked={activo} onCheckedChange={setActivo} /> Mostrar en la tienda
+        </label>
+
+        {aviso.mensaje && (
+          <div className="space-y-1">
+            <p className="text-xs text-suave">Así se ve:</p>
+            <div className={`rounded-xl px-3 py-2 text-center text-sm font-semibold ${muestra} ${activo ? '' : 'opacity-50'}`}>
+              {aviso.mensaje}{aviso.enlace && <span className="underline"> Ver más</span>}
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={guardando} className="h-11 flex-1 rounded-xl bg-accion font-bold text-sobre-accion hover:bg-accion hover:brightness-105">
+            {guardando ? 'Guardando…' : 'Guardar franja'}
+          </Button>
+          {guardado && (
+            <Button type="button" variant="outline" className="h-11" disabled={guardando} onClick={quitar}>Quitar franja</Button>
+          )}
+        </div>
+      </form>
+    </Seccion>
+  )
+}
+
+// ── Banners ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+interface BannerEditable extends Omit<BannerWeb, 'imagen_url' | 'texto' | 'enlace' | 'desde' | 'hasta'> {
+  texto: string
+  enlace: string
+  desde: string
+  hasta: string
+  imagen: ValorImagen
+}
+
+const aEditable = (b: BannerWeb): BannerEditable => ({
+  id: b.id,
+  titulo: b.titulo,
+  texto: b.texto ?? '',
+  enlace: b.enlace ?? '',
+  desde: b.desde ?? '',
+  hasta: b.hasta ?? '',
+  activo: b.activo,
+  imagen: valorImagen(b.imagen_url),
+})
+
+const aBanner = (b: BannerEditable): BannerWeb => ({
+  id: b.id,
+  titulo: b.titulo.trim().replace(/\s+/g, ' '),
+  texto: b.texto.trim().replace(/\s+/g, ' ') || null,
+  imagen_url: imagenVisible(b.imagen) || null,
+  enlace: b.enlace.trim() || null,
+  desde: b.desde || null,
+  hasta: b.hasta || null,
+  activo: b.activo,
+})
+
+const idNuevo = () => `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+
+function Banners({ configId, guardados }: { configId: string | null; guardados: BannerWeb[] }) {
+  const guardarConfig = useGuardarConfig(configId)
+  const [lista, setLista] = useState<BannerEditable[]>(() => guardados.map(aEditable))
+  const [guardando, setGuardando] = useState(false)
+
+  const cambiar = (i: number, cambios: Partial<BannerEditable>) =>
+    setLista(l => l.map((b, j) => (j === i ? { ...b, ...cambios } : b)))
+  const mover = (i: number, d: -1 | 1) =>
+    setLista(l => {
+      const j = i + d
+      if (j < 0 || j >= l.length) return l
+      const n = [...l]
+      ;[n[i], n[j]] = [n[j], n[i]]
+      return n
+    })
+
+  async function guardar() {
+    const banners = lista.map(aBanner)
+    const problema = revisarBanners(banners)
+    if (problema) {
+      toast.error(problema)
+      return
+    }
+    if (banners.some(b => b.imagen_url && !/^https:\/\//.test(b.imagen_url))) {
+      toast.error('Las imágenes de los banners deben ser fotos subidas o enlaces que empiecen por https://')
+      return
+    }
+    setGuardando(true)
+    await guardarConfig({ web_banners: banners as unknown as Json }, 'Banners guardados')
+    setGuardando(false)
+  }
+
+  return (
+    <Seccion id="banners-titulo" icono={ImageIcon} titulo="Banners de la portada"
+      ayuda={`Imágenes grandes que se pasan deslizando al entrar a la tienda, en este orden. Hasta ${LIMITES.banners}. Lo mejor es una foto horizontal.`}>
+      {lista.length === 0 && (
+        <p className="rounded-xl border border-dashed border-linea px-3 py-4 text-center text-sm text-suave">
+          No hay banners. Sin banners, la portada se ve como hoy.
+        </p>
+      )}
+      <ol className="space-y-3">
+        {lista.map((b, i) => (
+          <li key={b.id} className="space-y-3 rounded-xl border border-linea bg-superficie-2 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-bold text-tinta">Banner {i + 1}</span>
+                <EstadoChip x={{ activo: b.activo, desde: b.desde || null, hasta: b.hasta || null }} />
+              </div>
+              <div className="flex items-center gap-1">
+                <Button type="button" variant="ghost" size="icon-sm" disabled={i === 0} onClick={() => mover(i, -1)} aria-label={`Subir el banner ${i + 1}`}>
+                  <ArrowUp className="h-4 w-4" aria-hidden />
+                </Button>
+                <Button type="button" variant="ghost" size="icon-sm" disabled={i === lista.length - 1} onClick={() => mover(i, 1)} aria-label={`Bajar el banner ${i + 1}`}>
+                  <ArrowDown className="h-4 w-4" aria-hidden />
+                </Button>
+                <Button type="button" variant="ghost" size="icon-sm" onClick={() => setLista(l => l.filter((_, j) => j !== i))} aria-label={`Quitar el banner ${i + 1}`}>
+                  <Trash2 className="h-4 w-4" aria-hidden />
+                </Button>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor={`${b.id}-titulo`} className="text-xs text-suave">Título</Label>
+              <Input id={`${b.id}-titulo`} className={campo} maxLength={LIMITES.titulo} value={b.titulo}
+                onChange={e => cambiar(i, { titulo: e.target.value })} placeholder="Ej.: Todo para la instalación eléctrica" />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor={`${b.id}-texto`} className="text-xs text-suave">Texto corto (opcional)</Label>
+              <Input id={`${b.id}-texto`} className={campo} maxLength={LIMITES.texto} value={b.texto}
+                onChange={e => cambiar(i, { texto: e.target.value })} placeholder="Ej.: Cables, tomas y breakers de marcas reconocidas" />
+            </div>
+
+            <CampoImagen etiqueta="Imagen" carpeta="banners" forma="logo" enlaceDeRespaldo={false}
+              valor={b.imagen} onCambio={v => cambiar(i, { imagen: v })}
+              claseCampo={campo} claseEtiqueta="text-xs text-suave"
+              ayudaEnlace="Mejor una foto propia. Si no hay imagen, el banner sale con el color de la tienda." />
+
+            <div className="space-y-1">
+              <Label htmlFor={`${b.id}-enlace`} className="text-xs text-suave">Al tocarlo lleva a (opcional)</Label>
+              <Input id={`${b.id}-enlace`} className={campo} value={b.enlace} autoComplete="off" spellCheck={false}
+                onChange={e => cambiar(i, { enlace: e.target.value })} placeholder="/catalogo" />
+            </div>
+
+            <Fechas id={b.id} desde={b.desde} hasta={b.hasta} alCambiar={(d, h) => cambiar(i, { desde: d, hasta: h })} />
+
+            <label className="flex items-center gap-2 text-sm font-semibold text-tinta">
+              <Switch checked={b.activo} onCheckedChange={v => cambiar(i, { activo: v })} /> Mostrar en la tienda
+            </label>
+          </li>
+        ))}
+      </ol>
+
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" className="h-11" disabled={lista.length >= LIMITES.banners}
+          onClick={() => setLista(l => [...l, { id: idNuevo(), titulo: '', texto: '', enlace: '', desde: '', hasta: '', activo: true, imagen: { subida: '', enlace: '' } }])}>
+          <Plus className="h-4 w-4" aria-hidden /> Agregar banner
+        </Button>
+        <Button type="button" disabled={guardando} onClick={guardar}
+          className="h-11 flex-1 rounded-xl bg-accion font-bold text-sobre-accion hover:bg-accion hover:brightness-105">
+          {guardando ? 'Guardando…' : 'Guardar banners'}
+        </Button>
+      </div>
+    </Seccion>
+  )
+}
+
+// ── Categorías ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+function CategoriasPortada({ configId, categorias, guardado }: {
+  configId: string | null
+  categorias: CategoriaConProductos[]
+  guardado: unknown
+}) {
+  const guardarConfig = useGuardarConfig(configId)
+  const inicial = useMemo(() => ordenarCategorias(categorias, leerCategoriasWeb(guardado)), [categorias, guardado])
+  const elegidas = leerCategoriasWeb(guardado).length > 0
+  const [lista, setLista] = useState(inicial)
+  const [guardando, setGuardando] = useState(false)
+  const enPortada = lista.filter(c => c.portada).length
+
+  const mover = (i: number, d: -1 | 1) =>
+    setLista(l => {
+      const j = i + d
+      if (j < 0 || j >= l.length) return l
+      const n = [...l]
+      ;[n[i], n[j]] = [n[j], n[i]]
+      return n
+    })
+
+  async function guardar() {
+    if (enPortada === 0) {
+      toast.error('Elige al menos una categoría para la portada')
+      return
+    }
+    setGuardando(true)
+    await guardarConfig(
+      { web_categorias: lista.map(c => ({ id: c.id, portada: c.portada })) as unknown as Json },
+      'Orden de las categorías guardado',
+    )
+    setGuardando(false)
+  }
+
+  async function volverAlAutomatico() {
+    const ok = await confirmar({
+      titulo: 'Volver al orden automático',
+      mensaje: `Las categorías se ordenan de la que tiene más productos a la que tiene menos, y la portada muestra las primeras ${CATEGORIAS_PORTADA_POR_DEFECTO}.`,
+      textoConfirmar: 'Volver al automático',
+    })
+    if (!ok) return
+    setGuardando(true)
+    const listo = await guardarConfig({ web_categorias: [] }, 'Las categorías vuelven al orden automático')
+    setGuardando(false)
+    if (listo) setLista(ordenarCategorias(categorias, []))
+  }
+
+  return (
+    <Seccion id="categorias-titulo" icono={Shapes} titulo="Categorías"
+      ayuda="El orden en que salen en la tienda y cuáles se muestran en la portada. Solo aparecen las que tienen productos en la web.">
+      <p className="text-sm text-suave">
+        {elegidas ? 'Orden elegido a mano.' : `Hoy el orden es automático: de la que tiene más productos a la que tiene menos, con las primeras ${CATEGORIAS_PORTADA_POR_DEFECTO} en la portada.`}
+        {' '}{enPortada} en la portada.
+      </p>
+      {lista.length === 0 && <p className="text-sm text-suave">Aún no hay categorías con productos en la web.</p>}
+      <ol className="divide-y divide-linea overflow-hidden rounded-xl border border-linea bg-superficie-2">
+        {lista.map((c, i) => (
+          <li key={c.id} className="flex items-center gap-2 px-3 py-2">
+            <span className="w-6 shrink-0 text-right text-xs text-suave">{i + 1}</span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-tinta">{c.nombre}</p>
+              <p className="text-xs text-suave">{c.productos.toLocaleString('es-CO')} productos en la web</p>
+            </div>
+            <label className="flex items-center gap-1.5 text-xs text-suave">
+              Portada
+              <Switch checked={c.portada} aria-label={`Mostrar ${c.nombre} en la portada`}
+                onCheckedChange={v => setLista(l => l.map((x, j) => (j === i ? { ...x, portada: v } : x)))} />
+            </label>
+            <Button type="button" variant="ghost" size="icon-sm" disabled={i === 0} onClick={() => mover(i, -1)} aria-label={`Subir ${c.nombre}`}>
+              <ArrowUp className="h-4 w-4" aria-hidden />
+            </Button>
+            <Button type="button" variant="ghost" size="icon-sm" disabled={i === lista.length - 1} onClick={() => mover(i, 1)} aria-label={`Bajar ${c.nombre}`}>
+              <ArrowDown className="h-4 w-4" aria-hidden />
+            </Button>
+          </li>
+        ))}
+      </ol>
+      <div className="flex flex-wrap gap-2">
+        {elegidas && (
+          <Button type="button" variant="outline" className="h-11" disabled={guardando} onClick={volverAlAutomatico}>
+            <RotateCcw className="h-4 w-4" aria-hidden /> Orden automático
+          </Button>
+        )}
+        <Button type="button" disabled={guardando || lista.length === 0} onClick={guardar}
+          className="h-11 flex-1 rounded-xl bg-accion font-bold text-sobre-accion hover:bg-accion hover:brightness-105">
+          {guardando ? 'Guardando…' : 'Guardar orden'}
+        </Button>
+      </div>
+    </Seccion>
+  )
+}

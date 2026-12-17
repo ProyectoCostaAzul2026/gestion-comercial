@@ -843,6 +843,10 @@ Singleton (un solo registro).
 | web_domicilios | jsonb | `[]` | Zonas de domicilio `[{"hasta_km","costo","minimo"}]`; vacía = sin domicilio (nota 27) |
 | web_url | text | null | Dirección de la tienda para el botón del sistema; solo `https://`. No se copia a la web (nota 27) |
 | web_ubicacion | jsonb | null | Ubicación del local `{"lat","lng"}` para calcular la zona de domicilio (nota 28) |
+| web_aviso | jsonb | null | Franja de aviso de la tienda `{mensaje, enlace, tono, desde, hasta, activo}` (nota 29) |
+| web_banners | jsonb | `[]` | Banners de la portada, en orden, hasta 6 (nota 29) |
+| web_dias_especiales | jsonb | `[]` | Días con otro horario o cerrados `[{fecha, abre, cierra, nota}]`, hasta 60 (nota 29) |
+| web_categorias | jsonb | `[]` | Orden de categorías en la tienda y cuáles van en portada `[{id, portada}]` (nota 29) |
 | updated_at | timestamptz | now() | |
 
 ### `ventas_en_curso`
@@ -1210,7 +1214,8 @@ Entra un producto si está activo, `web_publicar`, no `por_completar`, con preci
 ### `web.negocio`
 Registro único (`id = 1`): `nombre`, `direccion`, `ciudad`, `telefono`, `whatsapp` (de `whatsapp_negocio`),
 `horario_atencion`, `redes_sociales`, `logo_url`, `horario` y `domicilios` (de `web_horario` y `web_domicilios`, nota 27),
-`ubicacion_local` (de `web_ubicacion`, nota 28), `actualizado_en`. Sin NIT, correo, régimen ni montos de caja.
+`ubicacion_local` (de `web_ubicacion`, nota 28), `aviso`, `banners`, `dias_especiales` y `categorias` (de las columnas
+`web_*` de la nota 29), `actualizado_en`. Sin NIT, correo, régimen ni montos de caja.
 
 ### Permisos
 `anon` y `authenticated`: USAGE del esquema y SELECT de `catalogo` y `negocio` (RLS con política de lectura
@@ -1455,3 +1460,8 @@ nada en el buzón). Los errores para el cliente salen con código P0001; el cód
     elige la zona más cercana que la cubra; más allá de la última zona rechaza el domicilio. Sin ubicación del cliente o
     del local, vale la zona elegida a mano (`zona_por = 'manual'`). Las coordenadas son dato personal: solo se guardan en
     domicilios y el texto de autorización lo dice. La bandeja muestra la distancia y un enlace a Google Maps.
+29. **Página web: portada y avisos** (migración `web_portada_avisos`, aplicada el 17 dic 2026; SQL en
+    `sql/web_portada_avisos.sql`). `configuracion_negocio` gana `web_aviso`, `web_banners`, `web_dias_especiales` y
+    `web_categorias`, con revisiones de forma (aviso con mensaje de 1 a 160 letras, hasta 6 banners, 60 días y 200
+    categorías). Se editan en Sistema > Página web > Portada y Tienda (solo administrador) y la copia las pasa a
+    `web.negocio`. Sin tablas nuevas ni cambios de permisos; la tienda revisa cada valor antes de mostrarlo.
