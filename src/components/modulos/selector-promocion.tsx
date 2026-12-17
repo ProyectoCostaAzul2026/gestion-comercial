@@ -119,10 +119,12 @@ export function SelectorPromocion({
       </div>
       {datos && (categoria || busqueda.trim()) && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-suave">
-          {opciones.length} resultados
-          {caben ? (
-            <Button variant="outline" disabled={!nuevos.length} onClick={() => agregar(nuevos)}>
-              Agregar {nuevos.length} restantes
+          {opciones.length === 1 ? '1 resultado' : `${opciones.length} resultados`}
+          {!nuevos.length ? (
+            opciones.length > 0 && <span className="font-semibold text-entra">Selección completa</span>
+          ) : caben ? (
+            <Button variant="outline" onClick={() => agregar(nuevos)}>
+              {nuevos.length === 1 ? 'Agregar producto' : `Agregar ${nuevos.length} productos`}
             </Button>
           ) : (
             'Filtra hasta 500 productos'
