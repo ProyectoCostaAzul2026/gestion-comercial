@@ -453,6 +453,7 @@ export type Database = {
           updated_at: string
           web_domicilios: Json
           web_horario: Json | null
+          web_ubicacion: Json | null
           web_url: string | null
           whatsapp_negocio: string | null
         }
@@ -480,6 +481,7 @@ export type Database = {
           updated_at?: string
           web_domicilios?: Json
           web_horario?: Json | null
+          web_ubicacion?: Json | null
           web_url?: string | null
           whatsapp_negocio?: string | null
         }
@@ -507,6 +509,7 @@ export type Database = {
           updated_at?: string
           web_domicilios?: Json
           web_horario?: Json | null
+          web_ubicacion?: Json | null
           web_url?: string | null
           whatsapp_negocio?: string | null
         }
@@ -1555,6 +1558,110 @@ export type Database = {
           },
         ]
       }
+      pedidos_web: {
+        Row: {
+          actualizado_en: string
+          autoriza_datos: boolean
+          barrio: string | null
+          cliente_lat: number | null
+          cliente_lng: number | null
+          codigo: string
+          correo: string | null
+          costo_domicilio: number
+          creado_en: string
+          direccion: string | null
+          distancia_km: number | null
+          empresa: string | null
+          entrega: string
+          estado: string
+          historial: Json
+          id: string
+          items: Json
+          motivo: string | null
+          nombre: string
+          notas: string | null
+          subtotal: number
+          telefono: string
+          texto_autorizacion: string
+          tipo: string
+          total: number
+          total_cliente: number | null
+          venta_id: string | null
+          zona_hasta_km: number | null
+          zona_por: string | null
+        }
+        Insert: {
+          actualizado_en?: string
+          autoriza_datos: boolean
+          barrio?: string | null
+          cliente_lat?: number | null
+          cliente_lng?: number | null
+          codigo: string
+          correo?: string | null
+          costo_domicilio?: number
+          creado_en?: string
+          direccion?: string | null
+          distancia_km?: number | null
+          empresa?: string | null
+          entrega?: string
+          estado?: string
+          historial?: Json
+          id?: string
+          items: Json
+          motivo?: string | null
+          nombre: string
+          notas?: string | null
+          subtotal: number
+          telefono: string
+          texto_autorizacion: string
+          tipo: string
+          total: number
+          total_cliente?: number | null
+          venta_id?: string | null
+          zona_hasta_km?: number | null
+          zona_por?: string | null
+        }
+        Update: {
+          actualizado_en?: string
+          autoriza_datos?: boolean
+          barrio?: string | null
+          cliente_lat?: number | null
+          cliente_lng?: number | null
+          codigo?: string
+          correo?: string | null
+          costo_domicilio?: number
+          creado_en?: string
+          direccion?: string | null
+          distancia_km?: number | null
+          empresa?: string | null
+          entrega?: string
+          estado?: string
+          historial?: Json
+          id?: string
+          items?: Json
+          motivo?: string | null
+          nombre?: string
+          notas?: string | null
+          subtotal?: number
+          telefono?: string
+          texto_autorizacion?: string
+          tipo?: string
+          total?: number
+          total_cliente?: number | null
+          venta_id?: string | null
+          zona_hasta_km?: number | null
+          zona_por?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pedidos_web_venta_id_fkey"
+            columns: ["venta_id"]
+            isOneToOne: false
+            referencedRelation: "ventas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           activo: boolean
@@ -2514,6 +2621,10 @@ export type Database = {
           unidades_vendidas: number
         }[]
       }
+      cambiar_estado_pedido_web: {
+        Args: { p_estado: string; p_id: string; p_motivo?: string }
+        Returns: undefined
+      }
       cambiar_productos: {
         Args: {
           p_items_agregar: Json
@@ -2795,6 +2906,10 @@ export type Database = {
         }
         Returns: string
       }
+      registrar_venta_pedido_web: {
+        Args: { p_id: string; p_venta_id: string }
+        Returns: undefined
+      }
       resolver_reclamacion_recepcion: {
         Args: { p_nota: string; p_recepcion_id: string }
         Returns: undefined
@@ -2953,6 +3068,7 @@ export type Database = {
           nombre: string
           redes_sociales: Json
           telefono: string | null
+          ubicacion_local: Json | null
           whatsapp: string | null
         }
         Insert: {
@@ -2967,6 +3083,7 @@ export type Database = {
           nombre: string
           redes_sociales?: Json
           telefono?: string | null
+          ubicacion_local?: Json | null
           whatsapp?: string | null
         }
         Update: {
@@ -2981,11 +3098,75 @@ export type Database = {
           nombre?: string
           redes_sociales?: Json
           telefono?: string | null
+          ubicacion_local?: Json | null
           whatsapp?: string | null
         }
         Relationships: []
       }
     }
+      pedidos: {
+        Row: {
+          autoriza_datos: boolean
+          barrio: string | null
+          cliente_lat: number | null
+          cliente_lng: number | null
+          codigo: string
+          correo: string | null
+          direccion: string | null
+          empresa: string | null
+          entrega: string
+          items: Json
+          nombre: string
+          notas: string | null
+          recibido_en: string
+          telefono: string
+          texto_autorizacion: string
+          tipo: string
+          total_cliente: number | null
+          zona_hasta_km: number | null
+        }
+        Insert: {
+          autoriza_datos?: boolean
+          barrio?: string | null
+          cliente_lat?: number | null
+          cliente_lng?: number | null
+          codigo: string
+          correo?: string | null
+          direccion?: string | null
+          empresa?: string | null
+          entrega?: string
+          items: Json
+          nombre: string
+          notas?: string | null
+          recibido_en?: string
+          telefono: string
+          texto_autorizacion: string
+          tipo?: string
+          total_cliente?: number | null
+          zona_hasta_km?: number | null
+        }
+        Update: {
+          autoriza_datos?: boolean
+          barrio?: string | null
+          cliente_lat?: number | null
+          cliente_lng?: number | null
+          codigo?: string
+          correo?: string | null
+          direccion?: string | null
+          empresa?: string | null
+          entrega?: string
+          items?: Json
+          nombre?: string
+          notas?: string | null
+          recibido_en?: string
+          telefono?: string
+          texto_autorizacion?: string
+          tipo?: string
+          total_cliente?: number | null
+          zona_hasta_km?: number | null
+        }
+        Relationships: []
+      }
     Views: {
       [_ in never]: never
     }

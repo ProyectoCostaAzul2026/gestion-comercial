@@ -31,6 +31,11 @@ Lista viva de lo que falta. Se actualiza al cerrar cada tarea. Última revisión
 
 ## Técnicos
 
+- **Anular venta no funciona desde el celular** (visto el 2026-12-16 con el ticket 1, venta de prueba del pedido web
+  W-PRUEB): al tocar "Confirmar anulación" no llega ningún llamado a `anular_venta` (los registros de Supabase solo
+  muestran que se abrió la venta varias veces). La función de la base está bien: ese ticket se anuló desde la base con
+  ella. Revisar `venta-acciones.tsx` (`handleAnular` y la ventana de `confirmar`) en un celular Android; la última
+  anulación hecha desde la app es del 2026-11-14.
 - Imágenes subidas: al cambiar o quitar una foto, el archivo anterior se queda en el bucket `imagenes`. Cuando pese,
   limpiar los archivos que ningún registro usa (el plan gratuito trae 1 GB de almacenamiento).
 - Probar en producción la subida de una foto desde el celular (la prueba se hizo con un servidor que imita a Supabase).

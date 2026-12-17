@@ -73,3 +73,34 @@ export function revisarConfiguracion(url: string, h: HorarioWeb, zonas: ZonaDomi
   }
   return null
 }
+
+// Ubicación del local: con ella la base calcula la distancia al cliente y elige la zona de domicilio.
+export interface PuntoMapa { lat: number; lng: number }
+
+const enRango = (p: PuntoMapa) =>
+  Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180
+
+/** Lee lo guardado en la base; si no es un punto válido devuelve null. */
+export function leerPunto(v: unknown): PuntoMapa | null {
+  if (!v || typeof v !== 'object') return null
+  const o = v as Record<string, unknown>
+  const p = { lat: Number(o.lat), lng: Number(o.lng) }
+  return typeof o.lat === 'number' && typeof o.lng === 'number' && enRango(p) ? p : null
+}
+
+/**
+ * Saca el punto de lo que pegue el usuario: "4.7110, -74.0721" o un enlace de Google Maps
+ * que lleve las coordenadas (…/@4.7110,-74.0721,17z o …?q=4.7110,-74.0721).
+ */
+export function puntoDeTexto(texto: string): PuntoMapa | null {
+  const m = texto.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/)
+  if (!m) return null
+  const p = { lat: Math.round(Number(m[1]) * 1e6) / 1e6, lng: Math.round(Number(m[2]) * 1e6) / 1e6 }
+  return enRango(p) ? p : null
+}
+
+export const textoPunto = (p: PuntoMapa) => `${p.lat}, ${p.lng}`
+
+/** Enlace gratuito de Google Maps que abre el punto (no usa ninguna clave ni servicio pago). */
+export const enlaceMapa = (p: PuntoMapa) =>
+  `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`
