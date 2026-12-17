@@ -5,10 +5,10 @@ import { createClient } from '@/lib/supabase/client'
 
 export default function DashboardError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string }
-  reset: () => void
+  retry: () => void
 }) {
   const [cerrandoSesion, setCerrandoSesion] = useState(false)
 
@@ -22,7 +22,7 @@ export default function DashboardError({
       const supabase = createClient()
       await supabase.auth.signOut()
     } finally {
-      window.location.href = '/login'
+      window.location.replace(new URL('/login', window.location.origin))
     }
   }
 
@@ -33,17 +33,17 @@ export default function DashboardError({
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 9v4M12 17h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" /></svg>
         </div>
         <div>
-          <h1 className="font-display text-xl font-bold">Algo salió mal</h1>
-          <p className="mt-2 text-sm text-steel-300">
-            Hubo un problema al cargar esta página. Puedes intentar de nuevo, o cerrar sesión y volver a entrar.
+          <h1 className="font-display text-xl font-bold">No pudimos cargar la página</h1>
+          <p className="mt-2 text-sm text-suave">
+            Comprueba tu conexión y vuelve a intentarlo para ver la información completa.
           </p>
         </div>
 
         <div className="space-y-2">
           <button
             type="button"
-            onClick={() => reset()}
-            className="w-full rounded-xl bg-brand-yellow px-4 py-3 text-sm font-bold text-steel-900 hover:brightness-95"
+            onClick={() => retry()}
+            className="w-full rounded-xl min-h-12 bg-accion px-4 py-3 text-base font-bold text-sobre-accion hover:brightness-95"
           >
             Intentar de nuevo
           </button>
@@ -51,7 +51,7 @@ export default function DashboardError({
             type="button"
             onClick={handleCerrarSesion}
             disabled={cerrandoSesion}
-            className="w-full rounded-xl border border-linea-fuerte bg-transparent px-4 py-3 text-sm font-bold text-tinta hover:bg-velo/5 disabled:opacity-50"
+            className="min-h-12 w-full rounded-xl border border-linea-fuerte bg-transparent px-4 py-3 text-sm font-bold text-tinta hover:bg-velo/5 disabled:opacity-50"
           >
             {cerrandoSesion ? 'Cerrando sesión…' : 'Cerrar sesión'}
           </button>

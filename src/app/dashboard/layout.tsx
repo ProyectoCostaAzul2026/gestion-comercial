@@ -14,14 +14,17 @@ export default async function DashboardLayout({
     redirect('/login')
   }
 
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from('profiles')
     .select('rol, nombre_completo, foto_url')
     .eq('id', user.id)
-    .single()
+    .maybeSingle()
+
+  if (profileError) redirect('/acceso?motivo=consulta')
+  if (!profile) redirect('/acceso?motivo=perfil')
 
   return (
-    <NavigationShell rol={profile?.rol ?? 'empleado'} nombre={profile?.nombre_completo ?? user.email ?? ''} usuarioId={user.id} fotoUrl={profile?.foto_url ?? null}>
+    <NavigationShell rol={profile.rol} nombre={profile?.nombre_completo ?? user.email ?? ''} usuarioId={user.id} fotoUrl={profile?.foto_url ?? null}>
       {children}
     </NavigationShell>
   )

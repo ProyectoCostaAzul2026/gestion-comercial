@@ -3,11 +3,9 @@
 import { useState } from 'react'
 
 export default function GlobalError({
-  error,
-  reset,
+  retry,
 }: {
-  error: Error & { digest?: string }
-  reset: () => void
+  retry: () => void
 }) {
   const [cerrandoSesion, setCerrandoSesion] = useState(false)
 
@@ -18,23 +16,23 @@ export default function GlobalError({
       const supabase = createClient()
       await supabase.auth.signOut()
     } finally {
-      window.location.href = '/login'
+      window.location.replace(new URL('/login', window.location.origin))
     }
   }
 
   return (
     <html lang="es">
-      <body style={{ margin: 0, background: '#0a0e14', color: 'white', fontFamily: 'system-ui, sans-serif' }}>
+      <body style={{ margin: 0, background: '#0b1621', color: 'white', fontFamily: 'system-ui, sans-serif' }}>
         <div style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <div style={{ width: '100%', maxWidth: 420, textAlign: 'center', borderRadius: 16, border: '1px solid rgba(255,255,255,0.1)', background: '#111820', padding: '2rem' }}>
-            <h1 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0 }}>Algo salió mal</h1>
+          <div style={{ width: '100%', maxWidth: 420, textAlign: 'center', borderRadius: 16, border: '1px solid rgba(255,255,255,0.1)', background: '#152638', padding: '2rem' }}>
+            <h1 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0 }}>No pudimos abrir Gestión</h1>
             <p style={{ marginTop: '0.5rem', fontSize: '0.875rem', color: '#9ca3af' }}>
-              Hubo un problema al cargar la aplicación. Puedes intentar de nuevo, o cerrar sesión y volver a entrar.
+              Comprueba tu conexión y vuelve a intentarlo.
             </p>
             <div style={{ marginTop: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               <button
-                onClick={() => reset()}
-                style={{ width: '100%', borderRadius: 12, background: '#ffce00', color: '#111820', border: 'none', padding: '0.75rem', fontWeight: 700, fontSize: '0.875rem', cursor: 'pointer' }}
+                onClick={() => retry()}
+                style={{ width: '100%', borderRadius: 12, background: '#ffdb00', color: '#152638', border: 'none', padding: '0.75rem', fontWeight: 700, fontSize: '0.875rem', cursor: 'pointer' }}
               >
                 Intentar de nuevo
               </button>

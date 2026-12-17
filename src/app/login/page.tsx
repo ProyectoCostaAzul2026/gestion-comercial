@@ -1,35 +1,47 @@
 'use client'
 
 import { Flexometro } from './flexometro'
-import { useState, useEffect } from 'react'
+import { use, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Eye, EyeOff } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 
-export default function LoginPage() {
+type Parametros = { motivo?: string; error?: string; recuperar?: string }
+
+export default function LoginPage({ searchParams }: { searchParams: Promise<Parametros> }) {
+  const { motivo, error, recuperar } = use(searchParams)
+  const aviso = motivo === 'cuenta_desactivada'
+    ? 'Esta cuenta está desactivada. Consulta con la persona que administra la tienda.'
+    : error === 'perfil_no_encontrado'
+      ? 'Tu cuenta no tiene un perfil configurado todavía. Pídele a un administrador que revise tu usuario.'
+      : ''
+  const enlaceVencido = error === 'enlace_invalido'
+  const recuperarClave = enlaceVencido || recuperar === '1'
+  return (
+    <FormularioAcceso
+      key={aviso || (enlaceVencido ? 'vencido' : recuperarClave ? 'recuperar' : 'login')}
+      aviso={aviso}
+      recuperar={recuperarClave}
+      enlaceVencido={enlaceVencido}
+    />
+  )
+}
+
+function FormularioAcceso({ aviso, recuperar, enlaceVencido }: {
+  aviso: string
+  recuperar: boolean
+  enlaceVencido: boolean
+}) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(aviso)
   const [loading, setLoading] = useState(false)
   const [verClave, setVerClave] = useState(false)
-  const [modoRecuperar, setModoRecuperar] = useState(false)
+  const [modoRecuperar, setModoRecuperar] = useState(recuperar)
   const [recuperarEmail, setRecuperarEmail] = useState('')
-  const [recuperarMsg, setRecuperarMsg] = useState('')
+  const [recuperarMsg, setRecuperarMsg] = useState(enlaceVencido ? 'El enlace venció o ya se usó. Escribe tu correo para recibir uno nuevo.' : '')
   const [recuperarLoading, setRecuperarLoading] = useState(false)
   const router = useRouter()
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const sp = new URLSearchParams(window.location.search)
-    if (sp.get('error') === 'perfil_no_encontrado') {
-      setError('Tu cuenta no tiene un perfil configurado todavía. Pídele a un administrador que revise tu usuario, o intenta iniciar sesión de nuevo en unos minutos.')
-    } else if (sp.get('error') === 'enlace_invalido') {
-      setModoRecuperar(true)
-      setRecuperarMsg('El enlace venció o ya se usó. Escribe tu correo para recibir uno nuevo.')
-    } else if (sp.get('recuperar') === '1') {
-      setModoRecuperar(true)
-    }
-  }, [])
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -45,8 +57,7 @@ export default function LoginPage() {
       return
     }
 
-    router.push('/dashboard')
-    router.refresh()
+    router.replace('/dashboard')
   }
 
   const handleRecuperar = async (e: React.FormEvent) => {
@@ -63,7 +74,7 @@ export default function LoginPage() {
     setRecuperarLoading(false)
 
     if (error) {
-      setRecuperarMsg('Error al enviar el correo: ' + error.message)
+      setRecuperarMsg('No pudimos enviar el correo. Comprueba tu conexión y vuelve a intentarlo.')
       return
     }
 
