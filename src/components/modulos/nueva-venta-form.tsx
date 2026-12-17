@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
+import { useState, useMemo, useSyncExternalStore, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { calcularIvaUnitario } from '@/lib/precio-utils'
 import { precioConCantidad, type TramoPrecio } from '@/lib/precios-cantidad'
@@ -215,14 +215,54 @@ function esMultiplo(cantidad: number, minimo: number): boolean {
   return Math.abs(veces * minimo - cantidad) < 1e-6
 }
 
+// Hasta que React conecte los eventos no debe parecer que la caja acepta búsquedas.
+const sinCambios = () => () => {}
+const listo = () => true
+const esperando = () => false
+
+function useBusquedaVenta<T>(operacion: 'buscar_clientes' | 'buscar_productos') {
+  const [texto, setTexto] = useState('')
+  const [respuesta, setRespuesta] = useState<{ consulta: string; filas: T[]; error: boolean }>()
+  const consulta = texto.trim()
+
+  useEffect(() => {
+    if (!consulta) return
+    const controlador = new AbortController()
+    const espera = setTimeout(async () => {
+      const { data, error } = await createClient().rpc(operacion, { p_query: consulta })
+        .abortSignal(controlador.signal)
+      if (!controlador.signal.aborted) {
+        setRespuesta({ consulta, filas: (data ?? []) as T[], error: !!error })
+      }
+    }, 180)
+    return () => {
+      clearTimeout(espera)
+      controlador.abort()
+    }
+  }, [consulta, operacion])
+
+  function cambiar(valor: string) {
+    if (valor.trim() !== consulta) setRespuesta(undefined)
+    setTexto(valor)
+  }
+
+  const actual = respuesta?.consulta === consulta ? respuesta : undefined
+  const filas = actual?.filas ?? []
+  let aviso = ''
+  if (consulta && !actual) aviso = 'Buscando…'
+  else if (actual?.error) aviso = 'No pudimos buscar. Comprueba la conexión e intenta de nuevo.'
+  else if (consulta && !filas.length) aviso = 'Sin resultados. Prueba con otro término.'
+  return { texto, cambiar, filas, aviso }
+}
+
 export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.10, whatsappNegocio, inicial, onCambio, onRegistrada, onSalir, pestanas, accionesCabecera, prefijoId = '' }: NuevaVentaFormProps) {
   const { volver, reemplazar } = useNavegacion()
   const supabase = createClient()
 
   // ── Cliente ──
   const [cliente, setCliente] = useState<ClienteSearch>(inicial?.cliente ?? clienteGeneral)
-  const [queryCliente, setQueryCliente] = useState('')
-  const [resultadosCliente, setResultadosCliente] = useState<ClienteSearch[]>([])
+  const interactivo = useSyncExternalStore(sinCambios, listo, esperando)
+  const busquedaCliente = useBusquedaVenta<ClienteSearch>('buscar_clientes')
   const [mostrarNuevoCliente, setMostrarNuevoCliente] = useState(false)
   const [nuevoCliente, setNuevoCliente] = useState({ nombre: '', telefono: '', nit_cc: '', email: '' })
   const [guardandoCliente, setGuardandoCliente] = useState(false)
@@ -233,8 +273,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
   const [paso, setPaso] = useState<'venta' | 'cobro'>(inicial?.paso ?? 'venta')
   const [mostrarCliente, setMostrarCliente] = useState(false)
   const [mostrarServicios, setMostrarServicios] = useState(false)
-  const [queryProducto, setQueryProducto] = useState('')
-  const [resultadosProducto, setResultadosProducto] = useState<ProductoSearch[]>([])
+  const busquedaProducto = useBusquedaVenta<ProductoSearch>('buscar_productos')
   const [mostrarAltaRapida, setMostrarAltaRapida] = useState(false)
   const [altaRapida, setAltaRapida] = useState({ nombre: '', precio: 0, margen: 30 })
   const [guardandoAltaRapida, setGuardandoAltaRapida] = useState(false)
@@ -333,20 +372,6 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
   const pagoEfectivo = pagos.find(p => p.metodo === 'efectivo')
   const hayEfectivo = !!pagoEfectivo && !esCredito
 
-  // ─── Búsquedas ───────────────────────────────────────────────────────────
-
-  const buscarClientes = useCallback(async (q: string) => {
-    if (!q.trim()) { setResultadosCliente([]); return }
-    const { data } = await supabase.rpc('buscar_clientes', { p_query: q.trim() })
-    setResultadosCliente((data as any) ?? [])
-  }, [supabase])
-
-  const buscarProductos = useCallback(async (q: string) => {
-    if (!q.trim()) { setResultadosProducto([]); return }
-    const { data } = await supabase.rpc('buscar_productos', { p_query: q.trim() })
-    setResultadosProducto((data as any) ?? [])
-  }, [supabase])
-
   // ─── Acciones ────────────────────────────────────────────────────────────
 
   const guardarNuevoCliente = async () => {
@@ -369,8 +394,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
   }
 
   const agregarProducto = (p: ProductoSearch, modo: 'completo' | 'fraccion' = 'completo') => {
-    setResultadosProducto([])
-    setQueryProducto('')
+    busquedaProducto.cambiar('')
 
     if (modo === 'completo') {
       const idx = carrito.findIndex(i => i.producto_id === p.id && !i.es_fraccionado)
@@ -831,21 +855,24 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                     <div className="relative flex-1">
                       <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-tenue" aria-hidden />
                       <Input
-                        value={queryCliente}
+                        disabled={!interactivo}
+                        value={busquedaCliente.texto}
                         aria-label="Buscar cliente"
-                        onChange={async (e) => { setQueryCliente(e.target.value); await buscarClientes(e.target.value) }}
+                        onChange={e => busquedaCliente.cambiar(e.target.value)}
                         placeholder="Nombre, teléfono o documento"
                         className={`${CAMPO} pl-10 text-base`}
                       />
-                      {resultadosCliente.length > 0 && (
+                      {busquedaCliente.aviso && (
+                        <p role="status" className="absolute z-20 mt-1 w-full rounded-xl border border-linea bg-superficie p-3 text-sm text-tinta shadow-lg">{busquedaCliente.aviso}</p>
+                      )}
+                      {busquedaCliente.filas.length > 0 && (
                         <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-linea bg-superficie shadow-xl">
-                          {resultadosCliente.map(c => (
+                          {busquedaCliente.filas.map(c => (
                             <button key={c.id} type="button"
                               className="flex min-h-12 w-full items-center justify-between gap-2 border-b border-linea px-3 text-left last:border-0 hover:bg-velo/5"
                               onClick={() => {
                                 setCliente(c)
-                                setQueryCliente('')
-                                setResultadosCliente([])
+                                busquedaCliente.cambiar('')
                                 setMostrarCliente(false)
                                 if (facturaElectronica && (c as any).email) setEmailFactura((c as any).email)
                               }}
@@ -886,15 +913,19 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                 <div className="relative flex-1">
                   <Search className="pointer-events-none absolute left-3.5 top-1/2 size-[22px] -translate-y-1/2 text-tenue" strokeWidth={1.75} aria-hidden />
                   <Input
-                    value={queryProducto}
+                    disabled={!interactivo}
+                    value={busquedaProducto.texto}
                     aria-label="Buscar producto"
-                    onChange={async e => { setQueryProducto(e.target.value); await buscarProductos(e.target.value) }}
+                    onChange={e => busquedaProducto.cambiar(e.target.value)}
                     placeholder="Producto, medida o código"
                     className="h-[52px] rounded-xl border-linea bg-superficie pl-11 text-[17px] text-tinta placeholder:text-tenue"
                   />
-                  {resultadosProducto.length > 0 && (
+                  {busquedaProducto.aviso && (
+                    <p role="status" className="absolute z-20 mt-1 w-full rounded-xl border border-linea bg-superficie p-3 text-sm text-tinta shadow-lg">{busquedaProducto.aviso}</p>
+                  )}
+                  {busquedaProducto.filas.length > 0 && (
                     <ul className="absolute z-20 mt-2 max-h-[min(54dvh,440px)] w-[calc(100%+60px)] overflow-y-auto overscroll-contain rounded-2xl border border-linea-fuerte bg-superficie shadow-2xl">
-                      {resultadosProducto.map(p => {
+                      {busquedaProducto.filas.map(p => {
                         const sinStock = p.stock_almacen <= 0 && p.stock_bodega <= 0
                         const primero = (p.precios_cantidad ?? []).find(t => t.precio_unitario < p.precio_venta)
                         return (

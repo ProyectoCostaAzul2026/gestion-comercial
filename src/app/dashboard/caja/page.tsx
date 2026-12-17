@@ -1,3 +1,4 @@
+import { traerParaTotal } from '@/lib/supabase/traer-todo'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { CajaPanel } from '@/components/modulos/caja-panel'
@@ -16,6 +17,8 @@ export default async function CajaPage() {
 
   const [
     { data: movimientos },
+    { data: ventasPagos },
+    { data: creditosHoy },
     { data: fondos },
     { data: config },
     { data: nominasHoy },
@@ -23,10 +26,24 @@ export default async function CajaPage() {
     { data: arqueoHoy },
     { data: saldos },
   ] = await Promise.all([
-    supabase.from('movimientos_caja')
-      .select('id, fecha, hora, tipo_movimiento, origen_destino, monto, observaciones, referencia_tipo, referencia_id')
-      .eq('fecha', hoy)
-      .order('hora', { ascending: false }),
+    traerParaTotal((desde, hasta) =>
+      supabase.from('movimientos_caja')
+        .select('id, fecha, hora, tipo_movimiento, origen_destino, monto, observaciones, referencia_tipo, referencia_id')
+        .eq('fecha', hoy)
+        .order('hora', { ascending: false }).order('id').range(desde, hasta)
+    ),
+    traerParaTotal((desde, hasta) =>
+      supabase.from('venta_pagos')
+        .select('metodo, monto, ventas!inner(fecha, estado)')
+        .eq('ventas.fecha', hoy).neq('ventas.estado', 'anulada')
+        .order('id').range(desde, hasta)
+    ),
+    traerParaTotal((desde, hasta) =>
+      supabase.from('ventas_credito')
+        .select('monto_original, ventas!inner(fecha, estado)')
+        .eq('ventas.fecha', hoy).neq('ventas.estado', 'anulada')
+        .order('id').range(desde, hasta)
+    ),
     supabase.from('fondos_denominaciones')
       .select('tipo, denominacion, cantidad, billetes_acumulados')
       .order('tipo').order('denominacion'),
@@ -39,22 +56,11 @@ export default async function CajaPage() {
     supabase.from('saldos_medios_pago').select('medio, saldo_acumulado'),
   ])
 
-  const { data: ventasPagos } = await supabase
-    .from('venta_pagos')
-    .select('metodo, monto, ventas!inner(fecha, estado)')
-    .eq('ventas.fecha', hoy)
-    .neq('ventas.estado', 'anulada')
-
   const ventasEfectivo = (ventasPagos ?? []).filter((vp: any) => vp.metodo === 'efectivo').reduce((s: number, vp: any) => s + Number(vp.monto), 0)
   const ventasNequi = (ventasPagos ?? []).filter((vp: any) => vp.metodo === 'nequi').reduce((s: number, vp: any) => s + Number(vp.monto), 0)
   const ventasDaviplata = (ventasPagos ?? []).filter((vp: any) => vp.metodo === 'daviplata').reduce((s: number, vp: any) => s + Number(vp.monto), 0)
   const ventasTarjeta = (ventasPagos ?? []).filter((vp: any) => vp.metodo === 'tarjeta').reduce((s: number, vp: any) => s + Number(vp.monto), 0)
 
-  const { data: creditosHoy } = await supabase
-    .from('ventas_credito')
-    .select('monto_original, ventas!inner(fecha, estado)')
-    .eq('ventas.fecha', hoy)
-    .neq('ventas.estado', 'anulada')
   const ventasCredito = (creditosHoy ?? []).reduce((s: number, c: any) => s + Number(c.monto_original), 0)
 
   const totalIngresos = (movimientos ?? [])
