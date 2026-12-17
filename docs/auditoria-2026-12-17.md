@@ -13,8 +13,8 @@ el corte y no puede llegar a cobrar.
 
 Se encontraron dos errores de gravedad media, los dos en los cupones: un cliente que gana un segundo cupón automático no
 lo puede usar, y un pedido web con la venta anulada dejaba usar el cupón dos veces. El arreglo está en
-`sql/cupones_arreglos.sql` (PR #59, va encima del #58) y espera el sí de Luis para aplicarse en la base. Lo demás es de
-gravedad baja.
+`sql/cupones_arreglos.sql` (PR #59, va encima del #58) y ya quedó aplicado en la base real el 17-dic con el sí de Luis
+(prueba de fugas sin fallas después). Lo demás es de gravedad baja.
 
 ## Qué se revisó y cómo salió
 
@@ -111,9 +111,9 @@ scripts), para trabajar la base con las recomendaciones de Supabase. Ya estaban 
 
 ## Qué sigue
 
-1. Luis revisa el PR #59 y, si está de acuerdo, dice sí a aplicar en la base real `sql/cupones_arreglos.sql` y, si
-   quiere, `sql/indices_claves_foraneas_17dic.sql`.
-2. Después de aplicar: prueba de fugas, avisos de Supabase y anotar el cambio en `DATABASE.md` (los tipos de
-   `database.types.ts` no cambian: son un índice y un trigger).
+1. Hecho el 17-dic con el sí de Luis: `sql/cupones_arreglos.sql` aplicado en la base real (migración
+   `cupones_arreglos`), con prueba de fugas 100 de 100 y los mismos avisos de Supabase de antes; anotado en
+   `DATABASE.md` (los tipos de `database.types.ts` no cambian: son un índice y un trigger). Falta unir el PR #59.
+2. Si Luis quiere, aplicar `sql/indices_claves_foraneas_17dic.sql` (también espera su sí).
 3. Unir en el orden de `docs/pendientes-pagina-web.md`; el #59 va después del #58.
 4. Decidir si se hace el punto 3 (cupón de caja en la misma transacción de la venta) y el 4 (devoluciones).

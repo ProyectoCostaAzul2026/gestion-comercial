@@ -12,7 +12,8 @@
 --    cliente podía usar el mismo cupón en otro pedido y quedaba usado dos veces. Ahora el uso de un pedido web solo se
 --    libera al cancelarlo (también si se cancela desde 'venta_anulada').
 --
--- Deshacer: ver el final.
+-- Aplicada en la base real el 17-dic con el sí de Luis (migración cupones_arreglos; función igual a este archivo y
+-- prueba de fugas sin fallas, 100 de 100). Deshacer: ver el final.
 
 begin;
 

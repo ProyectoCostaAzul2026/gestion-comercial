@@ -64,7 +64,7 @@ Es el PENDIENTES.md que venía en el documento de contexto del 17-dic. Se guarda
   borrarlo aparte, con el sí de Luis). 17-dic: W-PRUEB borrado de la base real con el sí de Luis.
 - 17-dic, auditoría de Claude Code: dos errores en los cupones (un segundo cupón automático no se podía usar; un pedido
   con la venta anulada dejaba usar el cupón dos veces). Arreglo en el PR #59 del sistema (`sql/cupones_arreglos.sql`),
-  probado en la base local; falta el sí de Luis para aplicarlo en la base real. Ver Auditoría de Claude Code.
+  aplicado en la base real el 17-dic con el sí de Luis; falta unir el PR. Ver Auditoría de Claude Code.
 
 ## Datos reales por definir
 
@@ -181,9 +181,9 @@ tienda 100/100 en Playwright; prueba de fugas 100/100 tablas cerradas; las 67 fu
 que en los archivos.
 
 - Media: un segundo cupón automático de la misma regla no se podía usar ("ya se usó con este número"). Arreglo en el
-  PR #59 (`sql/cupones_arreglos.sql`, punto 1), espera el sí de Luis para aplicarlo.
+  PR #59 (`sql/cupones_arreglos.sql`, punto 1). Aplicado en la base real el 17-dic con el sí de Luis.
 - Media: un pedido web con la venta anulada liberaba el cupón y se podía usar dos veces. Arreglo en el PR #59 (punto 2):
-  el cupón del pedido solo se libera al cancelarlo. Espera el sí de Luis.
+  el cupón del pedido solo se libera al cancelarlo. Aplicado en la base real el 17-dic con el sí de Luis.
 - Baja: en caja, el uso del cupón se anota después de registrar la venta, en un paso aparte; si ese paso falla, el
   cliente podría usarlo otra vez (nunca más del 10 % que ya puede dar un vendedor). Propuesta: anotarlo dentro de
   registrar_venta. Decide Luis.
@@ -338,15 +338,17 @@ venta de más de $100.000 a un cliente con celular y ver al final la ventana con
 enlace de WhatsApp; 6) en la tienda, en la lista de pedido, tocar "¿Tienes un cupón?", escribir el código CA con el
 mismo celular del cliente y enviar el pedido; en Pedidos web ver la línea "con cupón" y el descuento, y convertirlo en
 venta con el precio del cupón; 7) con otro celular el mismo código CA debe decir que es de otro cliente; 8) anular la
-venta de caja del paso 3 y ver que FERIA10 vuelve a servir con ese cliente (con el PR #59, anular la venta del pedido
-del paso 6 deja el pedido en "Venta anulada" con el cupón todavía usado; al cancelar el pedido vuelve a servir); 9)
-pausar y eliminar los cupones de prueba y anular los entregados en "Últimos cupones entregados".
+venta de caja del paso 3 y ver que FERIA10 vuelve a servir con ese cliente (con el arreglo de la auditoría, ya aplicado
+en la base, anular la venta del pedido del paso 6 deja el pedido en "Venta anulada" con el cupón todavía usado; al
+cancelar el pedido vuelve a servir); 9) pausar y eliminar los cupones de prueba y anular los entregados en "Últimos
+cupones entregados".
 
 ### Sistema PR #59 (va encima del #58), arreglos de la auditoría de Claude Code
 
-Migraciones escritas y probadas en la base local, sin aplicar: `sql/cupones_arreglos.sql` (los dos errores de cupones)
-y `sql/indices_claves_foraneas_17dic.sql` (índices; opcional). Esperan el sí de Luis; después de aplicarlas, correr la
-prueba de fugas y los avisos de Supabase y anotarlas en DATABASE.md. Incluye el informe `docs/auditoria-2026-12-17.md`,
+`sql/cupones_arreglos.sql` (los dos errores de cupones) ya está aplicado en la base real (17-dic, con el sí de Luis;
+función igual a la probada, prueba de fugas 100 de 100 sin fallas, avisos de Supabase sin cambios; anotado en
+DATABASE.md); falta unir el PR. `sql/indices_claves_foraneas_17dic.sql` (índices; opcional) sigue sin aplicar y espera
+el sí de Luis. Incluye el informe `docs/auditoria-2026-12-17.md`,
 este archivo y las skills de Supabase. Prueba de Luis, ya aplicado y unido: 1) en Administración > Cupones, crear o
 usar la regla "Compra desde un valor" (por ejemplo $100.000, 5 %); 2) hacer una venta de más de ese valor a un cliente
 de prueba con celular y anotar el código CA que sale; 3) usar ese código en una venta de caja (Cupón) con el mismo
