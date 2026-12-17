@@ -1624,7 +1624,7 @@ nada en el buzón). Los errores para el cliente salen con código P0001; el cód
     - `web_copia.marcar_cambio_tienda` trata `web.kits` como parte del catálogo (etiqueta `catalogo`).
 
 33. **Descuento de kit completo y banner** (SQL en `sql/kits_descuento.sql`, prueba en
-    `sql/pruebas_web/09_kits_descuento.sql`; pendiente de aplicar en la base real):
+    `sql/pruebas_web/09_kits_descuento.sql`; aplicada en la base real el 2026-12-17 con apply_migration kits_descuento):
     - `kits.descuento_pct` (0 a 10, un decimal) lo fija el administrador. Solo vale con el kit completo: todos sus
       productos, cada uno en una sola línea por unidades marcada con `kit_id`, sin descuento por línea y en la misma
       cantidad de kits (`kits_completos`). `guardar_kit` no deja guardar un descuento que ponga un producto bajo su costo
