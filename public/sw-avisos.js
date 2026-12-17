@@ -12,8 +12,8 @@ self.addEventListener('push', evento => {
     body: datos.cuerpo || '',
     tag: datos.etiqueta || 'aviso',
     renotify: true,
-    icon: '/icono-192.png',
-    badge: '/icono-192.png',
+    icon: '/icono-192.png?v=ca2',
+    badge: '/icono-192.png?v=ca2',
     data: { url: datos.url || '/dashboard/pedidos-web' },
   }))
 })

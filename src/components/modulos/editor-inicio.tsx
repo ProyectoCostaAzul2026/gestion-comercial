@@ -1,5 +1,6 @@
 'use client'
 
+import { Vista, VistaBloque, VistaCompleta, type DatosVista } from './vista-tienda'
 import { useState } from 'react'
 import {
   ArrowDown,
@@ -48,7 +49,15 @@ const colores = { sol: '#ffcf30', noche: '#0a243e', azul: '#0755a4' }
 const campo = 'block space-y-1 text-sm font-semibold text-suave'
 const control = 'grid size-11 shrink-0 place-items-center rounded-xl text-suave hover:bg-realce disabled:opacity-25'
 
-export function EditorInicio({ valor, guardar }: { valor: unknown; guardar: (c: InicioWeb) => Promise<boolean> }) {
+export function EditorInicio({
+  valor,
+  guardar,
+  datos,
+}: {
+  datos: DatosVista
+  valor: unknown
+  guardar: (c: InicioWeb) => Promise<boolean>
+}) {
   const [c, set] = useState(() => leerInicio(valor))
   const [activo, abrir] = useState<Seccion | null>(null)
   const [espera, esperar] = useState(false)
@@ -95,26 +104,11 @@ export function EditorInicio({ valor, guardar }: { valor: unknown; guardar: (c: 
     const k = esOferta ? 'temaOferta' : 'tema'
     return (
       <div className="space-y-4 rounded-xl bg-superficie-2 p-3">
+        <Vista>
+          <VistaBloque b={b} c={c} datos={datos} />
+        </Vista>
         {(esOferta || b.id === 'portada') && (
           <>
-            <div
-              className="relative isolate overflow-hidden rounded-2xl p-4"
-              style={{ background: colores[c[k]], color: c[k] === 'sol' ? '#092844' : 'white' }}
-            >
-              <span className="absolute -top-9 -right-2 -z-10 -rotate-12 text-9xl font-black opacity-10">{esOferta ? '%' : 'CA'}</span>
-              <p className="text-[10px] font-bold tracking-widest uppercase">Vista previa</p>
-              <p className="my-2 text-xl leading-tight font-bold wrap-anywhere">
-                {b.titulo || (esOferta ? 'Nombre de la promoción' : 'Ferretería y eléctricos en Suba')}
-              </p>
-              {!esOferta && (
-                <p className="mb-3 text-sm wrap-anywhere">{c.texto || 'Cotiza en línea. Recoge en tienda o pide a domicilio.'}</p>
-              )}
-              {(esOferta || c.accion) && (
-                <span className="inline-block rounded-lg bg-white px-3 py-2 text-sm font-bold wrap-anywhere text-[#092844]">
-                  {esOferta ? c.etiqueta || 'Ver todas' : c.boton || 'Ver catálogo'}
-                </span>
-              )}
-            </div>
             <div className="flex flex-wrap gap-2">
               {temas.map((t) => (
                 <button
@@ -241,6 +235,14 @@ export function EditorInicio({ valor, guardar }: { valor: unknown; guardar: (c: 
           <RotateCcw size={18} />
         </button>
       </div>
+      <details className="rounded-2xl border border-linea bg-superficie p-3">
+        <summary className="cursor-pointer py-1 text-sm font-bold text-tinta">Ver portada completa</summary>
+        <p className="my-2 text-xs text-suave">
+          Simulación móvil con el diseño que estás editando y el contenido guardado. Los productos automáticos y la disponibilidad
+          pueden variar.
+        </p>
+        <VistaCompleta c={c} datos={datos} />
+      </details>
       <ol className="space-y-2">
         {c.bloques.map((b, i) => {
           const Icono = iconos[b.id]

@@ -1,5 +1,7 @@
 'use client'
 
+import { Vista, Tarjetas } from './vista-tienda'
+
 import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { CheckSquare, Pencil, Search, Square, Star, X } from 'lucide-react'
@@ -311,6 +313,7 @@ export function PaginaWebProductos({ grupos, filtroInicial = 'todos' }: { grupos
           <div className="space-y-3">
             <p className="text-xs text-suave">En el sistema: <span className="text-tinta">{editando.nombreSistema}</span></p>
             <Input value={nombre} onChange={e => setNombre(e.target.value)} maxLength={120} autoFocus aria-label="Nombre para la página" />
+            <Vista><Tarjetas items={[{nombre: nombre.trim() || editando.nombreSistema, imagen:editando.imagenUrl}]} /></Vista>
             <PieDialogo>
               {editando.nombrePropio && (
                 <Button variant="ghost" disabled={ocupado === editando.clave} onClick={() => guardarNombre(true)}>

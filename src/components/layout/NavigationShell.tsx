@@ -211,7 +211,7 @@ export default function NavigationShell({
         style={{ height: 'calc(3.5rem + env(safe-area-inset-top))' }}>
         <Link href="/dashboard" aria-label="Ir al inicio" className="shrink-0 overflow-hidden rounded-[9px]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icono-192.png" alt="" width={36} height={36} className="size-9" />
+          <img src="/icono-192.png?v=ca2" alt="" width={36} height={36} className="size-9 rounded-lg" />
         </Link>
         <div className="min-w-0 flex-1">
           <p className="truncate text-lg font-bold leading-tight text-tinta">

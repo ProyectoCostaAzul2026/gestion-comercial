@@ -1,5 +1,6 @@
 'use client'
 
+import { Vista, VistaCategorias, type DatosVista } from './vista-tienda'
 import { EditorInicio } from './editor-inicio'
 import { useMemo, useState, useTransition } from 'react'
 import { Campana, Cinta } from '@/campanas/Campana'
@@ -22,6 +23,7 @@ import {
 } from '@/lib/portada-web'
 
 export interface ConfigPortada {
+  datosVista: DatosVista
   web_inicio?: unknown
   web_aviso: unknown
   web_banners: unknown
@@ -130,7 +132,7 @@ export function PaginaWebPortada({ configId, config, categorias }: {
             className="h-11 flex-1 border-b-2 border-transparent text-xs font-semibold text-suave hover:text-tinta aria-pressed:border-accion aria-pressed:text-tinta sm:text-sm">{t}</button>)}
       </nav>
       <div hidden={vista !== 'Diseño'}>
-        <EditorInicio valor={config.web_inicio} guardar={web_inicio => guardar({ web_inicio: web_inicio as unknown as Json }, 'Diseño guardado')} />
+        <EditorInicio datos={config.datosVista} valor={config.web_inicio} guardar={web_inicio => guardar({ web_inicio: web_inicio as unknown as Json }, 'Diseño guardado')} />
       </div>
       <div hidden={vista !== 'Franja'} className="mx-auto max-w-4xl">
         <FranjaAviso configId={configId} guardado={leerAviso(config.web_aviso)} />
@@ -537,6 +539,7 @@ function CategoriasPortada({ configId, categorias, guardado }: {
         {elegidas ? 'Orden elegido a mano.' : `Hoy el orden es automático: de la que tiene más productos a la que tiene menos, con las primeras ${CATEGORIAS_PORTADA_POR_DEFECTO} en la portada.`}
         {' '}{enPortada} en la portada.
       </p>
+      <Vista>{enPortada ? <VistaCategorias items={lista.filter(t => t.portada)} /> : <p className="p-2 text-sm">Sin categorías seleccionadas.</p>}</Vista>
       {lista.length === 0 && <p className="text-sm text-suave">Aún no hay categorías con productos en la web.</p>}
       <ol className="divide-y divide-linea overflow-hidden rounded-xl border border-linea bg-superficie-2">
         {lista.map((c, i) => (

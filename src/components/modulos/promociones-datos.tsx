@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { PromocionesPanel, type PromocionAdmin } from '@/components/modulos/promociones-panel'
 
-export async function PromocionesDatos({ web = false }: { web?: boolean }) {
+export async function PromocionesDatos({ web = false, inicio }: { web?: boolean; inicio?: unknown }) {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('promociones')
@@ -42,6 +42,7 @@ export async function PromocionesDatos({ web = false }: { web?: boolean }) {
   return (
     <PromocionesPanel
       web={web}
+      inicio={inicio}
       promociones={promociones}
       errorCarga={
         error

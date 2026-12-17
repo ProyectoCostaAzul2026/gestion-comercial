@@ -3,6 +3,8 @@
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { leerInicio } from '@/lib/inicio'
+import { Vista, VistaOfertas } from './vista-tienda'
 import { SelectorPromocion } from './selector-promocion'
 import { BadgePercent, Pause, Pencil, Play, Plus, Package, Ticket, ArrowUpRight, Trash2, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -108,7 +110,9 @@ export function PromocionesPanel({
   promociones,
   errorCarga,
   web,
+  inicio,
 }: {
+  inicio?: unknown
   web?: boolean
   promociones: PromocionAdmin[]
   errorCarga: string | null
@@ -297,6 +301,21 @@ export function PromocionesPanel({
             }
           />
         </div>
+        <Vista>
+          <VistaOfertas
+            inicio={leerInicio(inicio)}
+            titulo={borrador.nombre}
+            items={borrador.productos.slice(0, 12).map((p) => ({
+              nombre: [p.nombre, p.unidad_medida].filter(Boolean).join(' '),
+              imagen: p.imagen_url,
+              normal: p.precio_venta,
+              precio: errores.porProducto.has(p.id)
+                ? null
+                : precioOferta(p.precio_venta, numeroONull(p.precio), porcentaje(p.porcentaje) ?? pct, p.centenar),
+            }))}
+          />
+        </Vista>
+        <p className="text-xs text-suave">Solo se anuncian medidas publicadas y con existencias durante la vigencia de la promoción.</p>
         {borrador.productos.length > 0 && (
           <div className="space-y-3">
             <h2 className="text-lg font-bold text-tinta">Precios de la selección</h2>

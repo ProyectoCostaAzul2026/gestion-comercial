@@ -12,6 +12,8 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { Aviso } from '@/components/ui/aviso'
+import { Tarjetas, Vista } from './vista-tienda'
+import { Campana } from '@/campanas/Campana'
 import { CabeceraOfertas } from './cabecera-ofertas'
 import { EncabezadoPagina } from '@/components/ui/encabezado-pagina'
 import { MiniaturaProducto } from '@/components/ui/producto-miniatura'
@@ -194,6 +196,14 @@ export function KitsPanel({ kits, errorCarga, descuentoDisponible = true }: { ki
       <div className="mx-auto max-w-3xl space-y-4">
         <EncabezadoPagina titulo={borrador.id ? 'Editar kit' : 'Nuevo kit'}
           subtitulo="Productos que se venden juntos. En caja se agregan de una vez, cada uno en su línea." />
+        <Vista>
+          {borrador.banner && <div className="mb-2 overflow-hidden rounded-xl">
+            <Campana datos={{ titulo:borrador.nombre || 'Tu kit', estilo:'azul', boton:'Ver el kit', enlace:'/kits',
+              imagen:borrador.productos[0]?.imagen_url || null, texto:[borrador.productos.slice(0,2).map(p => p.nombre).join(' y '),pctBorrador ? pctBorrador + ' % menos' : ''].filter(Boolean).join(' · ') }} />
+          </div>}
+          <Tarjetas items={[{ nombre:borrador.nombre || 'Tu kit', imagen:/^https:\/\//.test(borrador.imagen) ? borrador.imagen : borrador.productos[0]?.imagen_url || null, normal:total, precio:totalConKit }]} />
+          <p className="p-2 text-xs wrap-anywhere">{borrador.descripcion}</p>
+        </Vista>
         <div className="space-y-4 rounded-2xl border border-linea bg-superficie p-4">
           <div className="grid gap-3 sm:grid-cols-4">
             <div className="space-y-1.5 sm:col-span-3">

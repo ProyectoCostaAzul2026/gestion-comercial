@@ -1,5 +1,7 @@
 'use client'
 
+import { Vista } from './vista-tienda'
+
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { LocateFixed, MapPin, Plus, Store, Trash2 } from 'lucide-react'
@@ -163,6 +165,10 @@ export function TiendaWebConfig({ config, ubicacion }: { config: ConfigTiendaWeb
                 Aún no hay horario guardado: la página no muestra horario hasta que lo guardes. Te propongo el que nos diste.
               </p>
             )}
+            <Vista>
+              <p className="p-2 text-sm font-semibold">{semana.abierto || domingo.abierto ? textoHorario({lunes_sabado:aFranja(semana),domingo_festivo:aFranja(domingo)}) : 'Sin horario publicado'}</p>
+              <div className="rounded-lg bg-white p-2 text-sm">{zonas.length ? zonas.map((z,i) => <p key={i}>Hasta {z.hasta_km} km · ${z.costo || 0} · Mínimo ${z.minimo || 0}</p>) : 'Recoge en el local'}</div>
+            </Vista>
             <FilaDia nombre="Lunes a sábado" id="ls" dia={semana} onCambio={setSemana} campo={campo} />
             <FilaDia nombre="Domingos y festivos" id="df" dia={domingo} onCambio={setDomingo} campo={campo} />
           </fieldset>

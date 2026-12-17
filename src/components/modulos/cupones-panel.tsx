@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { Aviso } from '@/components/ui/aviso'
+import { Vista } from './vista-tienda'
 import { CabeceraOfertas } from './cabecera-ofertas'
 import { EncabezadoPagina } from '@/components/ui/encabezado-pagina'
 import { aHoraLocal, deHoraLocal } from '@/lib/promociones-precio'
@@ -193,6 +194,13 @@ export function CuponesPanel({ cupones, emitidos, categorias, errorCarga }: {
             ? 'Tú eliges el código y lo repartes, por ejemplo impreso en un evento. El cliente lo escribe en la tienda web o lo dice en caja.'
             : 'Cada cliente que cumpla la regla recibe su propio código, de un solo uso y solo para su celular.'} />
 
+        <Vista>
+          <div className="space-y-2 rounded-xl border border-dashed border-[#455a70] bg-white p-4 text-sm wrap-anywhere">
+            <strong className="block text-xl">{b.tipo === 'codigo' ? normalizarCodigo(b.codigo) || 'Tu código' : 'Código personal'} · {b.pct || 0} %</strong>
+            <p>{b.descripcion || 'Un uso por cliente. No acumulable.'}</p>
+            {!!numeroCupon(b.minimo) && <p>Desde {pesos(numeroCupon(b.minimo) || 0)}</p>}
+          </div>
+        </Vista>
         <div className="space-y-4 rounded-2xl border border-linea bg-superficie p-4">
           <div className="space-y-1.5">
             <Label htmlFor="cupon-nombre">Nombre (para ti; el cliente no lo ve en la tienda)</Label>
