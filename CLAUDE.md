@@ -464,7 +464,9 @@ nómina).
 - Lista completa y al día de lo que falta en `docs/pendientes.md` (sistema) y `docs/pendientes-pagina-web.md` (página
   web y mejoras del 17-dic, con el orden para unir los PR y las pruebas de Luis); auditoría del 17-dic en
   `docs/auditoria-2026-12-17.md`; plan de las etapas 6 (factura electrónica, mapa,
-  gráficos ampliables) y 7 (asistente de WhatsApp) en `docs/plan-etapa-6.md`; plan de la etapa 8 (página web pública) en
+  gráficos ampliables) y 7 (asistente de WhatsApp) en `docs/plan-etapa-6.md`, actualizado el 2026-12-17 por
+  `docs/plan-factura-whatsapp-pagos.md` (factura DIAN directa con Siigo de respaldo, asistente con simulador y número
+  de prueba de Meta, pago en línea con Wompi en sandbox; todo detenido antes de cobrar); plan de la etapa 8 (página web pública) en
   `docs/plan-pagina-web.md`.
 
 - Activar la protección de contraseñas filtradas en Supabase Auth (requiere plan Pro).
