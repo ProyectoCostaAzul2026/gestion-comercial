@@ -375,3 +375,18 @@ del pedido; 8) anular las ventas, cancelar los pedidos y eliminar los cupones de
 domicilio, horario y formato), con los mismos casos de las pruebas SQL del sistema; corren en el flujo "Pruebas de la
 tienda" de GitHub, antes de Playwright. No cambia nada de lo que ve el cliente. Prueba de Luis: abrir el PR #12 y ver en
 verde "Pruebas de la tienda"; en su computador, `npm install` y `npm run specs`.
+
+Los PR #47 a #59 del sistema y #6 a #12 de la tienda se unieron a main el 17-dic con el sí de Luis (Claude Code los
+integró y probó juntos antes de subir; pruebas de GitHub y despliegues de Vercel en verde). Las pruebas de Luis de cada
+uno siguen pendientes y ya se pueden hacer en producción.
+
+### Sistema PR #60, cupón de caja en la misma venta y cupón anulado al devolver
+
+`sql/cupones_caja_y_devoluciones.sql` (probada en la base local: 23 casos nuevos y las pruebas de cupones, kits y listas
+sin fallas) y el cambio en caja. Migración aplicada en la base real y PR unido a main el 17-dic con el sí de Luis
+(prueba de fugas y avisos de Supabase sin cambios). Prueba de Luis:
+1) en Nueva venta, cliente con celular, aplicar un cupón y vender: debe quedar la venta y, en Administración > Cupones,
+el uso; 2) intentar el mismo cupón otra vez con ese cliente: debe decir "ya se usó con este número" y no registrar la
+venta; 3) con la regla "Compra desde un valor", hacer una venta por encima del valor y anotar el código CA; devolver
+parte de los productos hasta quedar por debajo del valor: en "Últimos cupones entregados" el código debe salir anulado;
+4) anular las ventas y eliminar los cupones de prueba.

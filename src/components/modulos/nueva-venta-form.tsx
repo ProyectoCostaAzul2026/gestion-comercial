@@ -668,13 +668,11 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
     setCarrito(prev => prev.map(it => it.cupon === 'caja' ? { ...it, cupon: null, descuento_habilitado: false, descuento_porcentaje: 0 } : it))
   }
 
-  /** Después de registrar: deja el uso del cupón y pide los cupones que ganó el cliente. Nunca frena la venta. */
+  /**
+   * Después de registrar: pide los cupones que ganó el cliente. Nunca frena la venta. El uso del cupón de caja ya quedó
+   * con la venta (registrar_venta_con_cupon y registrar_venta_credito_con_cupon, en la misma transacción).
+   */
   const despuesDeRegistrar = async (ventaId: string, seguir: () => void) => {
-    if (cupon) {
-      const { data, error } = await supabase.rpc('canjear_cupon_venta', { p_codigo: cupon.codigo, p_venta_id: ventaId })
-      const r = data as { ok?: boolean; mensaje?: string } | null
-      if (error || !r?.ok) toast.warning('La venta quedó registrada, pero no se pudo marcar el cupón como usado', { description: error?.message ?? r?.mensaje })
-    }
     const { data, error } = await supabase.rpc('emitir_cupones_venta', { p_venta_id: ventaId })
     if (error) { console.warn('Cupones automáticos:', error.message); seguir(); return }
     const r = data as { cupones?: CuponEntregado[]; falta_telefono?: boolean } | null
@@ -1082,7 +1080,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
 
       // ── Venta a crédito ──
       if (esCredito) {
-        const { data, error: rpcError } = await supabase.rpc('registrar_venta_credito', {
+        const argsCredito = {
           p_cliente_id: cliente.id,
           p_items: items,
           p_servicios: serviciosPayload.length > 0 ? serviciosPayload : null,
@@ -1093,7 +1091,11 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
           p_observaciones: observaciones || undefined,
           p_factura_electronica: facturaElectronica,
           p_total_manual: totalManualPayload,
-        })
+        }
+        // Con cupón de caja, la venta y el uso del cupón quedan en una sola transacción: si el cupón ya no sirve, no hay venta
+        const { data, error: rpcError } = cupon
+          ? await supabase.rpc('registrar_venta_credito_con_cupon', { p_cupon: cupon.codigo, ...argsCredito })
+          : await supabase.rpc('registrar_venta_credito', argsCredito)
         if (rpcError) throw rpcError
         toast.success('Venta a crédito registrada', { description: `${cliente.nombre} · ${pesos(totalRedondeado)}`, action: { label: 'Ver venta', onClick: () => reemplazar(`/dashboard/ventas/${data}`) } })
         await despuesDeRegistrar(String(data), () => terminar(String(data), action === 'con_recibo'))
@@ -1116,7 +1118,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
         }]
       }
 
-      const { data, error: rpcError } = await supabase.rpc('registrar_venta', {
+      const argsVenta = {
         p_cliente_id: cliente.id,
         p_tipo_pago: esMixto ? 'mixto' : metodoPagoUnico,
         p_items: items,
@@ -1128,7 +1130,10 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
         p_observaciones: observaciones || undefined,
         p_servicios: serviciosPayload.length > 0 ? serviciosPayload : null,
         p_total_manual: totalManualPayload,
-      })
+      }
+      const { data, error: rpcError } = cupon
+        ? await supabase.rpc('registrar_venta_con_cupon', { p_cupon: cupon.codigo, ...argsVenta })
+        : await supabase.rpc('registrar_venta', argsVenta)
 
       if (rpcError) throw rpcError
       toast.success('Venta registrada', { description: `${pesos(totalRedondeado)} · ${esMixto ? 'Varios medios' : METODO_LABEL[metodoPagoUnico]}`, action: { label: 'Ver venta', onClick: () => reemplazar(`/dashboard/ventas/${data}`) } })

@@ -1,6 +1,8 @@
 # Plan de las etapas 6 y 7
 
-Fecha: 2026-11-19. Estado: en espera, como pendiente, hasta las respuestas del dueño (al final).
+Fecha: 2026-11-19. Estado: en espera, como pendiente, hasta las respuestas del dueño (al final). La factura electrónica y
+el asistente de WhatsApp se replanearon el 2026-12-17 en `docs/plan-factura-whatsapp-pagos.md` (la ferretería ya factura
+con Siigo; vía directa con la DIAN y Siigo de respaldo), que manda sobre lo de aquí.
 
 ## Etapa 6. Factura electrónica
 
