@@ -108,7 +108,7 @@ export function DiasEspecialesWeb({ configId, guardado }: { configId: string | n
         {lista.map((d, i) => {
           const pasado = d.fecha && d.fecha < hoy
           return (
-            <li key={i} className={`space-y-3 rounded-xl border border-linea bg-superficie-2 p-3 ${pasado ? 'opacity-60' : ''}`}>
+            <li key={i} className={`space-y-3 rounded-xl border border-linea bg-superficie-2 p-3 ${pasado ? 'border-dashed' : ''}`}>
               <div className="flex flex-wrap items-end gap-3">
                 <div className="space-y-1">
                   <Label htmlFor={`dia-${i}`} className="text-xs text-suave">Fecha</Label>
@@ -144,8 +144,8 @@ export function DiasEspecialesWeb({ configId, guardado }: { configId: string | n
                   onChange={e => cambiar(i, { nota: e.target.value })} placeholder="Ej.: Navidad" />
               </div>
               {d.fecha && (
-                <p className="text-xs text-suave">
-                  {pasado ? 'Ya pasó: se quita al guardar.' : `El ${fechaConDia(d.fecha)} la tienda dirá: ${d.abierto ? `abre de ${horaLegible(d.abre)} a ${horaLegible(d.cierra)}` : 'cerrado'}${d.nota.trim() ? ` (${d.nota.trim()})` : ''}.`}
+                <p className="text-xs wrap-anywhere text-suave">
+                  {pasado ? 'Este día ya pasó y se quitará al guardar.' : `El ${fechaConDia(d.fecha)} la tienda dirá: ${d.abierto ? `abre de ${horaLegible(d.abre)} a ${horaLegible(d.cierra)}` : 'cerrado'}${d.nota.trim() ? ` (${d.nota.trim()})` : ''}.`}
                 </p>
               )}
             </li>

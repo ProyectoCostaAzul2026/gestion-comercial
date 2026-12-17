@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowDown, ArrowUp, ImageIcon, Megaphone, Plus, RotateCcw, Shapes, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronRight, ImageIcon, Megaphone, Plus, RotateCcw, Shapes, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -15,7 +15,7 @@ import { toast } from '@/lib/avisos'
 import { imagenVisible, valorImagen, type ValorImagen } from '@/lib/imagenes'
 import type { Database, Json } from '@/lib/supabase/database.types'
 import {
-  CATEGORIAS_PORTADA_POR_DEFECTO, LIMITES, TONOS_AVISO, estadoVigencia, leerAviso, leerBanners, leerCategoriasWeb,
+  CATEGORIAS_PORTADA_POR_DEFECTO, LIMITES, TONOS_AVISO, enlaceValido, estadoVigencia, leerAviso, leerBanners, leerCategoriasWeb,
   ordenarCategorias, revisarAviso, revisarBanners, type AvisoWeb, type BannerWeb, type TonoAviso,
 } from '@/lib/portada-web'
 
@@ -88,7 +88,7 @@ function Fechas({ id, desde, hasta, alCambiar }: {
   alCambiar: (desde: string, hasta: string) => void
 }) {
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <div className="grid gap-2 sm:grid-cols-2">
       <div className="space-y-1">
         <Label htmlFor={`${id}-desde`} className="text-xs text-suave">Desde (opcional)</Label>
         <Input id={`${id}-desde`} type="date" className={campo} value={desde} onChange={e => alCambiar(e.target.value, hasta)} />
@@ -104,13 +104,20 @@ function Fechas({ id, desde, hasta, alCambiar }: {
 export function PaginaWebPortada({ configId, config, categorias }: {
   configId: string | null
   config: ConfigPortada
-  categorias: CategoriaConProductos[]
+  categorias: CategoriaConProductos[] | null
 }) {
   return (
     <div className="space-y-4">
       <FranjaAviso configId={configId} guardado={leerAviso(config.web_aviso)} />
       <Banners configId={configId} guardados={leerBanners(config.web_banners)} />
-      <CategoriasPortada configId={configId} categorias={categorias} guardado={config.web_categorias} />
+      {categorias ? (
+        <CategoriasPortada key={categorias.map(c => c.id + c.productos).join('|')}
+          configId={configId} categorias={categorias} guardado={config.web_categorias} />
+      ) : (
+        <p role="alert" className="rounded-xl bg-aviso/10 p-4 text-sm text-tinta">
+          Faltan datos del catálogo. Guarda tus cambios y recarga la página para ordenar las categorías.
+        </p>
+      )}
     </div>
   )
 }
@@ -181,7 +188,7 @@ function FranjaAviso({ configId, guardado }: { configId: string | null; guardado
           <div className="flex flex-wrap gap-2" role="group" aria-label="Color de la franja">
             {TONOS_AVISO.map(t => (
               <button key={t.id} type="button" aria-pressed={tono === t.id} onClick={() => setTono(t.id)}
-                className={`h-9 rounded-full px-3.5 text-sm font-semibold ${t.muestra} ${tono === t.id ? 'ring-2 ring-tinta ring-offset-2 ring-offset-superficie' : 'opacity-70'}`}>
+                className={`min-h-11 rounded-full px-3.5 text-sm font-semibold ${t.muestra} ${tono === t.id ? 'ring-2 ring-tinta ring-offset-2 ring-offset-superficie' : ''}`}>
                 {t.etiqueta}
               </button>
             ))}
@@ -203,8 +210,8 @@ function FranjaAviso({ configId, guardado }: { configId: string | null; guardado
 
         {aviso.mensaje && (
           <div className="space-y-1">
-            <p className="text-xs text-suave">Así se ve:</p>
-            <div className={`rounded-xl px-3 py-2 text-center text-sm font-semibold ${muestra} ${activo ? '' : 'opacity-50'}`}>
+            <p className="text-xs text-suave">Vista previa{activo ? '' : ' · franja apagada'}</p>
+            <div className={`rounded-xl px-3 py-2 text-center text-sm font-semibold wrap-anywhere ${muestra}`}>
               {aviso.mensaje}{aviso.enlace && <span className="underline"> Ver más</span>}
             </div>
           </div>
@@ -257,6 +264,29 @@ const aBanner = (b: BannerEditable): BannerWeb => ({
 
 const idNuevo = () => `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
+function VistaBanner({ banner }: { banner: BannerWeb }) {
+  const imagen = banner.imagen_url
+  return (
+    <figure className="space-y-1">
+      <figcaption className="text-xs text-suave">Vista previa en la tienda</figcaption>
+      <div className="relative isolate flex items-center gap-3 overflow-hidden rounded-xl bg-[linear-gradient(115deg,#024f8c_65%,#0368b6_65%)] p-4 text-white">
+        {imagen && imagen.startsWith('https://') && enlaceValido(imagen) && (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={imagen} loading="lazy" alt="" referrerPolicy="no-referrer" className="absolute inset-0 -z-20 size-full object-cover" />
+            <span className="absolute inset-0 -z-10 bg-gradient-to-r from-[#081e35]/95 to-[#081e35]/65" />
+          </>
+        )}
+        <div className="min-w-0 flex-1 space-y-1 wrap-anywhere">
+          <p className="text-xl leading-tight font-bold text-balance">{banner.titulo || 'Título del banner'}</p>
+          {banner.texto && <p className="text-base leading-snug">{banner.texto}</p>}
+        </div>
+        {banner.enlace && <ChevronRight className="size-10 shrink-0 rounded-full bg-brand-yellow p-2.5 text-[#12263a]" aria-hidden />}
+      </div>
+    </figure>
+  )
+}
+
 function Banners({ configId, guardados }: { configId: string | null; guardados: BannerWeb[] }) {
   const guardarConfig = useGuardarConfig(configId)
   const [lista, setLista] = useState<BannerEditable[]>(() => guardados.map(aEditable))
@@ -306,13 +336,13 @@ function Banners({ configId, guardados }: { configId: string | null; guardados: 
                 <EstadoChip x={{ activo: b.activo, desde: b.desde || null, hasta: b.hasta || null }} />
               </div>
               <div className="flex items-center gap-1">
-                <Button type="button" variant="ghost" size="icon-sm" disabled={i === 0} onClick={() => mover(i, -1)} aria-label={`Subir el banner ${i + 1}`}>
+                <Button type="button" variant="ghost" size="icon-sm" className="size-11" disabled={i === 0} onClick={() => mover(i, -1)} aria-label={`Subir el banner ${i + 1}`}>
                   <ArrowUp className="h-4 w-4" aria-hidden />
                 </Button>
-                <Button type="button" variant="ghost" size="icon-sm" disabled={i === lista.length - 1} onClick={() => mover(i, 1)} aria-label={`Bajar el banner ${i + 1}`}>
+                <Button type="button" variant="ghost" size="icon-sm" className="size-11" disabled={i === lista.length - 1} onClick={() => mover(i, 1)} aria-label={`Bajar el banner ${i + 1}`}>
                   <ArrowDown className="h-4 w-4" aria-hidden />
                 </Button>
-                <Button type="button" variant="ghost" size="icon-sm" onClick={() => setLista(l => l.filter((_, j) => j !== i))} aria-label={`Quitar el banner ${i + 1}`}>
+                <Button type="button" variant="ghost" size="icon-sm" className="size-11" onClick={() => setLista(l => l.filter((_, j) => j !== i))} aria-label={`Quitar el banner ${i + 1}`}>
                   <Trash2 className="h-4 w-4" aria-hidden />
                 </Button>
               </div>
@@ -329,7 +359,8 @@ function Banners({ configId, guardados }: { configId: string | null; guardados: 
                 onChange={e => cambiar(i, { texto: e.target.value })} placeholder="Ej.: Cables, tomas y breakers de marcas reconocidas" />
             </div>
 
-            <CampoImagen etiqueta="Imagen" carpeta="banners" forma="logo" enlaceDeRespaldo={false}
+            <VistaBanner banner={aBanner(b)} />
+            <CampoImagen etiqueta="Imagen" vistaPrevia={false} carpeta="banners" forma="logo" enlaceDeRespaldo={false}
               valor={b.imagen} onCambio={v => cambiar(i, { imagen: v })}
               claseCampo={campo} claseEtiqueta="text-xs text-suave"
               ayudaEnlace="Mejor una foto propia. Si no hay imagen, el banner sale con el color de la tienda." />
@@ -422,21 +453,21 @@ function CategoriasPortada({ configId, categorias, guardado }: {
       {lista.length === 0 && <p className="text-sm text-suave">Aún no hay categorías con productos en la web.</p>}
       <ol className="divide-y divide-linea overflow-hidden rounded-xl border border-linea bg-superficie-2">
         {lista.map((c, i) => (
-          <li key={c.id} className="flex items-center gap-2 px-3 py-2">
+          <li key={c.id} className="flex flex-wrap items-center gap-x-2 px-2 py-2 sm:flex-nowrap sm:px-3">
             <span className="w-6 shrink-0 text-right text-xs text-suave">{i + 1}</span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-tinta">{c.nombre}</p>
+            <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-2rem)]">
+              <p className="wrap-anywhere text-sm font-semibold text-tinta">{c.nombre}</p>
               <p className="text-xs text-suave">{c.productos.toLocaleString('es-CO')} productos en la web</p>
             </div>
-            <label className="flex items-center gap-1.5 text-xs text-suave">
+            <label className="mr-auto flex min-h-11 items-center gap-2 text-sm text-suave">
               Portada
               <Switch checked={c.portada} aria-label={`Mostrar ${c.nombre} en la portada`}
                 onCheckedChange={v => setLista(l => l.map((x, j) => (j === i ? { ...x, portada: v } : x)))} />
             </label>
-            <Button type="button" variant="ghost" size="icon-sm" disabled={i === 0} onClick={() => mover(i, -1)} aria-label={`Subir ${c.nombre}`}>
+            <Button type="button" variant="ghost" size="icon-sm" className="size-11" disabled={i === 0} onClick={() => mover(i, -1)} aria-label={`Subir ${c.nombre}`}>
               <ArrowUp className="h-4 w-4" aria-hidden />
             </Button>
-            <Button type="button" variant="ghost" size="icon-sm" disabled={i === lista.length - 1} onClick={() => mover(i, 1)} aria-label={`Bajar ${c.nombre}`}>
+            <Button type="button" variant="ghost" size="icon-sm" className="size-11" disabled={i === lista.length - 1} onClick={() => mover(i, 1)} aria-label={`Bajar ${c.nombre}`}>
               <ArrowDown className="h-4 w-4" aria-hidden />
             </Button>
           </li>

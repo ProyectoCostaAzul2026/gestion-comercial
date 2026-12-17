@@ -5,9 +5,9 @@
 export type TonoAviso = 'info' | 'oferta' | 'alerta'
 
 export const TONOS_AVISO: { id: TonoAviso; etiqueta: string; muestra: string }[] = [
-  { id: 'info', etiqueta: 'Informativo', muestra: 'bg-brand-blue text-white' },
-  { id: 'oferta', etiqueta: 'Oferta', muestra: 'bg-brand-yellow text-black' },
-  { id: 'alerta', etiqueta: 'Importante', muestra: 'bg-brand-red text-white' },
+  { id: 'info', etiqueta: 'Informativo', muestra: 'bg-[#0368b6] text-white' },
+  { id: 'oferta', etiqueta: 'Oferta', muestra: 'bg-[#12263a] text-[#fedb03]' },
+  { id: 'alerta', etiqueta: 'Importante', muestra: 'bg-[#ce0d00] text-white' },
 ]
 
 export interface AvisoWeb {

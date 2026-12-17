@@ -136,7 +136,7 @@ export function TiendaWebConfig({ config, ubicacion }: { config: ConfigTiendaWeb
     iniciar(() => router.refresh())
   }
 
-  const campo = 'h-11 border-linea-fuerte bg-superficie text-[16px] text-tinta placeholder:text-tenue'
+  const campo = 'h-11 px-2 sm:px-4 border-linea-fuerte bg-superficie text-[16px] text-tinta placeholder:text-tenue'
   const etiqueta = 'text-sm font-semibold text-suave'
 
   return (
@@ -153,7 +153,7 @@ export function TiendaWebConfig({ config, ubicacion }: { config: ConfigTiendaWeb
             <Label htmlFor="web_url" className={etiqueta}>Dirección de la tienda</Label>
             <Input id="web_url" type="url" inputMode="url" autoComplete="off" spellCheck={false} className={campo}
               value={url} onChange={e => setUrl(e.target.value)} placeholder="https://…" />
-            <p className="text-xs text-suave">Es la que abre el botón “Abrir la tienda” de esta pantalla. No se muestra en la página.</p>
+            <p className="text-xs text-suave">Es la que abre el botón “Ver tienda” de esta pantalla. No se muestra en la página.</p>
           </div>
 
           <fieldset className="space-y-3">
@@ -174,7 +174,7 @@ export function TiendaWebConfig({ config, ubicacion }: { config: ConfigTiendaWeb
               última zona no hay domicilio.
             </p>
             {zonas.map((z, i) => (
-              <div key={i} className="grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-2">
+              <div key={i} className="grid grid-cols-2 items-end gap-2 max-sm:rounded-xl max-sm:border max-sm:border-linea max-sm:p-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
                 <div className="space-y-1">
                   <Label htmlFor={`km-${i}`} className="text-xs text-suave">Hasta (km)</Label>
                   <Input id={`km-${i}`} inputMode="decimal" className={campo} value={z.hasta_km}
@@ -190,7 +190,7 @@ export function TiendaWebConfig({ config, ubicacion }: { config: ConfigTiendaWeb
                   <Input id={`min-${i}`} inputMode="numeric" className={campo} value={z.minimo}
                     onChange={e => cambiarZona(i, 'minimo', e.target.value)} />
                 </div>
-                <Button type="button" variant="ghost" aria-label={`Quitar la zona ${i + 1}`} className="h-11 w-11"
+                <Button type="button" variant="ghost" aria-label={`Quitar la zona ${i + 1}`} className="h-11 w-11 justify-self-end text-sale"
                   onClick={() => setZonas(zs => zs.filter((_, j) => j !== i))}>
                   <Trash2 className="h-4 w-4" aria-hidden />
                 </Button>
