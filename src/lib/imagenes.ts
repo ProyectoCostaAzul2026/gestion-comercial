@@ -10,7 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 export const BUCKET_IMAGENES = 'imagenes'
 
 /** Carpeta del bucket según lo que muestra la imagen */
-export type CarpetaImagen = 'productos' | 'categorias' | 'familias' | 'grupos' | 'proveedores' | 'negocio' | 'empleados'
+export type CarpetaImagen = 'productos' | 'categorias' | 'familias' | 'grupos' | 'proveedores' | 'negocio' | 'empleados' | 'banners'
 
 export type PerfilImagen = {
   /** Lado mayor en píxeles: la imagen se reduce hasta este tamaño (nunca se agranda) */
@@ -33,6 +33,8 @@ export const PERFILES_IMAGEN: Record<CarpetaImagen, PerfilImagen> = {
   proveedores: { lado: 512, calidad: 0.85, transparencia: true },
   negocio: { lado: 512, calidad: 0.9, transparencia: true },
   empleados: { lado: 400, calidad: 0.8, transparencia: false },
+  // Banners de la portada de la tienda web: anchos, se ven a todo el ancho en el computador
+  banners: { lado: 1600, calidad: 0.8, transparencia: false },
 }
 
 /** Archivo original más grande que se acepta (las fotos de celular rondan 3 a 12 MB) */

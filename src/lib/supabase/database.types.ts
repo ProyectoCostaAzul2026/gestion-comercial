@@ -453,6 +453,10 @@ export type Database = {
           updated_at: string
           web_domicilios: Json
           web_horario: Json | null
+          web_aviso: Json | null
+          web_banners: Json
+          web_categorias: Json
+          web_dias_especiales: Json
           web_ubicacion: Json | null
           web_url: string | null
           whatsapp_negocio: string | null
@@ -481,6 +485,10 @@ export type Database = {
           updated_at?: string
           web_domicilios?: Json
           web_horario?: Json | null
+          web_aviso?: Json | null
+          web_banners?: Json
+          web_categorias?: Json
+          web_dias_especiales?: Json
           web_ubicacion?: Json | null
           web_url?: string | null
           whatsapp_negocio?: string | null
@@ -509,6 +517,10 @@ export type Database = {
           updated_at?: string
           web_domicilios?: Json
           web_horario?: Json | null
+          web_aviso?: Json | null
+          web_banners?: Json
+          web_categorias?: Json
+          web_dias_especiales?: Json
           web_ubicacion?: Json | null
           web_url?: string | null
           whatsapp_negocio?: string | null
@@ -3058,7 +3070,11 @@ export type Database = {
       negocio: {
         Row: {
           actualizado_en: string
+          aviso: Json | null
+          banners: Json
+          categorias: Json
           ciudad: string | null
+          dias_especiales: Json
           direccion: string | null
           domicilios: Json
           horario: Json | null
@@ -3073,7 +3089,11 @@ export type Database = {
         }
         Insert: {
           actualizado_en?: string
+          aviso?: Json | null
+          banners?: Json
+          categorias?: Json
           ciudad?: string | null
+          dias_especiales?: Json
           direccion?: string | null
           domicilios?: Json
           horario?: Json | null
@@ -3088,7 +3108,11 @@ export type Database = {
         }
         Update: {
           actualizado_en?: string
+          aviso?: Json | null
+          banners?: Json
+          categorias?: Json
           ciudad?: string | null
+          dias_especiales?: Json
           direccion?: string | null
           domicilios?: Json
           horario?: Json | null
