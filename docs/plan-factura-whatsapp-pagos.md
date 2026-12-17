@@ -40,6 +40,45 @@ partes de factura y WhatsApp de `docs/plan-etapa-6.md`.
   estar obligada a facturar; si factura en Siigo hoy, puede ser por obligación o voluntario. Eso define si toda venta
   necesita factura (o documento POS electrónico) o solo las que pide el cliente. Lo confirma el contador.
 
+### Requisitos para la vía directa
+
+Ante la DIAN (todo gratis):
+
+- RUT actualizado, con el correo electrónico al día: el token para entrar al portal de habilitación llega a ese correo
+  (en una empresa, al del representante legal). Como ya factura con Siigo, el RUT ya debería tener la responsabilidad 52
+  (facturador electrónico).
+- Instrumento de firma electrónica (IFE) de la DIAN, para pedir la numeración en MUISCA.
+- En el portal de habilitación: Participantes > Facturador > Configurar modos de operación > Software propio. La DIAN
+  asocia el software al NIT del negocio y entrega los datos para el set de pruebas.
+- Set de pruebas firmado con el certificado: las páginas de la DIAN hablan de 8 facturas (otra dice 2), 1 nota débito y
+  1 nota crédito; el número exacto lo muestra el portal. Al pasar, el estado queda "Habilitado".
+- Pedir en MUISCA la numeración (prefijo de hasta 4 caracteres y rango) para este software y asociarla en el portal.
+- Según conceptos de la DIAN de 2025, "software propio" es el que desarrolla el mismo facturador, bajo su NIT; no se
+  puede usar como propio de varios negocios.
+
+Para el certificado de firma digital (el único costo), las entidades acreditadas por ONAC piden, en persona natural:
+cédula (escaneada por ambas caras), RUT vigente con código QR y una validación de identidad en línea (preguntas de
+seguridad). En persona jurídica, además, el certificado de Cámara de Comercio de menos de 30 días y los datos del
+representante legal. Se elige el uso "facturación electrónica" y tarda unos días hábiles. Vigencia de 1 o 2 años.
+
+### Siigo con productos y datos distintos a los del sistema
+
+Sí se puede, sin cambiar lo que ya está en Siigo. Su historial queda igual. Lo que pide la API:
+
+- **Productos**: cada línea de la factura lleva el código de un producto que debe existir y estar activo en Siigo. Hay
+  dos formas: (1) una tabla de equivalencias que empareja cada producto del sistema con el código que ya tiene en Siigo,
+  armada una vez (sugerida por nombre y confirmada a mano), o (2) que el sistema cree o actualice en Siigo sus propios
+  productos por la API, con el código y el nombre del sistema, y dejar los viejos de Siigo para el historial. La línea
+  admite una descripción propia, pero Siigo dice que su uso depende de la configuración de cada cuenta: se prueba en
+  su ambiente de pruebas antes de contar con ella.
+- **Clientes**: se buscan por número de documento; si no existen, se crean en la misma petición de la factura (tipo de
+  persona, tipo y número de documento, nombre, dirección con los códigos de país, departamento y ciudad, y contacto).
+  Al sistema le faltan algunos de esos datos (tipo de documento, ciudad) y se agregan a la ficha del cliente.
+- **Configuración de una sola vez**: el tipo de comprobante de factura, el vendedor, las formas de pago y los impuestos
+  se consultan en la API y se eligen en una pantalla de configuración del sistema.
+- **Inventario**: el sistema ya lleva el inventario. Hay que revisar si en Siigo esos productos descuentan existencias,
+  para que el inventario no se lleve dos veces.
+
 ### Cómo se construye
 
 Todo pasa por una sola pieza, el **motor de factura**, con tres conectores intercambiables. Así se prueba completo sin
@@ -165,6 +204,12 @@ ambiente de pruebas que dé su soporte.
 - DIAN, uso del certificado gratuito: https://www.dian.gov.co/impuestos/factura-electronica/Documents/Capacitacion_solicitud_certificados_digitales.pdf
 - Certificado digital para facturación 2026: https://siemprealdia.co/colombia/impuestos/certificado-digital-para-facturacion-electronica/
 - Obligados a facturar en 2026: https://www.contoda.com.co/como-saber-si-estas-obligado-a-emitir-factura-electronica-segun-la-dian/
+- DIAN, requerimientos para ser facturador electrónico:
+  https://micrositios.dian.gov.co/sistema-de-facturacion-electronica/requerimientos-para-ser-facturador-electronico/
+- DIAN, concepto sobre software propio (2025): https://normograma.dian.gov.co/dian/compilacion/docs/oficio_dian_13246_2025.htm
+- Certicámara, solicitud de firma digital de persona natural:
+  https://web.certicamara.com/sites/default/files/doc/instructivo_solicitud_firma_digital_pnatural.pdf
+- Siigo API, crear factura: https://developers.siigo.com/docs/siigoapi/invoice/1-create-invoice/
 - Siigo API: https://www.siigo.com/blog/siigo-api/ y https://developers.siigo.com/docs/siigoapi
 - WhatsApp Cloud API, primeros pasos: https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started
 - Precios de WhatsApp 2026 (fuentes de terceros): https://www.bercont.com/en/blog/cobro-whatsapp-api-colombia-2026/ y
