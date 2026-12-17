@@ -3722,9 +3722,42 @@ export type Database = {
         }
         Returns: string
       }
+      registrar_venta_con_cupon: {
+        Args: {
+          p_cliente_id: string
+          p_cupon: string
+          p_descuento_habilitado?: boolean
+          p_descuento_tipo?: string
+          p_descuento_total_porcentaje?: number
+          p_factura_electronica?: boolean
+          p_items: Json
+          p_observaciones?: string
+          p_pagos: Json
+          p_servicios?: Json
+          p_tipo_pago: string
+          p_total_manual?: number
+        }
+        Returns: string
+      }
       registrar_venta_credito: {
         Args: {
           p_cliente_id: string
+          p_descuento_habilitado?: boolean
+          p_descuento_tipo?: string
+          p_descuento_total_porcentaje?: number
+          p_factura_electronica?: boolean
+          p_fecha_pago_programada?: string
+          p_items: Json
+          p_observaciones?: string
+          p_servicios?: Json
+          p_total_manual?: number
+        }
+        Returns: string
+      }
+      registrar_venta_credito_con_cupon: {
+        Args: {
+          p_cliente_id: string
+          p_cupon: string
           p_descuento_habilitado?: boolean
           p_descuento_tipo?: string
           p_descuento_total_porcentaje?: number

@@ -1744,8 +1744,15 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
       porcentaje, hacia arriba a $50 y nunca bajo el costo con IVA. No se suma con ningún otro descuento. Lo que no
       entra se cobra exactamente igual que antes.
     - Caja: `validar_cupon_caja(codigo, cliente, líneas)` da el porcentaje de cada línea (redondeado hacia arriba a 6
-      decimales y con tope en el del cupón, para que el total nunca suba), la venta se registra con las RPC de siempre
-      y luego `canjear_cupon_venta` guarda el uso. Si cambian las líneas o el cliente, caja quita el cupón.
+      decimales y con tope en el del cupón, para que el total nunca suba) y la venta se registra con
+      `registrar_venta_con_cupon` o `registrar_venta_credito_con_cupon` (`SECURITY INVOKER`): llaman a las de siempre y
+      guardan el uso con `canjear_cupon_venta` en la misma transacción, así que si el cupón ya no sirve no queda venta;
+      no admiten descuento global ni total editado. Si cambian las líneas o el cliente, caja quita el cupón.
+    - El cupón de compra grande se entrega según el total neto (total menos lo devuelto) y `tg_cupones_venta` (sobre
+      `estado`, `total` y `monto_devolucion` de `ventas`) anula el que no se ha usado si una devolución parcial o un cambio
+      deja la venta por debajo de `monto_disparo`; una devolución completa anula la venta y con ella sus cupones.
+      Migración `cupones_caja_y_devoluciones` (SQL en `sql/cupones_caja_y_devoluciones.sql`, prueba en
+      `sql/pruebas_web/11_cupones_caja.sql`).
     - Tienda: `web.cupones` no guarda el código: solo una pista (2 caracteres del sha256), sal y un hash PBKDF2-SHA256
       de 100000 vueltas, con los campos del cupón; `web.cupones_excluidos` dice qué productos no puede tocar cada
       porcentaje. `web.pedidos.cupon` lleva el código y `recibir_pedido` lo vuelve a validar y cobra; cada línea queda
