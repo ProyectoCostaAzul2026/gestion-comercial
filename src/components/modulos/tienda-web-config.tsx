@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { ExternalLink, LocateFixed, MapPin, Plus, Store, Trash2 } from 'lucide-react'
+import { LocateFixed, MapPin, Plus, Store, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -57,8 +57,6 @@ export function TiendaWebConfig({ config, ubicacion }: { config: ConfigTiendaWeb
   const [punto, setPunto] = useState(puntoGuardado ? textoPunto(puntoGuardado) : '')
   const [buscando, setBuscando] = useState(false)
   const [guardando, setGuardando] = useState(false)
-
-  const urlGuardada = config?.web_url ?? ''
 
   function usarUbicacionActual() {
     if (!('geolocation' in navigator)) {
@@ -143,33 +141,19 @@ export function TiendaWebConfig({ config, ubicacion }: { config: ConfigTiendaWeb
 
   return (
     <section aria-labelledby="tienda-titulo" className="space-y-3 rounded-2xl border border-linea bg-superficie p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 id="tienda-titulo" className="flex items-center gap-2 text-lg font-bold text-tinta">
-            <Store className="h-5 w-5" aria-hidden /> Tienda en línea
-          </h2>
-          <p className="text-sm text-suave">Horario, domicilios y dirección que usa la página.</p>
-        </div>
-        {urlGuardada ? (
-          <a href={urlGuardada} target="_blank" rel="noopener noreferrer"
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-accion px-4 font-bold text-sobre-accion hover:brightness-105">
-            Abrir la tienda <ExternalLink className="h-4 w-4" aria-hidden />
-          </a>
-        ) : (
-          <p className="text-sm text-suave">Escribe la dirección de la tienda abajo para tener el botón.</p>
-        )}
+      <div>
+        <h2 id="tienda-titulo" className="flex items-center gap-2 text-lg font-bold text-tinta">
+          <Store className="h-5 w-5" aria-hidden /> Horario, domicilios y ubicación
+        </h2>
+        <p className="text-sm text-suave">Lo que la tienda muestra al cliente para saber si está abierto y cuánto cuesta el domicilio.</p>
       </div>
 
-      <details className="group rounded-xl border border-linea bg-superficie-2 open:pb-4">
-        <summary className="cursor-pointer list-none px-4 py-3 font-semibold text-tinta">
-          Configuración de la tienda
-        </summary>
-        <form onSubmit={guardar} className="space-y-5 px-4">
+        <form onSubmit={guardar} className="space-y-5">
           <div className="space-y-2">
             <Label htmlFor="web_url" className={etiqueta}>Dirección de la tienda</Label>
             <Input id="web_url" type="url" inputMode="url" autoComplete="off" spellCheck={false} className={campo}
               value={url} onChange={e => setUrl(e.target.value)} placeholder="https://…" />
-            <p className="text-xs text-suave">Es la que abre el botón. No se muestra en la página.</p>
+            <p className="text-xs text-suave">Es la que abre el botón “Abrir la tienda” de esta pantalla. No se muestra en la página.</p>
           </div>
 
           <fieldset className="space-y-3">
@@ -252,10 +236,9 @@ export function TiendaWebConfig({ config, ubicacion }: { config: ConfigTiendaWeb
 
           <Button type="submit" disabled={guardando}
             className="h-12 w-full rounded-xl bg-accion text-base font-bold text-sobre-accion hover:bg-accion hover:brightness-105">
-            {guardando ? 'Guardando…' : 'Guardar configuración de la tienda'}
+            {guardando ? 'Guardando…' : 'Guardar horario y domicilios'}
           </Button>
         </form>
-      </details>
     </section>
   )
 }
