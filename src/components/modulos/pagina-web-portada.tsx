@@ -1,8 +1,9 @@
 'use client'
 
 import { useMemo, useState, useTransition } from 'react'
+import { Campana, Cinta } from '@/campanas/Campana'
 import { useRouter } from 'next/navigation'
-import { ArrowDown, ArrowUp, ChevronRight, ImageIcon, Megaphone, Plus, RotateCcw, Shapes, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, CalendarDays, ImageIcon, Megaphone, Plus, RotateCcw, Shapes, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -16,7 +17,7 @@ import { imagenVisible, valorImagen, type ValorImagen } from '@/lib/imagenes'
 import type { Database, Json } from '@/lib/supabase/database.types'
 import {
   CATEGORIAS_PORTADA_POR_DEFECTO, LIMITES, TONOS_AVISO, enlaceValido, estadoVigencia, leerAviso, leerBanners, leerCategoriasWeb,
-  ordenarCategorias, revisarAviso, revisarBanners, type AvisoWeb, type BannerWeb, type TonoAviso,
+  ordenarCategorias, semanaDesdeHoy, revisarAviso, revisarBanners, type AvisoWeb, type BannerWeb, type TonoAviso,
 } from '@/lib/portada-web'
 
 export interface ConfigPortada {
@@ -89,6 +90,17 @@ function Fechas({ id, desde, hasta, alCambiar }: {
 }) {
   return (
     <div className="grid gap-2 sm:grid-cols-2">
+      <div className="flex flex-wrap items-center gap-1 sm:col-span-2">
+        <Button type="button" variant="outline" className="h-11 px-3" onClick={() => {
+          const semana = semanaDesdeHoy()
+          alCambiar(semana.desde, semana.hasta)
+        }}>
+          <CalendarDays aria-hidden /> 7 días desde hoy
+        </Button>
+        {(desde || hasta) && (
+          <Button type="button" variant="ghost" className="h-11 px-2" onClick={() => alCambiar('', '')}>Borrar fechas</Button>
+        )}
+      </div>
       <div className="space-y-1">
         <Label htmlFor={`${id}-desde`} className="text-xs text-suave">Desde (opcional)</Label>
         <Input id={`${id}-desde`} type="date" className={campo} value={desde} onChange={e => alCambiar(e.target.value, hasta)} />
@@ -142,7 +154,6 @@ function FranjaAviso({ configId, guardado }: { configId: string | null; guardado
     hasta: hasta || null,
     activo,
   }
-  const muestra = TONOS_AVISO.find(t => t.id === tono)!.muestra
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault()
@@ -211,8 +222,8 @@ function FranjaAviso({ configId, guardado }: { configId: string | null; guardado
         {aviso.mensaje && (
           <div className="space-y-1">
             <p className="text-xs text-suave">Vista previa{activo ? '' : ' · franja apagada'}</p>
-            <div className={`rounded-xl px-3 py-2 text-center text-sm font-semibold wrap-anywhere ${muestra}`}>
-              {aviso.mensaje}{aviso.enlace && <span className="underline"> Ver más</span>}
+            <div className="overflow-hidden rounded-xl">
+              <Cinta tono={tono}>{aviso.mensaje}{aviso.enlace && <b> Ver más</b>}</Cinta>
             </div>
           </div>
         )}
@@ -242,6 +253,8 @@ interface BannerEditable extends Omit<BannerWeb, 'imagen_url' | 'texto' | 'enlac
 
 const aEditable = (b: BannerWeb): BannerEditable => ({
   id: b.id,
+  estilo: b.estilo,
+  boton: b.boton,
   titulo: b.titulo,
   texto: b.texto ?? '',
   enlace: b.enlace ?? '',
@@ -253,6 +266,8 @@ const aEditable = (b: BannerWeb): BannerEditable => ({
 
 const aBanner = (b: BannerEditable): BannerWeb => ({
   id: b.id,
+  estilo: b.estilo,
+  boton: b.boton?.trim() || null,
   titulo: b.titulo.trim().replace(/\s+/g, ' '),
   texto: b.texto.trim().replace(/\s+/g, ' ') || null,
   imagen_url: imagenVisible(b.imagen) || null,
@@ -264,24 +279,23 @@ const aBanner = (b: BannerEditable): BannerWeb => ({
 
 const idNuevo = () => `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
+const ESTILOS = [
+  { id: 'sol', nombre: 'Sol', color: '#ffdc14' },
+  { id: 'azul', nombre: 'Azul', color: '#0156a1' },
+  { id: 'noche', nombre: 'Noche', color: '#09233c' },
+] as const
+
 function VistaBanner({ banner }: { banner: BannerWeb }) {
-  const imagen = banner.imagen_url
+  const url = banner.imagen_url
+  const imagen = url?.startsWith('https://') && enlaceValido(url) ? url : null
   return (
-    <figure className="space-y-1">
-      <figcaption className="text-xs text-suave">Vista previa en la tienda</figcaption>
-      <div className="relative isolate flex items-center gap-3 overflow-hidden rounded-xl bg-[linear-gradient(115deg,#024f8c_65%,#0368b6_65%)] p-4 text-white">
-        {imagen && imagen.startsWith('https://') && enlaceValido(imagen) && (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={imagen} loading="lazy" alt="" referrerPolicy="no-referrer" className="absolute inset-0 -z-20 size-full object-cover" />
-            <span className="absolute inset-0 -z-10 bg-gradient-to-r from-[#081e35]/95 to-[#081e35]/65" />
-          </>
-        )}
-        <div className="min-w-0 flex-1 space-y-1 wrap-anywhere">
-          <p className="text-xl leading-tight font-bold text-balance">{banner.titulo || 'Título del banner'}</p>
-          {banner.texto && <p className="text-base leading-snug">{banner.texto}</p>}
-        </div>
-        {banner.enlace && <ChevronRight className="size-10 shrink-0 rounded-full bg-brand-yellow p-2.5 text-[#12263a]" aria-hidden />}
+    <figure className="space-y-2">
+      <figcaption className="text-xs font-semibold text-suave">Vista previa en la tienda</figcaption>
+      <div className="overflow-hidden rounded-2xl">
+        <Campana datos={{
+          ...banner, imagen, titulo: banner.titulo || 'Título del banner',
+          enlace: banner.enlace && enlaceValido(banner.enlace) ? banner.enlace : null,
+        }} />
       </div>
     </figure>
   )
@@ -321,15 +335,24 @@ function Banners({ configId, guardados }: { configId: string | null; guardados: 
 
   return (
     <Seccion id="banners-titulo" icono={ImageIcon} titulo="Banners de la portada"
-      ayuda={`Imágenes grandes que se pasan deslizando al entrar a la tienda, en este orden. Hasta ${LIMITES.banners}. Lo mejor es una foto horizontal.`}>
+      ayuda={`Publica hasta ${LIMITES.banners} anuncios. Usa las flechas para ordenarlos y guarda los cambios al final de la sección.`}>
       {lista.length === 0 && (
         <p className="rounded-xl border border-dashed border-linea px-3 py-4 text-center text-sm text-suave">
-          No hay banners. Sin banners, la portada se ve como hoy.
+          Agrega un anuncio para acompañar la portada de la tienda.
         </p>
       )}
-      <ol className="space-y-3">
+      <datalist id="destinos-banner">
+        <option value="/catalogo">Catálogo</option>
+        <option value="/catalogo/herramientas-manuales">Herramientas manuales</option>
+        <option value="/catalogo/iluminacion">Iluminación</option>
+        <option value="/como-pedir">Cómo pedir</option>
+        <option value="/lista">Mi lista</option>
+        <option value="/contacto">Contacto</option>
+        <option value="/app">Instalar la tienda</option>
+      </datalist>
+      <ol className="grid items-start gap-4 xl:grid-cols-2">
         {lista.map((b, i) => (
-          <li key={b.id} className="space-y-3 rounded-xl border border-linea bg-superficie-2 p-3">
+          <li key={b.id} className="min-w-0 space-y-3 rounded-2xl border border-linea bg-superficie-2 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold text-tinta">Banner {i + 1}</span>
@@ -348,41 +371,68 @@ function Banners({ configId, guardados }: { configId: string | null; guardados: 
               </div>
             </div>
 
-            <div className="space-y-1">
-              <Label htmlFor={`${b.id}-titulo`} className="text-xs text-suave">Título</Label>
-              <Input id={`${b.id}-titulo`} className={campo} maxLength={LIMITES.titulo} value={b.titulo}
-                onChange={e => cambiar(i, { titulo: e.target.value })} placeholder="Ej.: Todo para la instalación eléctrica" />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor={`${b.id}-texto`} className="text-xs text-suave">Texto corto (opcional)</Label>
-              <Input id={`${b.id}-texto`} className={campo} maxLength={LIMITES.texto} value={b.texto}
-                onChange={e => cambiar(i, { texto: e.target.value })} placeholder="Ej.: Cables, tomas y breakers de marcas reconocidas" />
-            </div>
-
             <VistaBanner banner={aBanner(b)} />
-            <CampoImagen etiqueta="Imagen" vistaPrevia={false} carpeta="banners" forma="logo" enlaceDeRespaldo={false}
-              valor={b.imagen} onCambio={v => cambiar(i, { imagen: v })}
-              claseCampo={campo} claseEtiqueta="text-xs text-suave"
-              ayudaEnlace="Mejor una foto propia. Si no hay imagen, el banner sale con el color de la tienda." />
+            <details className="group space-y-4" open={!guardados.some(g => g.id === b.id)}>
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-xl border border-linea-fuerte bg-superficie px-3 text-sm font-semibold text-tinta">
+                Editar banner {i + 1}
+                <ChevronDown className="size-4 group-open:rotate-180 motion-safe:transition-transform motion-safe:duration-150" aria-hidden />
+              </summary>
+              <div className="space-y-1">
+                <Label htmlFor={`${b.id}-titulo`} className="text-xs text-suave">Título</Label>
+                <Textarea rows={1} id={`${b.id}-titulo`} className={`${campo} h-auto min-h-11`} maxLength={LIMITES.titulo} value={b.titulo}
+                  onChange={e => cambiar(i, { titulo: e.target.value })} placeholder="Ej.: Todo para la instalación eléctrica" />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor={`${b.id}-texto`} className="text-xs text-suave">Texto corto (opcional)</Label>
+                <Textarea rows={2} id={`${b.id}-texto`} className={`${campo} h-auto`} maxLength={LIMITES.texto} value={b.texto}
+                  onChange={e => cambiar(i, { texto: e.target.value })} placeholder="Ej.: Cables, tomas y breakers de marcas reconocidas" />
+              </div>
 
-            <div className="space-y-1">
-              <Label htmlFor={`${b.id}-enlace`} className="text-xs text-suave">Al tocarlo lleva a (opcional)</Label>
-              <Input id={`${b.id}-enlace`} className={campo} value={b.enlace} autoComplete="off" spellCheck={false}
-                onChange={e => cambiar(i, { enlace: e.target.value })} placeholder="/catalogo" />
-            </div>
+              <fieldset className="min-w-0 space-y-2">
+                <legend className="text-sm font-semibold text-tinta">Estilo del banner</legend>
+                <div className="flex flex-wrap gap-2">
+                  {ESTILOS.map(e => (
+                    <button key={e.id} type="button" aria-pressed={b.estilo === e.id} onClick={() => cambiar(i, { estilo: e.id })}
+                      className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-linea-fuerte px-3 text-sm font-semibold text-tinta aria-pressed:ring-2 aria-pressed:ring-tinta">
+                      <span className="size-4 rounded-full border border-white/40" style={{ backgroundColor: e.color }} />
+                      {e.nombre}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
 
-            <Fechas id={b.id} desde={b.desde} hasta={b.hasta} alCambiar={(d, h) => cambiar(i, { desde: d, hasta: h })} />
+              <CampoImagen etiqueta="Imagen" vistaPrevia={false} carpeta="banners" forma="logo" enlaceDeRespaldo={false}
+                valor={b.imagen} onCambio={v => cambiar(i, { imagen: v })}
+                claseCampo={campo} claseEtiqueta="text-xs text-suave"
+                ayudaEnlace="Usa una foto horizontal con el motivo a la derecha. Sin foto, un enlace de categoría muestra su ilustración." />
 
-            <label className="flex items-center gap-2 text-sm font-semibold text-tinta">
-              <Switch checked={b.activo} onCheckedChange={v => cambiar(i, { activo: v })} /> Mostrar en la tienda
-            </label>
+              <div className="space-y-1">
+                <Label htmlFor={`${b.id}-enlace`} className="text-xs text-suave">Al tocarlo lleva a (opcional)</Label>
+                <Input id={`${b.id}-enlace`} list="destinos-banner" className={campo} value={b.enlace} autoComplete="off" spellCheck={false}
+                  onChange={e => cambiar(i, { enlace: e.target.value })} placeholder="/catalogo" />
+              </div>
+
+              {b.enlace.trim() && (
+                <div className="space-y-1">
+                  <Label htmlFor={`${b.id}-boton`} className="text-xs text-suave">Texto del botón</Label>
+                  <Input id={`${b.id}-boton`} value={b.boton ?? ''} maxLength={24} className={campo}
+                    placeholder="Ver más" onChange={e => cambiar(i, { boton: e.target.value })} />
+                </div>
+              )}
+
+              <Fechas id={b.id} desde={b.desde} hasta={b.hasta} alCambiar={(d, h) => cambiar(i, { desde: d, hasta: h })} />
+
+              <label className="flex items-center gap-2 text-sm font-semibold text-tinta">
+                <Switch checked={b.activo} onCheckedChange={v => cambiar(i, { activo: v })} /> Mostrar en la tienda
+              </label>
+            </details>
           </li>
         ))}
       </ol>
 
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" className="h-11" disabled={lista.length >= LIMITES.banners}
-          onClick={() => setLista(l => [...l, { id: idNuevo(), titulo: '', texto: '', enlace: '', desde: '', hasta: '', activo: true, imagen: { subida: '', enlace: '' } }])}>
+          onClick={() => setLista(l => [...l, { id: idNuevo(), estilo: 'sol', boton: null, titulo: '', texto: '', enlace: '', desde: '', hasta: '', activo: true, imagen: { subida: '', enlace: '' } }])}>
           <Plus className="h-4 w-4" aria-hidden /> Agregar banner
         </Button>
         <Button type="button" disabled={guardando} onClick={guardar}
