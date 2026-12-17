@@ -1030,6 +1030,92 @@ export type Database = {
           },
         ]
       }
+      kit_productos: {
+        Row: {
+          cantidad: number
+          kit_id: string
+          orden: number
+          producto_id: string
+        }
+        Insert: {
+          cantidad: number
+          kit_id: string
+          orden?: number
+          producto_id: string
+        }
+        Update: {
+          cantidad?: number
+          kit_id?: string
+          orden?: number
+          producto_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kit_productos_kit_id_fkey"
+            columns: ["kit_id"]
+            isOneToOne: false
+            referencedRelation: "kits"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kit_productos_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "productos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kits: {
+        Row: {
+          activo: boolean
+          creado_por: string | null
+          created_at: string
+          descripcion: string | null
+          id: string
+          imagen_url: string | null
+          nombre: string
+          orden: number
+          publicado_web: boolean
+          slug: string
+          updated_at: string
+        }
+        Insert: {
+          activo?: boolean
+          creado_por?: string | null
+          created_at?: string
+          descripcion?: string | null
+          id?: string
+          imagen_url?: string | null
+          nombre: string
+          orden?: number
+          publicado_web?: boolean
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          activo?: boolean
+          creado_por?: string | null
+          created_at?: string
+          descripcion?: string | null
+          id?: string
+          imagen_url?: string | null
+          nombre?: string
+          orden?: number
+          publicado_web?: boolean
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kits_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lista_precio_productos: {
         Row: {
           lista_id: string
@@ -2957,6 +3043,7 @@ export type Database = {
         }
         Returns: number
       }
+      eliminar_kit: { Args: { p_id: string }; Returns: undefined }
       eliminar_lista_precios: { Args: { p_id: string }; Returns: string }
       eliminar_producto_desactivado: {
         Args: { p_producto_id: string }
@@ -2984,6 +3071,19 @@ export type Database = {
           p_familia_id?: string
           p_nombre_base: string
           p_operaciones: Json
+        }
+        Returns: string
+      }
+      guardar_kit: {
+        Args: {
+          p_activo: boolean
+          p_descripcion: string | null
+          p_id: string | null
+          p_imagen_url: string | null
+          p_nombre: string
+          p_orden: number
+          p_productos: Json
+          p_publicado_web: boolean
         }
         Returns: string
       }
