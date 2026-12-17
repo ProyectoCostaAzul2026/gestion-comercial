@@ -191,6 +191,13 @@ que en los archivos.
   la devolución deja la venta por debajo del valor de la regla. Decide Luis.
 - Baja: 11 claves foráneas sin índice en las tablas nuevas. Arreglo en el PR #59
   (`sql/indices_claves_foraneas_17dic.sql`), aplicado en la base real el 17-dic con el sí de Luis.
+- Media: un pedido web con cupón convertido en venta podía salir $100 más caro que el pedido (en 0,23 % de las
+  combinaciones de precio y porcentaje, por la coma flotante). Lo encontraron las specs de Karma; arreglado en el código
+  del PR #59, sin tocar la base.
+- Baja: el formulario de Kits podía mostrar el precio de kit $50 más alto que el de la base (13 de 3,6 millones de
+  casos; solo pantalla). Arreglado en el PR #59.
+- Specs de Karma y Jasmine: 188 en el sistema (PR #59) y 51 en la tienda (PR #12), con los mismos productos de las
+  pruebas SQL; corren en cada PR en GitHub.
 - Skills: quedan en el PR #59 las oficiales de Supabase (`supabase` y `supabase-postgres-best-practices`), traídas de
   GitHub porque skills.sh está bloqueado en la red de la sesión en la nube.
 
@@ -198,7 +205,7 @@ que en los archivos.
 
 Forma de trabajo pedida por Luis: cada mejora se prueba y queda en un PR a main sin esperar sus pruebas; él audita
 después. Unir, aplicar migraciones en la base real y cambiar ajustes de Vercel siguen esperando su sí. Orden para unir
-(17-dic): sistema #47, #48, #49, #50, #51, #52, #53, #54, #55, #56, #57, #58, #59; tienda #6, #7, #8, #9, #10, #11.
+(17-dic): sistema #47, #48, #49, #50, #51, #52, #53, #54, #55, #56, #57, #58, #59; tienda #6, #7, #8, #9, #10, #11, #12.
 Varios PR van encima de otro: al unir uno, borrar su rama (o cambiar la base del siguiente a main) para que el siguiente
 pase a apuntar a main. Si GitHub muestra un conflicto, pedirle a Claude que lo resuelva. Unir a main publica
 producción, así que conviene hacerlo cuando se pueda revisar enseguida. Detenido por pedido de Luis (17-dic, tras los
@@ -349,11 +356,22 @@ cupones entregados".
 función igual a la probada, prueba de fugas 100 de 100 sin fallas, avisos de Supabase sin cambios; anotado en
 DATABASE.md); falta unir el PR. `sql/indices_claves_foraneas_17dic.sql` (índices) también está aplicado (17-dic, con el sí
 de Luis; prueba de fugas 100 de 100). Incluye el informe `docs/auditoria-2026-12-17.md`,
-este archivo y las skills de Supabase. Prueba de Luis, ya aplicado y unido: 1) en Administración > Cupones, crear o
+este archivo, las skills de Supabase, las 188 specs de Karma y Jasmine (`npm run specs`) y el arreglo del porcentaje de
+cupón al convertir un pedido web en venta. Prueba de Luis en GitHub: abrir el PR #59 y ver en verde "Specs (Karma y
+Jasmine)"; si sale en rojo, tocar "Details" para ver qué spec falló. Para correrlas en su computador: `npm install` y
+`npm run specs` (necesita Chrome). Prueba de Luis, ya aplicado y unido: 1) en Administración > Cupones, crear o
 usar la regla "Compra desde un valor" (por ejemplo $100.000, 5 %); 2) hacer una venta de más de ese valor a un cliente
 de prueba con celular y anotar el código CA que sale; 3) usar ese código en una venta de caja (Cupón) con el mismo
 cliente y venderla; 4) hacer otra venta de más del valor al mismo cliente: debe salir un código CA nuevo; 5) usar ese
 segundo código en otra venta: debe aplicarse (antes decía "ya se usó con este número"); 6) con un pedido de la tienda
 que use un cupón, convertirlo en venta y anular la venta: en Pedidos web el pedido queda en "Venta anulada" y, si se
 intenta usar el mismo cupón en otro pedido, dice que ya se usó; cancelar el pedido y ver que el cupón vuelve a servir;
-7) anular las ventas, cancelar los pedidos y eliminar los cupones de prueba.
+7) con un pedido web de prueba que lleve un cupón, convertirlo en venta y ver que el total de Nueva venta es el mismo
+del pedido; 8) anular las ventas, cancelar los pedidos y eliminar los cupones de prueba.
+
+### Tienda PR #12 (va encima del #11), specs de Karma y Jasmine
+
+51 specs de la lógica de cobros de la tienda (precios por cantidad, promociones, lista de pedido con kits, cupones,
+domicilio, horario y formato), con los mismos casos de las pruebas SQL del sistema; corren en el flujo "Pruebas de la
+tienda" de GitHub, antes de Playwright. No cambia nada de lo que ve el cliente. Prueba de Luis: abrir el PR #12 y ver en
+verde "Pruebas de la tienda"; en su computador, `npm install` y `npm run specs`.

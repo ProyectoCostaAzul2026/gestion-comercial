@@ -26,7 +26,11 @@ nómina).
 - Prisma 7 está instalado pero **la app no lo usa**: `prisma/` solo guarda la migración inicial (2026-06-19);
   el esquema real evolucionó directamente en Supabase.
 - zod, react-hook-form, recharts, jspdf (recibos y cotizaciones en PDF), sonner, lucide-react.
-- Sin tests ni CI. Comandos: `npm run dev`, `npm run build`, `npm run lint`.
+- Pruebas: `tests/*.test.mjs` (`node --test`) y specs de Karma y Jasmine en `specs/*.spec.ts` (`npm run specs`; tipos con
+  `npm run specs:tipos`; corren en Chromium sin ventana, en la nube con `/opt/pw-browsers/chromium`; flujo
+  `.github/workflows/specs.yml`). Las specs cubren la lógica de cobros y cálculos de `src/lib` con los mismos productos de
+  las pruebas SQL (`specs/datos.ts`) y comparan los redondeos con la cuenta exacta de la base: toda regla de precio nueva
+  lleva su spec. Comandos: `npm run dev`, `npm run build`, `npm run lint`.
 - **Skills del proyecto** (`.claude/skills/`, versiones fijas en `skills-lock.json`): `find-skills` (buscar e instalar
   skills con `npx skills find` / `npx skills add <fuente> --skill <nombre> -a claude-code -y`), `frontend-design` (dirección
   visual) y `web-design-guidelines` (revisión de interfaz contra las Web Interface Guidelines de Vercel), y para los videos
@@ -506,4 +510,4 @@ nómina).
 - Verificación visual sin tocar producción: un servidor local que imita a Supabase (auth y pocas tablas) con
   `NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321` y la cookie `sb-localhost-auth-token`; el host real de Supabase no
   está en la lista de red del entorno de nube.
-- No hay tests ni CI.
+- CI: specs de Karma en cada PR (`specs.yml`); las pruebas del sistema en cada PR llegan con el PR #49.

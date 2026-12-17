@@ -14,7 +14,12 @@ el corte y no puede llegar a cobrar.
 Se encontraron dos errores de gravedad media, los dos en los cupones: un cliente que gana un segundo cupón automático no
 lo puede usar, y un pedido web con la venta anulada dejaba usar el cupón dos veces. El arreglo está en
 `sql/cupones_arreglos.sql` (PR #59, va encima del #58) y ya quedó aplicado en la base real el 17-dic con el sí de Luis
-(prueba de fugas sin fallas después). Lo demás es de gravedad baja.
+(prueba de fugas sin fallas después).
+
+Después, las specs de Karma y Jasmine (188 en el sistema y 51 en la tienda) compararon las cuentas del navegador con las
+de la base en millones de casos y encontraron un tercer error de gravedad media: al convertir en venta un pedido web con
+cupón, en unas pocas combinaciones de precio y porcentaje la venta salía $100 más cara que el pedido. Está arreglado en
+el código del PR #59, sin tocar la base. Lo demás es de gravedad baja.
 
 ## Qué se revisó y cómo salió
 
@@ -53,32 +58,61 @@ Ninguno.
    a "Venta anulada" y el cupón quedaba libre; pero desde ahí el administrador puede volver a aceptarlo y venderlo con el
    precio del cupón, y mientras tanto el cliente podía usar el mismo cupón en otro pedido. Arreglo: el cupón de un pedido
    web solo se libera al cancelar el pedido (`sql/cupones_arreglos.sql`, punto 2).
+3. **Un pedido web con cupón convertido en venta podía cobrar $100 más.** Al convertir el pedido, caja pasa el precio con
+   cupón a un porcentaje de descuento por línea (`porcentajeLinea`). En coma flotante ese porcentaje a veces quedaba una
+   millonésima por debajo del que calcula la base (`validar_cupon_caja`), la línea quedaba fracciones de peso por encima
+   del precio con cupón y el total, que se redondea hacia arriba a la centena, subía $100. Ejemplo: un producto de
+   $11.450 con cupón de 4 % vale $11.000 en la tienda y la venta salía en $11.100. Pasaba en 8.440 de 3,6 millones de
+   combinaciones de precio y porcentaje (0,23 %). Lo encontró una spec de Karma y la base lo confirmó con la misma
+   cuenta. Arreglo en código (PR #59): el porcentaje se calcula en enteros, igual que la base.
 
 ### Baja
 
-3. **En caja, el uso del cupón se anota en un paso aparte, después de registrar la venta** (`canjear_cupon_venta`). Si
+4. **En caja, el uso del cupón se anota en un paso aparte, después de registrar la venta** (`canjear_cupon_venta`). Si
    ese paso falla (se cae la red o el mismo cupón se usa a la vez en la tienda), la venta queda con el descuento y el uso
    sin anotar, y el cliente podría usar el cupón otra vez. La caja avisa al vendedor cuando pasa. No permite cobrar menos
    de lo que ya puede descontar un vendedor (los cupones van de 1 a 10 % y el tope de descuento es 10 %). Propuesta: que
    `registrar_venta` y `registrar_venta_credito` reciban el código y anoten el uso en la misma transacción. No se hizo
    ahora porque cambia las dos funciones de venta (nueva firma y cambio en la caja); conviene hacerlo con calma.
-4. **Cupón por compra grande y devoluciones.** El cupón se entrega según el total de la venta, y una devolución, aunque
+5. **Cupón por compra grande y devoluciones.** El cupón se entrega según el total de la venta, y una devolución, aunque
    sea completa, no lo anula (solo lo anula la anulación de la venta). Un cliente podría comprar por encima del valor,
    recibir el cupón y devolver la compra. El riesgo es bajo: el cupón da de 1 a 10 % y pide una compra mínima.
    Propuesta: anular los cupones sin usar de una venta cuando una devolución deja su total por debajo del valor de la
    regla.
-5. **Once claves foráneas sin índice** en las tablas nuevas (aviso de Supabase). Hoy casi todas están vacías, pero
+6. **Once claves foráneas sin índice** en las tablas nuevas (aviso de Supabase). Hoy casi todas están vacías, pero
    `venta_items` crece con cada venta. Arreglo en `sql/indices_claves_foraneas_17dic.sql` (solo crea índices; probado
    con su bloque para deshacer), aplicado en la base real el 17-dic con el sí de Luis: el aviso de Supabase ya no sale.
-6. **El piso de costo suma el IVA aunque el producto no tenga IVA.** La cuenta multiplica por 1 + porcentaje de IVA sin
+7. **El piso de costo suma el IVA aunque el producto no tenga IVA.** La cuenta multiplica por 1 + porcentaje de IVA sin
    mirar `tiene_iva`. Hoy no cambia nada: los 715 productos sin IVA tienen el porcentaje en 0. Si algún día uno quedara
    sin IVA y con porcentaje, el piso sería más alto, nunca más bajo, así que no se cobra de menos. Sin arreglo.
-7. **Orden de unión y pruebas locales.** `sql/kits.sql` (#56) usa funciones de `sql/catalogo_al_instante.sql` (#54),
+8. **Orden de unión y pruebas locales.** `sql/kits.sql` (#56) usa funciones de `sql/catalogo_al_instante.sql` (#54),
    que no está en su rama; el orden de unión ya pone el #54 antes. `sql/pruebas_web/08_kits.sql` prueba los kits antes
    del descuento: falla si se corre después de `kits_descuento.sql`, y la que vale desde entonces es la 09.
-8. **Avisos de Supabase ya conocidos:** `pg_trgm` y `pg_net` en el esquema public, protección de contraseñas filtradas
+9. **Avisos de Supabase ya conocidos:** `pg_trgm` y `pg_net` en el esquema public, protección de contraseñas filtradas
    apagada (pide plan Pro), dos políticas de lectura en `pedidos_web` (a propósito: una del administrador y otra del
    empleado), 43 índices sin uso y tablas de respaldo sin clave principal.
+10. **El precio de kit del formulario de Kits podía mostrar $50 de más.** En 13 de 3,6 millones de casos la coma
+    flotante redondeaba hacia arriba de más ($70.000 con 6,5 % mostraba $65.500 y la base cobra $65.450). Solo se
+    mostraba en el formulario del administrador: el cobro lo calcula la base. Arreglado en el PR #59 con la cuenta en
+    enteros.
+
+## Comprobación con Karma y Jasmine
+
+Specs de la lógica de cobros y cálculos que corren en un Chromium real, sin ventana (`npm run specs`), y en GitHub en
+cada PR. Usan los mismos productos de las pruebas SQL de la base (lámpara de $25.000 con costo $15.000, cable con precio
+por cantidad desde 10 metros, caja que con 10 % quedaría bajo el costo y pegante), así que cada spec repite un caso que
+la base ya cobra.
+
+- Sistema, 188 specs: precios por cantidad, promociones, listas, kits, cupones, IVA y margen, escala de precios, costo de
+  lo vendido, devoluciones, cambios y reparto en créditos, recepción, peso, conteo, pedido sugerido, fechas de Bogotá,
+  festivos de 2026 y 2027, pago del día, periodos, cartera y bonos.
+- Tienda, 51 specs: precios por cantidad, promociones, la lista de pedido con kits (los pedidos de la prueba SQL dan el
+  mismo subtotal), cupones (el pedido de la prueba SQL da el mismo subtotal y descuento), domicilio por distancia,
+  horario del local con festivos y días especiales, y formato.
+- Redondeos contra la cuenta exacta de la base en todos los precios múltiplos de $50 hasta $2.000.000 y todos los
+  porcentajes de 1 % a 10 % con un decimal (3.640.000 casos por regla): promoción, lista y cupón de la tienda ya eran
+  exactos; el porcentaje de cupón por línea y el precio de kit del sistema no lo eran (hallazgos 3 y 10), y ya lo son.
+- Las 100 pruebas de Playwright de la tienda y las de Node del sistema siguen pasando, y el sistema compila.
 
 ## Cortes de lo que es de pago
 
@@ -117,4 +151,4 @@ scripts), para trabajar la base con las recomendaciones de Supabase. Ya estaban 
 2. Hecho el 17-dic con el sí de Luis: `sql/indices_claves_foraneas_17dic.sql` aplicado (migración
    `indices_claves_foraneas_17dic`), con prueba de fugas 100 de 100 y el aviso de claves foráneas sin índice resuelto.
 3. Unir en el orden de `docs/pendientes-pagina-web.md`; el #59 va después del #58.
-4. Decidir si se hace el punto 3 (cupón de caja en la misma transacción de la venta) y el 4 (devoluciones).
+4. Decidir si se hace el punto 4 (cupón de caja en la misma transacción de la venta) y el 5 (devoluciones).
