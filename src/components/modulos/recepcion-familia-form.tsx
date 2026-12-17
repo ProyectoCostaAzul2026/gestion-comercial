@@ -139,7 +139,7 @@ export function RecepcionFamiliaForm({ renglonId, descripcion, productosProveedo
             <div className="space-y-1">
               <Label className={LABEL_CLS}>Unidad</Label>
               <Select value={unidad} onValueChange={v => v && setUnidad(v)} items={opcionesUnidad.map(u => ({ value: u, label: u }))}>
-                <SelectTrigger className="w-full border-linea bg-superficie-2 text-tinta"><SelectValue placeholder="Unidad" /></SelectTrigger>
+                <SelectTrigger aria-label="Unidad" className="w-full border-linea bg-superficie-2 text-tinta"><SelectValue placeholder="Unidad" /></SelectTrigger>
                 <SelectContent>{opcionesUnidad.map(u => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
               </Select>
             </div>

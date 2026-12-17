@@ -726,7 +726,7 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
             onValueChange={(v) => handleChange('categoria_id', v)}
             value={form.categoria_id}
           >
-            <SelectTrigger className="h-12 w-full border-linea bg-superficie-2 text-[16px] text-tinta">
+            <SelectTrigger aria-label="Categoría" className="h-12 w-full border-linea bg-superficie-2 text-[16px] text-tinta">
               <SelectValue placeholder="Selecciona una categoría" />
             </SelectTrigger>
             <SelectContent>
@@ -770,7 +770,7 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
                   onValueChange={(v) => v && handleChange('unidad_medida_select', v)}
                   value={form.unidad_medida_select}
                 >
-                  <SelectTrigger className="h-12 w-full border-linea bg-superficie-2 text-[16px] text-tinta">
+                  <SelectTrigger aria-label="Unidad de medida" className="h-12 w-full border-linea bg-superficie-2 text-[16px] text-tinta">
                     <SelectValue placeholder="Unidad de medida" />
                   </SelectTrigger>
                   <SelectContent>
@@ -779,7 +779,7 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
                     ))}
                   </SelectContent>
                 </Select>
-                <Button type="button" variant="outline" size="sm" className="border-linea bg-transparent text-tinta hover:bg-velo/5 hover:text-tinta" onClick={() => setMostrarNuevaUnidad(true)}>
+                <Button type="button" variant="outline" size="sm" className="border-linea bg-transparent text-tinta hover:bg-velo/5 hover:text-tinta" aria-label="Crear unidad de medida" onClick={() => setMostrarNuevaUnidad(true)}>
                   <Plus className="h-4 w-4" />
                 </Button>
               </div>
@@ -842,7 +842,7 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
                 onValueChange={(v) => v && handleProveedorChange(index, 'proveedor_id', v)}
                 value={proveedor.proveedor_id}
               >
-                <SelectTrigger className="h-12 w-full border-linea bg-superficie-2 text-[16px] text-tinta">
+                <SelectTrigger aria-label="Proveedor" className="h-12 w-full border-linea bg-superficie-2 text-[16px] text-tinta">
                   <SelectValue placeholder="Selecciona proveedor" />
                 </SelectTrigger>
                 <SelectContent>
@@ -859,7 +859,7 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
                 type="number"
                 step="0.01"
                 className={INPUT_CLS}
-                value={proveedor.precio_costo || ''}
+                aria-label="Precio de costo" value={proveedor.precio_costo || ''}
                 onFocus={e => e.target.select()}
                 onChange={(e) => handleProveedorChange(index, 'precio_costo', parseFloat(e.target.value) || 0)}
               />
@@ -876,7 +876,7 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
             </div>
             <div className="flex justify-end md:col-span-1">
               {form.proveedores.length > 1 && (
-                <Button type="button" variant="ghost" size="icon-sm" className="text-steel-300 hover:text-sale" onClick={() => removeProveedor(index)}>
+                <Button type="button" variant="ghost" size="icon-sm" className="text-steel-300 hover:text-sale" aria-label="Quitar proveedor" onClick={() => removeProveedor(index)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               )}
@@ -899,7 +899,7 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
             <Label className={LABEL_CLS}>Margen deseado %</Label>
             <Input
               type="number"
-              step="0.1"
+              aria-label="Margen deseado %" step="0.1"
               className={INPUT_CLS}
               disabled={!puedeCambiarPrecio}
               value={form.margen_deseado || ''}
@@ -999,7 +999,7 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
                 onValueChange={(v) => v && setMoverDireccion(v as typeof moverDireccion)}
                 value={moverDireccion}
               >
-                <SelectTrigger className="w-48 border-linea bg-superficie text-tinta">
+                <SelectTrigger aria-label="Dirección del traslado" className="w-48 border-linea bg-superficie text-tinta">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1040,7 +1040,7 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
             onValueChange={(v) => v && handleChange('prioridad', parseInt(v))}
             value={String(form.prioridad)}
           >
-            <SelectTrigger className="h-12 w-full border-linea bg-superficie-2 text-[16px] text-tinta">
+            <SelectTrigger aria-label="Prioridad" className="h-12 w-full border-linea bg-superficie-2 text-[16px] text-tinta">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -1231,7 +1231,7 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
         )}
       </div>
 
-      <div className="sticky bottom-[var(--abajo-nav,0px)] z-10 -mx-4 bg-gradient-to-t from-fondo via-fondo/95 to-transparent px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-5 md:-mx-6 md:px-6 lg:static lg:mx-0 lg:bg-none lg:p-0">
+      <div className="sticky bottom-[var(--abajo-nav,0px)] z-10 -mx-4 bg-gradient-to-t from-fondo via-fondo/95 to-transparent px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-5 lg:static lg:mx-0 lg:bg-none lg:p-0">
 <Button type="submit" disabled={isSubmitting} className="h-14 w-full rounded-xl bg-accion text-lg font-bold text-sobre-accion hover:bg-accion hover:brightness-105">
         {isSubmitting ? 'Guardando...' : esEdicion ? 'Guardar cambios' : 'Crear producto'}
       </Button>

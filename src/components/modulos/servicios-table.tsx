@@ -60,7 +60,7 @@ export function ServiciosTable({
           <label className="block text-sm font-semibold text-suave">Desde</label>
           <Input
             type="date"
-            value={desde}
+            aria-label="Desde" value={desde}
             onChange={(e) => actualizarFecha('desde', e.target.value)}
             className="h-12 w-full border-linea bg-superficie-2 text-tinta"
           />
@@ -69,7 +69,7 @@ export function ServiciosTable({
           <label className="block text-sm font-semibold text-suave">Hasta</label>
           <Input
             type="date"
-            value={hasta}
+            aria-label="Hasta" value={hasta}
             onChange={(e) => actualizarFecha('hasta', e.target.value)}
             className="h-12 w-full border-linea bg-superficie-2 text-tinta"
           />

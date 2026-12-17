@@ -119,7 +119,7 @@ export default async function VentasPage({
       </div>
 
       {/* Lo vendido hoy */}
-      <section className="rounded-[18px] bg-superficie p-5">
+      <section className="resumen-ventas resumen-ventas-ancho">
         <p className="text-[15px] font-semibold text-suave">Vendido hoy</p>
         <p className="cifra text-[48px] font-bold leading-none text-tinta">${Math.round(totalVentasHoy).toLocaleString('es-CO')}</p>
         <p className="mt-1 text-[15px] text-suave">

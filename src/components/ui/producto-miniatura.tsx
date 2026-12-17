@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Package } from 'lucide-react'
+import { FotoInventario } from './foto-inventario'
 
 const TAMANOS = {
   xs: { caja: 'size-9 rounded-lg', icono: 'size-5' },
@@ -21,10 +21,7 @@ export function MiniaturaProducto({ url, nombre = '', tam = 'sm', className = ''
   const t = TAMANOS[tam]
   return (
     <span className={`flex shrink-0 items-center justify-center overflow-hidden bg-white ring-1 ring-inset ring-[#12263a]/10 ${t.caja} ${className}`}>
-      {url
-        // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={url} alt={nombre} loading="lazy" className="h-full w-full object-contain p-0.5" />
-        : <Package className={`${t.icono} text-brand-blue`} strokeWidth={1.5} aria-hidden />}
+      <FotoInventario src={url} alt={nombre} className="size-full p-0.5" icono={t.icono} />
     </span>
   )
 }
@@ -61,5 +58,5 @@ export function ProductoConFoto({ id, nombre, url, detalle, tam = 'sm', classNam
 /** Enlace de texto a un registro relacionado (venta, cliente, proveedor, producto) */
 export function EnlaceA({ href, children, className = '' }: { href?: string | null; children: React.ReactNode; className?: string }) {
   if (!href) return <>{children}</>
-  return <Link href={href} className={`text-enlace underline-offset-2 hover:underline ${className}`}>{children}</Link>
+  return <Link href={href} className={`text-enlace underline underline-offset-2 ${className}`}>{children}</Link>
 }

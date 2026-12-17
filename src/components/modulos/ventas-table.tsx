@@ -66,6 +66,7 @@ export function VentasTable({ ventas }: { ventas: VentaListItem[] }) {
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          aria-label="Buscar por ticket o cliente"
           placeholder="Buscar por ticket o cliente…"
           className="h-12 border-linea bg-superficie-2 pl-9 text-[16px] text-tinta placeholder:text-tenue"
         />
@@ -80,15 +81,15 @@ export function VentasTable({ ventas }: { ventas: VentaListItem[] }) {
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-sm">
                   <span className="font-mono font-bold text-enlace">#{venta.numero_ticket}</span>
-                  <span className="text-xs text-steel-300">{venta.hora?.slice(0, 5)}</span>
-                  <span className="text-xs text-steel-300">· {TIPO_PAGO_LABEL[venta.tipo_pago] ?? venta.tipo_pago}</span>
+                  <span className="text-[13px] text-suave">{venta.hora?.slice(0, 5)}</span>
+                  <span className="text-[13px] text-suave">· {TIPO_PAGO_LABEL[venta.tipo_pago] ?? venta.tipo_pago}</span>
                 </p>
-                <p className="truncate text-xs text-steel-300">
+                <p className="truncate text-sm text-suave">
                   {venta.clientes?.nombre ?? 'Sin cliente'}{venta.empleado?.nombre_completo ? ` · ${venta.empleado.nombre_completo}` : ''}
                 </p>
               </div>
               <div className="flex shrink-0 flex-col items-end gap-1">
-                <p className={`font-display text-base font-bold ${venta.estado === 'anulada' ? 'text-steel-500 line-through' : 'text-tinta'}`}>
+                <p className={`font-display text-xl font-bold ${venta.estado === 'anulada' ? 'text-steel-500 line-through' : 'text-tinta'}`}>
                   ${Number(venta.total).toLocaleString('es-CO')}
                 </p>
                 {venta.estado !== 'completada' && <InsigniaEstado estado={venta.estado} />}
@@ -126,11 +127,11 @@ export function VentasTable({ ventas }: { ventas: VentaListItem[] }) {
                   onClick={() => router.push(`/dashboard/ventas/${venta.id}`)}
                 >
                   <TableCell className="font-mono text-xs font-medium text-enlace">#{venta.numero_ticket}</TableCell>
-                  <TableCell className="text-xs text-steel-300">{venta.hora?.slice(0, 5)}</TableCell>
-                  <TableCell className="text-xs text-steel-300">{venta.clientes?.nombre ?? '—'}</TableCell>
-                  <TableCell className="text-xs text-steel-300">{venta.empleado?.nombre_completo ?? '—'}</TableCell>
-                  <TableCell className="text-right font-display text-sm font-bold text-tinta">${Number(venta.total).toLocaleString('es-CO')}</TableCell>
-                  <TableCell className="text-xs text-steel-300">{TIPO_PAGO_LABEL[venta.tipo_pago] ?? venta.tipo_pago}</TableCell>
+                  <TableCell className="text-[13px] text-suave">{venta.hora?.slice(0, 5)}</TableCell>
+                  <TableCell className="text-[13px] text-suave">{venta.clientes?.nombre ?? '—'}</TableCell>
+                  <TableCell className="text-[13px] text-suave">{venta.empleado?.nombre_completo ?? '—'}</TableCell>
+                  <TableCell className="text-right font-display text-lg font-bold text-tinta">${Number(venta.total).toLocaleString('es-CO')}</TableCell>
+                  <TableCell className="text-[13px] text-suave">{TIPO_PAGO_LABEL[venta.tipo_pago] ?? venta.tipo_pago}</TableCell>
                   <TableCell>
                     <InsigniaEstado estado={venta.estado} />
                   </TableCell>

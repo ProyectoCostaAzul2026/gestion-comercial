@@ -17,6 +17,7 @@ import { enlaceWhatsApp } from '@/lib/whatsapp'
 import { useNavegacion } from '@/lib/navegacion'
 
 interface ProductoSearch {
+  unidad_medida: string | null
   id: string; nombre: string; codigo: string | null
   precio_venta: number; stock_almacen: number; tiene_iva: boolean; imagen_url?: string | null
   iva_incluido: boolean; porcentaje_iva: number
@@ -328,7 +329,7 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10 }: {
           </div>
           <div className="space-y-1">
             <Label className={LABEL_CLS}>Validez (días)</Label>
-            <Input type="number" min={1} value={validezDias} className={`w-24 ${INPUT_CLS}`} onChange={e => setValidezDias(parseInt(e.target.value) || 30)} />
+            <Input type="number" min={1} aria-label="Días de validez" value={validezDias} className={`w-24 ${INPUT_CLS}`} onChange={e => setValidezDias(parseInt(e.target.value) || 30)} />
             <p className="text-xs text-steel-500">Válida hasta: {fmtFecha(fechaVencimiento)}</p>
           </div>
         </section>
@@ -345,13 +346,13 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10 }: {
               placeholder="Buscar producto…" className={`h-12 pl-9 ${INPUT_CLS}`} />
             {resultadosProducto.length > 0 && (
               <div className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-linea bg-superficie shadow-xl">
-                {resultadosProducto.map((p: any) => (
+                {resultadosProducto.map(p => (
                   <button key={p.id} type="button"
                     className="flex min-h-12 w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-velo/5"
                     onClick={() => agregarProducto(p)}>
                     <MiniaturaProducto url={p.imagen_url} nombre={p.nombre} tam="xs" />
-                    <span className="flex-1 font-medium text-tinta">{p.nombre}{p.stock_almacen <= 0 ? <span className="ml-2 text-xs text-brand-yellow">(agotado)</span> : null}</span>
-                    <span className="text-xs text-steel-300">{fmt(p.precio_venta)}</span>
+                    <span className="flex-1 font-medium text-tinta">{p.nombre}{p.unidad_medida && <span className="mt-1 block w-fit rounded-md bg-accion/10 px-2 py-0.5 text-[15px] font-bold text-brand-yellow">{p.unidad_medida}</span>}{p.stock_almacen <= 0 ? <span className="ml-2 text-xs text-brand-yellow">(agotado)</span> : null}</span>
+                    <span className="cifra text-lg font-bold text-tinta">{fmt(p.precio_venta)}</span>
                   </button>
                 ))}
               </div>
@@ -394,7 +395,7 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10 }: {
               <AvisoPrecioCantidad tramos={item.tramos} precioVenta={item.precio_base} cantidad={item.cantidad} />
               {descuentoHabilitado && item.tramo_desde == null && (
                 <div className="flex items-center gap-2 border-t border-linea pt-2">
-                  <Switch checked={item.descuento_habilitado}
+                  <Switch aria-label="Descuento del producto" checked={item.descuento_habilitado}
                     onCheckedChange={v => setCarrito(prev => prev.map((it, i) => i === idx ? { ...it, descuento_habilitado: v, descuento_porcentaje: v ? 5 : 0 } : it))} />
                   <span className="text-xs text-steel-300">Descuento</span>
                   {item.descuento_habilitado && (
@@ -424,7 +425,7 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10 }: {
           {catalogo.length > 0 && (
             <Select items={catalogo.map(s => ({ value: s.id, label: `${s.nombre} — ${fmt(s.precio)}` }))}
               onValueChange={v => { if (!v) return; const sv = catalogo.find(s => s.id === v); if (sv) agregarServicio(sv) }} value="">
-              <SelectTrigger className="h-12 border-linea bg-superficie-2 text-tinta"><SelectValue placeholder="Selecciona un servicio…" /></SelectTrigger>
+              <SelectTrigger aria-label="Servicio" className="h-12 border-linea bg-superficie-2 text-tinta"><SelectValue placeholder="Selecciona un servicio…" /></SelectTrigger>
               <SelectContent>
                 {catalogo.map(s => <SelectItem key={s.id} value={s.id}>{s.nombre} — {fmt(s.precio)}</SelectItem>)}
               </SelectContent>
@@ -451,7 +452,7 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10 }: {
               Descuentos
             </h2>
             <div className="flex items-center gap-2">
-              <Switch checked={descuentoHabilitado} onCheckedChange={v => {
+              <Switch aria-label="Habilitar descuentos" checked={descuentoHabilitado} onCheckedChange={v => {
                 setDescuentoHabilitado(v)
                 if (!v) { setDescuentoTotalActivo(false); setEditandoTotalManual(false); setTotalManual('') }
               }} />
@@ -467,7 +468,7 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10 }: {
                 </p>
               )}
               <div className="flex items-center gap-3 rounded-xl border border-linea bg-superficie-2 p-3">
-                <Switch checked={descuentoTotalVigente} disabled={hayPrecioCantidad}
+                <Switch aria-label="Descuento total" checked={descuentoTotalVigente} disabled={hayPrecioCantidad}
                   onCheckedChange={v => { setDescuentoTotalActivo(v); if (v) setEditandoTotalManual(false) }} />
                 <span className="text-sm text-tinta">Descuento sobre el total</span>
                 {descuentoTotalVigente && (
@@ -479,7 +480,7 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10 }: {
                 )}
               </div>
               <div className="flex items-center gap-3 rounded-xl border border-linea bg-superficie-2 p-3">
-                <Switch checked={totalManualVigente} disabled={hayPrecioCantidad} onCheckedChange={v => {
+                <Switch aria-label="Total manual" checked={totalManualVigente} disabled={hayPrecioCantidad} onCheckedChange={v => {
                   setEditandoTotalManual(v)
                   if (v) { setDescuentoTotalActivo(false); setTotalManual(String(totalRedondeado)) }
                   else setTotalManual('')

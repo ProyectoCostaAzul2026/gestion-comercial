@@ -157,7 +157,7 @@ export function AgotadosTable({ productos, proveedores }: Props) {
 
   const handleWhatsApp = () => {
     const proveedor = proveedores.find(p => p.id === filtroProveedor)
-    const texto = textoPedido('Ferreléctricos Costa Azul', listaPedido.map(p => ({
+    const texto = textoPedido('Ferroeléctricos Costa Azul', listaPedido.map(p => ({
       codigo: p.codigo, nombre: p.nombre, medida: p.unidad_medida, marca: p.marca, cantidad: p.cantidad_pedir,
     })))
     if (!listaPedido.some(p => p.cantidad_pedir > 0)) { toast.error('No hay cantidades por pedir'); return }
@@ -179,7 +179,7 @@ export function AgotadosTable({ productos, proveedores }: Props) {
             onValueChange={(v) => v && setFiltroEstado(v)}
             value={filtroEstado}
           >
-            <SelectTrigger className="h-11 w-full border-linea bg-superficie-2 text-tinta md:w-44"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Estado" className="h-11 w-full border-linea bg-superficie-2 text-tinta md:w-44"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="todos">Todos los estados</SelectItem>
               <SelectItem value="agotado">Agotado</SelectItem>
@@ -195,7 +195,7 @@ export function AgotadosTable({ productos, proveedores }: Props) {
             onValueChange={(v) => v && setFiltroPrioridad(v)}
             value={filtroPrioridad}
           >
-            <SelectTrigger className="h-11 w-full border-linea bg-superficie-2 text-tinta md:w-48"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Prioridad" className="h-11 w-full border-linea bg-superficie-2 text-tinta md:w-48"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="todas">Todas las prioridades</SelectItem>
               {[1, 2, 3, 4, 5].map((n) => (
@@ -212,7 +212,7 @@ export function AgotadosTable({ productos, proveedores }: Props) {
             onValueChange={(v) => v && setFiltroProveedor(v)}
             value={filtroProveedor}
           >
-            <SelectTrigger className="col-span-2 h-11 w-full border-linea bg-superficie-2 text-tinta md:w-52"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Proveedor" className="col-span-2 h-11 w-full border-linea bg-superficie-2 text-tinta md:w-52"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="todos">Todos los proveedores</SelectItem>
               {proveedores.map((p) => (
@@ -228,7 +228,7 @@ export function AgotadosTable({ productos, proveedores }: Props) {
             <input
               type="number"
               min={1}
-              value={diasPedido || ''}
+              aria-label="Días próximo pedido" value={diasPedido || ''}
               onFocus={e => e.target.select()}
               onChange={e => setDiasPedido(parseInt(e.target.value) || 0)}
               className="h-9 w-20 rounded-xl border border-linea bg-superficie-2 px-2 text-sm text-tinta"
@@ -318,7 +318,7 @@ export function AgotadosTable({ productos, proveedores }: Props) {
                     <input
                       type="number"
                       className="w-16 rounded border border-linea bg-superficie-2 px-1 text-right text-tinta"
-                      value={diasPedido || ''}
+                      aria-label="Días próximo pedido" value={diasPedido || ''}
                       onFocus={e => e.target.select()}
                       onChange={e => {
                         const d = parseInt(e.target.value) || 0
@@ -344,7 +344,7 @@ export function AgotadosTable({ productos, proveedores }: Props) {
                       <input
                         type="number"
                         min={0}
-                        value={p.cantidad_pedir}
+                        aria-label={`Cantidad para pedir de ${p.nombre}`} value={p.cantidad_pedir}
                         onFocus={e => e.target.select()}
                         onChange={e => setListaPedido(prev => prev.map((it, i) =>
                           i === idx ? { ...it, cantidad_pedir: parseInt(e.target.value) || 0 } : it

@@ -94,7 +94,7 @@ export function PermisosEmpleados({ permisos, empleados, esAdmin, usuarioId, fec
             <Label className="text-xs text-steel-300">Empleado</Label>
             <Select items={empleados.map(e => ({ value: e.id, label: e.nombre_completo }))} value={empleadoId}
               onValueChange={v => v && setEmpleadoId(v)}>
-              <SelectTrigger className="h-11 w-full border-linea bg-superficie-2 text-tinta"><SelectValue placeholder="Empleado" /></SelectTrigger>
+              <SelectTrigger aria-label="Empleado" className="h-11 w-full border-linea bg-superficie-2 text-tinta"><SelectValue placeholder="Empleado" /></SelectTrigger>
               <SelectContent>{empleados.map(e => <SelectItem key={e.id} value={e.id}>{e.nombre_completo}</SelectItem>)}</SelectContent>
             </Select>
           </div>

@@ -95,7 +95,7 @@ export function GarantiasPanel({ garantias, proveedores, soloProveedor }: Garant
             <label className="block text-sm font-semibold text-suave">Proveedor</label>
             <Select items={[{ value: 'todos', label: 'Todos' }, ...proveedores.map(p => ({ value: p.nombre, label: p.nombre }))]}
               value={filtroProveedor} onValueChange={v => v && setFiltroProveedor(v)}>
-              <SelectTrigger className="h-11 w-full border-linea bg-superficie-2 text-tinta"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Proveedor" className="h-11 w-full border-linea bg-superficie-2 text-tinta"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="todos">Todos</SelectItem>
                 {proveedores.map(p => <SelectItem key={p.id} value={p.nombre}>{p.nombre}</SelectItem>)}

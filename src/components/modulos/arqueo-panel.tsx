@@ -51,7 +51,7 @@ function TablaConteo({ titulo, items, onChange, totalEsperado }: {
                 </span>
               </td>
               <td className="py-1 text-right">
-                <Input type="number" min={0} value={item.cantidad || ''}
+                <Input aria-label={`${titulo}, cantidad de ${item.denominacion.toLocaleString('es-CO')}`} type="number" min={0} value={item.cantidad || ''}
                   onChange={e => actualizar(idx, parseInt(e.target.value) || 0)}
                   className="ml-auto h-7 w-20 border-linea bg-superficie text-right text-xs text-tinta" />
               </td>

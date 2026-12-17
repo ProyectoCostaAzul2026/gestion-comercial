@@ -703,7 +703,7 @@ export function ReportesPanel({
           <div className="flex items-center gap-2">
             <label className="text-xs text-steel-300">Mostrar:</label>
             <Select items={TOP_OPCIONES} onValueChange={v => v && setTopN(parseInt(v))} value={String(topN)}>
-              <SelectTrigger className="h-8 w-28 border-linea bg-superficie-2 text-xs text-tinta"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Mostrar los primeros resultados" className="h-8 w-28 border-linea bg-superficie-2 text-xs text-tinta"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {TOP_OPCIONES.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
               </SelectContent>

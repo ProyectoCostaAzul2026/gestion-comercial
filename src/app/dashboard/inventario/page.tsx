@@ -39,7 +39,7 @@ export default async function InventarioPage() {
             <p className="text-[15px] text-suave">{productos?.length ?? 0} productos registrados</p>
           </div>
 
-          <div className="mt-4 grid grid-cols-4 gap-2">
+          <div className="mt-4 grid grid-cols-2 min-[370px]:grid-cols-4 gap-2">
             {[
               { href: '/dashboard/inventario/conteo', texto: 'Contar', Icono: ClipboardCheck, color: 'text-enlace' },
               { href: '/dashboard/inventario/agotados', texto: 'Agotados', Icono: AlertTriangle, color: 'text-sale' },
@@ -47,7 +47,7 @@ export default async function InventarioPage() {
               { href: '/dashboard/inventario/desactivados', texto: 'Desactivados', Icono: PowerOff, color: 'text-suave' },
             ].map(({ href, texto, Icono, color }) => (
               <Link key={href} href={href}
-                className="flex h-[72px] flex-col items-center justify-center gap-1.5 rounded-[14px] bg-superficie px-1 text-center text-[13px] font-semibold leading-tight text-tinta hover:bg-superficie-2 sm:text-sm">
+                className="acceso-modulo acceso-inventario">
                 <Icono className={`size-[22px] ${color}`} strokeWidth={1.75} aria-hidden />{texto}
               </Link>
             ))}

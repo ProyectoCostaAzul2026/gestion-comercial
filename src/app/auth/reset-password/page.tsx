@@ -61,7 +61,7 @@ export default function ResetPasswordPage() {
   const ETIQUETA = 'mb-1 block text-sm font-semibold text-suave'
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8 text-tinta">
+    <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8 text-tinta">
       <div className="w-full max-w-sm space-y-6 rounded-2xl bg-superficie p-6 sm:p-8">
         <div className="space-y-2 text-center">
           <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-yellow text-steel-900">
@@ -105,7 +105,7 @@ export default function ResetPasswordPage() {
                 <input id="clave" type={ver ? 'text' : 'password'} required autoComplete="new-password" value={password}
                   onChange={e => setPassword(e.target.value)} className={CAMPO} placeholder="Mínimo 8 caracteres" />
                 <button type="button" onClick={() => setVer(v => !v)} aria-label={ver ? 'Ocultar contraseña' : 'Ver contraseña'}
-                  className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-steel-300 hover:text-tinta">
+                  className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-steel-300 hover:text-tinta">
                   {ver ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
@@ -123,6 +123,6 @@ export default function ResetPasswordPage() {
           </form>
         )}
       </div>
-    </div>
+    </main>
   )
 }

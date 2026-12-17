@@ -238,7 +238,7 @@ export function ContabilidadPanel({
         <div className="border-b border-linea bg-superficie-2 p-3">
           <Select items={[{ value: 'todos', label: 'Todos' }, { value: 'ventas', label: 'Solo ventas' }, { value: 'servicios', label: 'Solo servicios' }]}
             onValueChange={v => v && setFiltroTipoIngreso(v)} value={filtroTipoIngreso}>
-            <SelectTrigger className="h-8 w-44 border-linea bg-superficie text-xs text-tinta"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Tipo de ingreso" className="h-8 w-44 border-linea bg-superficie text-xs text-tinta"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="todos">Todos</SelectItem>
               <SelectItem value="ventas">Solo ventas</SelectItem>
@@ -292,7 +292,7 @@ export function ContabilidadPanel({
         <div className="border-b border-linea bg-superficie-2 p-3">
           <Select items={[{ value: 'todos', label: 'Todos los proveedores' }, ...proveedores.map(p => ({ value: p.id, label: p.nombre }))]}
             onValueChange={v => v && setFiltroProveedorCosto(v)} value={filtroProveedorCosto}>
-            <SelectTrigger className="h-8 w-52 border-linea bg-superficie text-xs text-tinta"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Proveedor" className="h-8 w-52 border-linea bg-superficie text-xs text-tinta"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="todos">Todos los proveedores</SelectItem>
               {proveedores.map(p => <SelectItem key={p.id} value={p.id}>{p.nombre}</SelectItem>)}
@@ -339,7 +339,7 @@ export function ContabilidadPanel({
         <div className="flex items-center justify-between gap-3 border-b border-linea bg-superficie-2 p-3">
           <Select items={[{ value: 'todas', label: 'Todas las categorías' }, ...categoriasEnTabla.map(c => ({ value: c, label: c }))]}
             onValueChange={v => v && setFiltroCategoriaGasto(v)} value={filtroCategoriaGasto}>
-            <SelectTrigger className="h-8 w-52 border-linea bg-superficie text-xs text-tinta"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Categoría" className="h-8 w-52 border-linea bg-superficie text-xs text-tinta"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="todas">Todas las categorías</SelectItem>
               {categoriasEnTabla.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
@@ -387,7 +387,7 @@ export function ContabilidadPanel({
         <div className="border-b border-linea bg-superficie-2 p-3">
           <Select items={[{ value: 'todos', label: 'Todos los empleados' }, ...empleados.map(e => ({ value: e.id, label: e.nombre_completo }))]}
             onValueChange={v => v && setFiltroEmpleadoNomina(v)} value={filtroEmpleadoNomina}>
-            <SelectTrigger className="h-8 w-52 border-linea bg-superficie text-xs text-tinta"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Empleado" className="h-8 w-52 border-linea bg-superficie text-xs text-tinta"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="todos">Todos los empleados</SelectItem>
               {empleados.map(e => <SelectItem key={e.id} value={e.id}>{e.nombre_completo}</SelectItem>)}
@@ -432,7 +432,7 @@ export function ContabilidadPanel({
         <div className="flex flex-wrap gap-3 border-b border-linea bg-superficie-2 p-3">
           <Select items={[{ value: 'todos', label: 'Todos los estados' }, { value: 'pendiente', label: 'Pendiente' }, { value: 'parcial', label: 'Parcial' }]}
             onValueChange={v => v && setFiltroEstadoCobrar(v)} value={filtroEstadoCobrar}>
-            <SelectTrigger className="h-8 w-44 border-linea bg-superficie text-xs text-tinta"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Estado del crédito" className="h-8 w-44 border-linea bg-superficie text-xs text-tinta"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="todos">Todos los estados</SelectItem>
               <SelectItem value="pendiente">Pendiente</SelectItem>
@@ -442,7 +442,7 @@ export function ContabilidadPanel({
           <Select
             items={[{ value: 'todos', label: 'Todos los clientes' }, ...nombresClientesCredito.map(n => ({ value: n, label: n }))]}
             onValueChange={v => v && setFiltroClienteCobrar(v)} value={filtroClienteCobrar}>
-            <SelectTrigger className="h-8 w-52 border-linea bg-superficie text-xs text-tinta"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Cliente" className="h-8 w-52 border-linea bg-superficie text-xs text-tinta"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="todos">Todos los clientes</SelectItem>
               {nombresClientesCredito.map(n => <SelectItem key={n} value={n}>{n}</SelectItem>)}
@@ -498,7 +498,7 @@ export function ContabilidadPanel({
         <div className="flex flex-wrap gap-3 border-b border-linea bg-superficie-2 p-3">
           <Select items={[{ value: 'todos', label: 'Todos los estados' }, { value: 'pendiente', label: 'Pendiente' }, { value: 'parcial', label: 'Parcial' }]}
             onValueChange={v => v && setFiltroEstadoPagar(v)} value={filtroEstadoPagar}>
-            <SelectTrigger className="h-8 w-44 border-linea bg-superficie text-xs text-tinta"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Estado de la factura" className="h-8 w-44 border-linea bg-superficie text-xs text-tinta"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="todos">Todos los estados</SelectItem>
               <SelectItem value="pendiente">Pendiente</SelectItem>
@@ -507,7 +507,7 @@ export function ContabilidadPanel({
           </Select>
           <Select items={[{ value: 'todos', label: 'Todos los proveedores' }, ...proveedores.map(p => ({ value: p.nombre, label: p.nombre }))]}
             onValueChange={v => v && setFiltroProveedorPagar(v)} value={filtroProveedorPagar}>
-            <SelectTrigger className="h-8 w-52 border-linea bg-superficie text-xs text-tinta"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Proveedor" className="h-8 w-52 border-linea bg-superficie text-xs text-tinta"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="todos">Todos los proveedores</SelectItem>
               {proveedores.map(p => <SelectItem key={p.id} value={p.nombre}>{p.nombre}</SelectItem>)}

@@ -193,6 +193,7 @@ function FondoEditor({
                   <td className="py-1 text-right">
                     <Input
                       type="number" min={0}
+                      aria-label={`Cantidad de ${formatCOP(d)}`}
                       value={cantidades[d] ?? ''}
                       onChange={e => setCantidades(prev => ({ ...prev, [d]: parseInt(e.target.value) || 0 }))}
                       className="ml-auto h-7 w-20 border-linea bg-superficie-2 text-right text-xs text-tinta"
@@ -214,6 +215,7 @@ function FondoEditor({
                     ) : (
                       <Input
                         type="number" min={0}
+                        aria-label="Billetes acumulados"
                         value={billetesAcumulados || ''}
                         onChange={e => setBilletesAcumulados(parseFloat(e.target.value) || 0)}
                         className="ml-auto h-7 w-24 border-linea bg-superficie-2 text-right text-xs text-tinta"

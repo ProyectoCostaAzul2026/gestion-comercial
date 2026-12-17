@@ -190,7 +190,7 @@ export function EmpleadoForm({ empleado }: EmpleadoFormProps) {
             onValueChange={v => v && handleChange('rol', v)}
             value={form.rol}
           >
-            <SelectTrigger className="h-12 w-full border-linea-fuerte bg-superficie text-[16px] text-tinta"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Rol" className="h-12 w-full border-linea-fuerte bg-superficie text-[16px] text-tinta"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="empleado">Empleado</SelectItem>
               <SelectItem value="administrador">Administrador</SelectItem>

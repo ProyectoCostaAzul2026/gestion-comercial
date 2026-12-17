@@ -44,20 +44,20 @@ export function VentasFiltros({ fechaInicio, fechaFin, tipoPago, estado, emplead
       </button>
     <div className={`grid-cols-2 items-end gap-3 md:flex md:flex-wrap ${abierto ? 'mt-3 grid' : 'hidden'}`}>
       <div className="space-y-1">
-        <label className={labelCls}>Desde</label>
-        <Input type="date" value={fechaInicio} max={fechaFin} onChange={e => actualizar('fecha_inicio', e.target.value)} className="h-11 w-full border-linea bg-superficie-2 text-tinta md:w-40" />
+        <label htmlFor="ventas-desde" className={labelCls}>Desde</label>
+        <Input id="ventas-desde" type="date" value={fechaInicio} max={fechaFin} onChange={e => actualizar('fecha_inicio', e.target.value)} className="h-11 w-full border-linea bg-superficie-2 text-tinta md:w-40" />
       </div>
       <div className="space-y-1">
-        <label className={labelCls}>Hasta</label>
-        <Input type="date" value={fechaFin} min={fechaInicio} onChange={e => actualizar('fecha_fin', e.target.value)} className="h-11 w-full border-linea bg-superficie-2 text-tinta md:w-40" />
+        <label htmlFor="ventas-hasta" className={labelCls}>Hasta</label>
+        <Input id="ventas-hasta" type="date" value={fechaFin} min={fechaInicio} onChange={e => actualizar('fecha_fin', e.target.value)} className="h-11 w-full border-linea bg-superficie-2 text-tinta md:w-40" />
       </div>
 
       {esAdmin && (
         <div className="space-y-1">
-          <label className={labelCls}>Empleado</label>
+          <label htmlFor="ventas-empleado" className={labelCls}>Empleado</label>
           <Select items={[{ value: 'todos', label: 'Todos' }, ...empleados.map(e => ({ value: e.id, label: e.nombre_completo }))]}
             onValueChange={v => v && actualizar('empleado_id', v)} value={empleadoId || 'todos'}>
-            <SelectTrigger className={`w-full md:w-48 ${triggerCls}`}><SelectValue /></SelectTrigger>
+            <SelectTrigger id="ventas-empleado" className={`w-full md:w-48 ${triggerCls}`}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="todos">Todos</SelectItem>
               {empleados.map(e => <SelectItem key={e.id} value={e.id}>{e.nombre_completo}</SelectItem>)}
@@ -67,7 +67,7 @@ export function VentasFiltros({ fechaInicio, fechaFin, tipoPago, estado, emplead
       )}
 
       <div className="space-y-1">
-        <label className={labelCls}>Tipo de pago</label>
+        <label htmlFor="ventas-tipo" className={labelCls}>Tipo de pago</label>
         <Select items={[
           { value: 'todos', label: 'Todos' },
           { value: 'efectivo', label: 'Efectivo' },
@@ -77,7 +77,7 @@ export function VentasFiltros({ fechaInicio, fechaFin, tipoPago, estado, emplead
           { value: 'mixto', label: 'Mixto' },
           { value: 'credito', label: 'Crédito' },
         ]} onValueChange={v => v && actualizar('tipo_pago', v)} value={tipoPago || 'todos'}>
-          <SelectTrigger className={`w-full md:w-40 ${triggerCls}`}><SelectValue /></SelectTrigger>
+          <SelectTrigger id="ventas-tipo" className={`w-full md:w-40 ${triggerCls}`}><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="todos">Todos</SelectItem>
             <SelectItem value="efectivo">Efectivo</SelectItem>
@@ -91,7 +91,7 @@ export function VentasFiltros({ fechaInicio, fechaFin, tipoPago, estado, emplead
       </div>
 
       <div className="space-y-1">
-        <label className={labelCls}>Estado</label>
+        <label htmlFor="ventas-estado" className={labelCls}>Estado</label>
         <Select items={[
           { value: 'todos', label: 'Todos' },
           { value: 'completada', label: 'Completada' },
@@ -99,7 +99,7 @@ export function VentasFiltros({ fechaInicio, fechaFin, tipoPago, estado, emplead
           { value: 'anulada', label: 'Anulada' },
           { value: 'credito', label: 'Crédito' },
         ]} onValueChange={v => v && actualizar('estado', v)} value={estado || 'todos'}>
-          <SelectTrigger className={`w-full md:w-40 ${triggerCls}`}><SelectValue /></SelectTrigger>
+          <SelectTrigger id="ventas-estado" className={`w-full md:w-40 ${triggerCls}`}><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="todos">Todos</SelectItem>
             <SelectItem value="completada">Completada</SelectItem>

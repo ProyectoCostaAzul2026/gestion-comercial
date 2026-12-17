@@ -54,14 +54,14 @@ export function DashboardEmpleado({ profile, config, fechaHoy, ventas, nominas, 
 
   const totalNominas = nominas.reduce((s, n) => s + Number(n.total_pago), 0)
   const primerNombre = profile.nombre_completo.split(' ')[0]
-  const TITULO = 'text-lg font-bold text-tinta'
+  const TITULO = 'text-[21px] font-bold leading-tight text-tinta'
   const FECHA = 'h-11 rounded-xl border-linea bg-superficie text-[15px] text-tinta'
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-bold leading-tight text-tinta">Hola, {primerNombre}</h1>
+          <h1 className="text-[32px] font-bold leading-tight text-tinta">Hola, {primerNombre}</h1>
           <p className="truncate text-[15px] text-suave first-letter:uppercase">{/^\d{4}-\d{2}-\d{2}$/.test(fechaHoy) ? fechaLarga(fechaHoy) : fechaHoy}</p>
         </div>
         {profile.foto_url && (
@@ -71,8 +71,8 @@ export function DashboardEmpleado({ profile, config, fechaHoy, ventas, nominas, 
       </header>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="space-y-6">
-          <section className="rounded-[18px] bg-superficie p-5">
+        <div className="space-y-5">
+          <section className="resumen-ventas">
             <p className="text-[15px] font-semibold text-suave">Lo que has vendido en el periodo</p>
             <p className="cifra text-[48px] font-bold leading-none text-tinta">{fmt(kpis.totalVentas)}</p>
             <p className="mt-1 text-[15px] text-suave">
@@ -81,7 +81,7 @@ export function DashboardEmpleado({ profile, config, fechaHoy, ventas, nominas, 
           </section>
 
           <section className="space-y-2.5">
-            <h2 className={TITULO}>Ir a</h2>
+            <h2 className={TITULO}>Accesos rápidos</h2>
             <div className="grid grid-cols-3 gap-2">
               {[
                 { href: '/dashboard/inventario', icon: Package, label: 'Inventario' },
@@ -92,8 +92,8 @@ export function DashboardEmpleado({ profile, config, fechaHoy, ventas, nominas, 
                 { href: '/dashboard/ventas', icon: Receipt, label: 'Mis ventas' },
               ].map(({ href, icon: Icon, label }) => (
                 <Link key={href} href={href}
-                  className="flex h-20 flex-col items-center justify-center gap-1.5 rounded-[14px] bg-superficie px-1 text-center text-sm font-semibold leading-tight text-tinta hover:bg-superficie-2">
-                  <Icon className="size-6 text-enlace" strokeWidth={1.75} aria-hidden />
+                  className="acceso-modulo">
+                  <Icon className="size-6" strokeWidth={1.75} aria-hidden />
                   {label}
                 </Link>
               ))}
@@ -117,7 +117,7 @@ export function DashboardEmpleado({ profile, config, fechaHoy, ventas, nominas, 
           </section>
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-5">
           <section className="space-y-2.5">
             <h2 className={TITULO}>Mis ventas</h2>
             <div className="grid grid-cols-2 gap-2">
