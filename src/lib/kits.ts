@@ -100,8 +100,19 @@ export function textoDescuento(pct: number): string {
  */
 export function precioKit(precioVenta: number, pct: number, piso = 0): number {
   if (!(pct > 0) || !(precioVenta > 0)) return precioVenta
-  const precio = Math.ceil(precioVenta * (1 - Math.min(pct, 10) / 100) / 50) * 50
+  const precio = menosPorcentajeA50(precioVenta, Math.min(pct, 10))
   return precio >= precioVenta || precio < piso ? precioVenta : precio
+}
+
+/**
+ * Precio menos el porcentaje (con un decimal), hacia arriba a $50, con la cuenta exacta en enteros (centavos) que hace
+ * la base con numeric. En coma flotante, $70.000 con 6,5 % daba $65.500 en vez de $65.450.
+ */
+function menosPorcentajeA50(precio: number, pct: number): number {
+  const centavos = BigInt(Math.round(precio * 100))
+  const decimas = BigInt(Math.round(pct * 10))
+  const divisor = BigInt(5_000_000) // $50 en centavos, por 1000 (el porcentaje va en décimas)
+  return Number((centavos * (BigInt(1000) - decimas) + divisor - BigInt(1)) / divisor) * 50
 }
 
 /** Línea de una venta o un pedido vista por la regla del kit completo */
@@ -163,7 +174,7 @@ export function pisoProducto(p: { precio_costo_base: number | null; tiene_iva: b
 
 /** Si con este descuento el precio de kit del producto queda bajo su piso (lo que guardar_kit no deja guardar) */
 export function kitBajoCosto(precioVenta: number, pct: number, piso: number): boolean {
-  return pct > 0 && precioVenta > 0 && Math.ceil(precioVenta * (1 - pct / 100) / 50) * 50 < piso
+  return pct > 0 && precioVenta > 0 && menosPorcentajeA50(precioVenta, pct) < piso
 }
 
 /** El descuento máximo que guardar_kit le sugiere a un producto que quedó bajo su costo (mismo cálculo y redondeo) */
