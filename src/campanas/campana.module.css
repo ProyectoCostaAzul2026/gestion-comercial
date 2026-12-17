@@ -1,0 +1,205 @@
+.marco {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.pieza {
+  --papel: #ffdc14;
+  --tinta-pieza: #082642;
+  --acento: #082642;
+  --sobre-acento: white;
+  --arte: #0068bb;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  min-height: clamp(166px, 53cqi, 290px);
+  padding: clamp(16px, 5.5cqi, 32px);
+  background: var(--papel);
+  color: var(--tinta-pieza);
+  font: 500 clamp(15px, 4.2cqi, 18px)/1.3 var(--f-texto, var(--font-barlow, sans-serif));
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.pieza[data-estilo='azul'] {
+  --papel: #0156a1;
+  --arte: #003b74;
+  --tinta-pieza: white;
+  --acento: #ffdf1b;
+  --sobre-acento: #082642;
+}
+
+.pieza[data-estilo='noche'] {
+  --papel: #09233c;
+  --arte: #00599d;
+  --tinta-pieza: white;
+  --acento: #ffdf1b;
+  --sobre-acento: #09233c;
+}
+
+.pieza::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 54%;
+  background: radial-gradient(currentColor 1px, transparent 1.4px) 0 0 / 8px 8px;
+  opacity: .19;
+  mask-image: linear-gradient(90deg, transparent, black);
+}
+
+.arte {
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 39%;
+  display: grid;
+  place-items: center;
+  color: var(--acento);
+}
+
+.arte::before {
+  content: '';
+  position: absolute;
+  inset: 0 -40% 0 18%;
+  z-index: -1;
+  transform: skewX(-15deg);
+  background: var(--arte);
+  border-left: 5px solid var(--papel);
+  box-shadow: -3px 0 var(--arte);
+}
+
+.arte img, .arte svg {
+  width: 96%;
+  filter: drop-shadow(0 8px 6px rgb(4 28 50 / 27%));
+}
+
+.arte svg {
+  width: 76%;
+  color: #ffde00;
+}
+
+.foto {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 65% center;
+  z-index: -2;
+}
+
+.pieza[data-foto] { --sombra: 4 24 45; color: white; }
+.pieza[data-foto][data-estilo='sol'] {
+  --acento: #ffdf1b;
+  --sobre-acento: #09233c;
+  background: #09233c;
+  --sombra: 49 32 10;
+}
+.pieza[data-foto][data-estilo='azul'] {
+  --sombra: 0 53 117;
+  --acento: white;
+  --sobre-acento: #003b74;
+}
+
+.pieza[data-foto]::before {
+  inset: 0;
+  opacity: 1;
+  mask-image: none;
+  background: linear-gradient(90deg, rgb(var(--sombra) / 97%), rgb(var(--sombra) / 84%) 54%, rgb(var(--sombra) / 78%) 72%, rgb(var(--sombra) / 7%) 98%);
+}
+
+.copy {
+  display: grid;
+  justify-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  width: 60%;
+  gap: 8px;
+}
+
+[data-foto] .copy {
+  width: 72%;
+}
+
+.copy strong {
+  font: 700 clamp(23px, 7.35cqi, 39px)/1.01 var(--f-titulo, var(--font-barlow-semi, sans-serif));
+  letter-spacing: -.02em;
+  text-wrap: balance;
+  color: inherit;
+}
+
+.accion {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  margin-top: 6px;
+  min-height: 40px;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 15px;
+  font-weight: 700;
+  background: var(--acento);
+  color: var(--sobre-acento);
+}
+
+.accion svg { flex: none; }
+
+@container (width < 310px) {
+  .copy { width: 64%; }
+  .arte { width: 35%; }
+  .accion { padding-inline: 10px; gap: 5px; }
+}
+
+@container (width > 580px) {
+  .pieza { min-height: 222px; }
+  .arte img, .arte svg { max-width: 190px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .accion, .accion svg, .arte img, .arte svg, .foto {
+    transition: transform 220ms cubic-bezier(.23, 1, .32, 1);
+  }
+  a:active:not(:focus-visible) .accion { transform: scale(.96); transition-duration: 120ms; }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  a:hover .arte > * { transform: translateY(-3px) rotate(-3deg); }
+  a:hover .foto { transform: scale(1.035); }
+  a:hover .accion svg { transform: translateX(3px); }
+}
+
+.cinta {
+  background: #025fa9;
+  color: white;
+  overflow-wrap: anywhere;
+  font: 600 14px/1.35 var(--f-texto, var(--font-barlow, sans-serif));
+}
+
+.cinta[data-tono='oferta'] { background: #0a243c; color: #ffe140; }
+.cinta[data-tono='alerta'] { background: #bf2519; }
+
+.cinta p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 8px 14px;
+  margin: 0 auto;
+  text-align: center;
+  max-width: 1100px;
+}
+
+.cinta svg { flex: none; }
+.cinta a, .cinta b {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}

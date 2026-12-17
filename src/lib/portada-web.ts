@@ -1,3 +1,5 @@
+import type { EstiloBanner } from '@/campanas/Campana'
+
 // Portada de la tienda web: franja de aviso, banners, días especiales y orden de las categorías.
 // Se guarda en configuracion_negocio (web_aviso, web_banners, web_dias_especiales, web_categorias) y la copia lo pasa a
 // web.negocio (migración web_portada_avisos). La tienda vuelve a revisar todo antes de mostrarlo.
@@ -20,6 +22,8 @@ export interface AvisoWeb {
 }
 
 export interface BannerWeb {
+  estilo: EstiloBanner
+  boton: string | null
   id: string
   titulo: string
   texto: string | null
@@ -86,6 +90,8 @@ export function leerBanners(v: unknown): BannerWeb[] {
     const imagen = texto(o.imagen_url, 500)
     return [{
       id: texto(o.id, 60) ?? `banner-${i}`,
+      estilo: o.estilo === 'azul' || o.estilo === 'noche' ? o.estilo : 'sol',
+      boton: texto(o.boton, 24),
       titulo,
       texto: texto(o.texto, LIMITES.texto),
       imagen_url: imagen && /^https:\/\//.test(imagen) ? imagen : null,
@@ -126,6 +132,14 @@ export function leerCategoriasWeb(v: unknown): CategoriaWeb[] {
 /** Fecha de hoy en Bogotá (UTC−5 todo el año) como "AAAA-MM-DD". */
 export function hoyBogota(ahora = new Date()): string {
   return new Date(ahora.getTime() - 5 * 3600_000).toISOString().slice(0, 10)
+}
+
+/** El día final también cuenta, por eso se suman seis días de calendario. */
+export function semanaDesdeHoy(ahora = new Date()) {
+  const desde = hoyBogota(ahora)
+  const fin = new Date(desde + 'T12:00:00Z')
+  fin.setUTCDate(fin.getUTCDate() + 6)
+  return { desde, hasta: fin.toISOString().slice(0, 10) }
 }
 
 /** Si algo con fechas y "activo" sale hoy en la tienda. */
