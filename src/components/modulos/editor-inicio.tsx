@@ -71,6 +71,14 @@ export function EditorInicio({
     bloques.splice(i + paso, 0, ...bloques.splice(i, 1))
     set({ ...c, bloques })
   }
+  async function alternarVisibilidad(b: Bloque) {
+    if (b.id === 'ofertas' && b.visible && !await confirmar({
+      titulo: '¿Ocultar el banner de ofertas?',
+      mensaje: 'Al guardar el diseño dejará de aparecer en la portada. Los descuentos seguirán activos en la tienda y en caja.',
+      textoConfirmar: 'Ocultar banner',
+    })) return
+    editar(b.id, { visible: !b.visible })
+  }
   async function publicar() {
     const inicio = leerInicio(c)
     if (c.imagen.trim() && !inicio.imagen) {
@@ -282,7 +290,7 @@ export function EditorInicio({
                 <button
                   className={control}
                   aria-label={`${b.visible ? 'Ocultar' : 'Mostrar'} ${secciones[b.id]}`}
-                  onClick={() => editar(b.id, { visible: !b.visible })}
+                  onClick={() => alternarVisibilidad(b)}
                 >
                   {b.visible ? <Eye className="text-entra" size={19} /> : <EyeOff size={19} />}
                 </button>
