@@ -80,6 +80,20 @@ export function leerAviso(v: unknown): AvisoWeb | null {
   return { mensaje, enlace: enlace(o.enlace), tono, desde: fecha(o.desde), hasta: fecha(o.hasta), activo: o.activo !== false }
 }
 
+const idBanner = (b: Record<string, unknown>, i: number) => texto(b.id, 60) ?? `banner-${i}`
+
+/** Conserva los campos originales y fija los IDs de anuncios antiguos antes de cambiar su posición. */
+export function retirarBanner(valor: unknown, id: string): unknown[] | null {
+  if (!Array.isArray(valor)) return null
+  const restantes = valor.flatMap((b, i) => {
+    if (!b || typeof b !== 'object' || !texto(b.titulo, LIMITES.titulo)) return [b]
+    const actual = idBanner(b, i)
+    if (actual === id) return []
+    return [texto(b.id, 60) ? b : { ...b, id: actual }]
+  })
+  return restantes.length === valor.length - 1 ? restantes : null
+}
+
 export function leerBanners(v: unknown): BannerWeb[] {
   if (!Array.isArray(v)) return []
   return v.flatMap((b, i): BannerWeb[] => {
@@ -89,7 +103,7 @@ export function leerBanners(v: unknown): BannerWeb[] {
     if (!titulo) return []
     const imagen = texto(o.imagen_url, 500)
     return [{
-      id: texto(o.id, 60) ?? `banner-${i}`,
+      id: idBanner(o, i),
       estilo: o.estilo === 'azul' || o.estilo === 'noche' ? o.estilo : 'sol',
       boton: texto(o.boton, 24),
       titulo,
@@ -134,11 +148,11 @@ export function hoyBogota(ahora = new Date()): string {
   return new Date(ahora.getTime() - 5 * 3600_000).toISOString().slice(0, 10)
 }
 
-/** El día final también cuenta, por eso se suman seis días de calendario. */
-export function semanaDesdeHoy(ahora = new Date()) {
+/** El día final también cuenta, por eso se suma un día menos. */
+export function semanaDesdeHoy(ahora = new Date(), dias = 7) {
   const desde = hoyBogota(ahora)
   const fin = new Date(desde + 'T12:00:00Z')
-  fin.setUTCDate(fin.getUTCDate() + 6)
+  fin.setUTCDate(fin.getUTCDate() + dias - 1)
   return { desde, hasta: fin.toISOString().slice(0, 10) }
 }
 

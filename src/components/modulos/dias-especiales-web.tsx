@@ -1,5 +1,7 @@
 'use client'
 
+import { Vista } from './vista-tienda'
+
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { CalendarDays, Plus, Trash2 } from 'lucide-react'
@@ -98,6 +100,7 @@ export function DiasEspecialesWeb({ configId, guardado }: { configId: string | n
         </p>
       </div>
 
+      {lista.length > 0 && <Vista>{lista.map((d,i) => <p key={i} className="p-2 text-sm wrap-anywhere"><strong>{d.fecha}</strong> · {d.abierto ? d.abre+' – '+d.cierra : 'Cerrado'} {d.nota}</p>)}</Vista>}
       {lista.length === 0 && (
         <p className="rounded-xl border border-dashed border-linea px-3 py-4 text-center text-sm text-suave">
           No hay días especiales. La tienda usa el horario normal todos los días.

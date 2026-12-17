@@ -537,6 +537,7 @@ export type Database = {
           web_horario: Json | null
           web_aviso: Json | null
           web_banners: Json
+          web_inicio: Json
           web_categorias: Json
           web_dias_especiales: Json
           web_ubicacion: Json | null
@@ -569,6 +570,7 @@ export type Database = {
           web_horario?: Json | null
           web_aviso?: Json | null
           web_banners?: Json
+          web_inicio?: Json
           web_categorias?: Json
           web_dias_especiales?: Json
           web_ubicacion?: Json | null
@@ -601,6 +603,7 @@ export type Database = {
           web_horario?: Json | null
           web_aviso?: Json | null
           web_banners?: Json
+          web_inicio?: Json
           web_categorias?: Json
           web_dias_especiales?: Json
           web_ubicacion?: Json | null
@@ -2163,16 +2166,22 @@ export type Database = {
       }
       promocion_productos: {
         Row: {
+          centenar: boolean
+          porcentaje: number | null
           precio: number | null
           producto_id: string
           promocion_id: string
         }
         Insert: {
+          centenar?: boolean
+          porcentaje?: number | null
           precio?: number | null
           producto_id: string
           promocion_id: string
         }
         Update: {
+          centenar?: boolean
+          porcentaje?: number | null
           precio?: number | null
           producto_id?: string
           promocion_id?: string

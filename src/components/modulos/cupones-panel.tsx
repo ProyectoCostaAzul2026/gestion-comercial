@@ -12,6 +12,8 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { Aviso } from '@/components/ui/aviso'
+import { Vista } from './vista-tienda'
+import { CabeceraOfertas } from './cabecera-ofertas'
 import { EncabezadoPagina } from '@/components/ui/encabezado-pagina'
 import { aHoraLocal, deHoraLocal } from '@/lib/promociones-precio'
 import {
@@ -192,6 +194,13 @@ export function CuponesPanel({ cupones, emitidos, categorias, errorCarga }: {
             ? 'Tú eliges el código y lo repartes, por ejemplo impreso en un evento. El cliente lo escribe en la tienda web o lo dice en caja.'
             : 'Cada cliente que cumpla la regla recibe su propio código, de un solo uso y solo para su celular.'} />
 
+        <Vista>
+          <div className="space-y-2 rounded-xl border border-dashed border-[#455a70] bg-white p-4 text-sm wrap-anywhere">
+            <strong className="block text-xl">{b.tipo === 'codigo' ? normalizarCodigo(b.codigo) || 'Tu código' : 'Código personal'} · {b.pct || 0} %</strong>
+            <p>{b.descripcion || 'Un uso por cliente. No acumulable.'}</p>
+            {!!numeroCupon(b.minimo) && <p>Desde {pesos(numeroCupon(b.minimo) || 0)}</p>}
+          </div>
+        </Vista>
         <div className="space-y-4 rounded-2xl border border-linea bg-superficie p-4">
           <div className="space-y-1.5">
             <Label htmlFor="cupon-nombre">Nombre (para ti; el cliente no lo ve en la tienda)</Label>
@@ -331,18 +340,18 @@ export function CuponesPanel({ cupones, emitidos, categorias, errorCarga }: {
           <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${etiqueta.clase}`}>{sinEntrega && estado === 'vigente' ? 'Lista, sin entregar' : etiqueta.texto}</span>
         </div>
         {c.codigo && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="cifra rounded-lg border border-dashed border-linea bg-superficie-2 px-3 py-1.5 text-lg font-bold tracking-wider text-tinta">{c.codigo}</span>
-            <Button size="sm" variant="outline" onClick={() => copiar(c.codigo!)}><Copy /> Copiar</Button>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-accion/50 bg-accion/10 p-3">
+            <span className="cifra min-w-0 text-xl font-bold tracking-wider break-all text-tinta">{c.codigo}</span>
+            <Button className="min-h-11" size="sm" variant="outline" onClick={() => copiar(c.codigo!)}><Copy /> Copiar</Button>
           </div>
         )}
         <p className="text-sm text-tinta">
           {c.usos === 0 ? 'Nadie lo ha usado' : `${c.usos} ${c.usos === 1 ? 'uso' : 'usos'}${c.usos_max != null ? ` de ${c.usos_max}` : ''} · ${pesos(c.descontado)} descontados`}
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={() => setBorrador(borradorDe(c))}><Pencil /> Editar</Button>
-          <Button size="sm" variant="outline" onClick={() => cambiarActivo(c)}>{c.activo ? <><Pause /> Pausar</> : <><Play /> Activar</>}</Button>
-          <Button size="sm" variant="destructive" onClick={() => eliminar(c)}><Trash2 /> Eliminar</Button>
+          <Button className="min-h-11" size="sm" variant="outline" onClick={() => setBorrador(borradorDe(c))}><Pencil /> Editar</Button>
+          <Button className="min-h-11" size="sm" variant="outline" onClick={() => cambiarActivo(c)}>{c.activo ? <><Pause /> Pausar</> : <><Play /> Activar</>}</Button>
+          <Button className="min-h-11" size="sm" variant="destructive" onClick={() => eliminar(c)}><Trash2 /> Eliminar</Button>
         </div>
       </div>
     )
@@ -350,14 +359,10 @@ export function CuponesPanel({ cupones, emitidos, categorias, errorCarga }: {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <EncabezadoPagina titulo="Cupones"
-        subtitulo="Descuentos de 1 % a 10 % que sirven en caja y en la tienda web. Cada cliente usa cada cupón una sola vez."
-        acciones={
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setBorrador(borradorNuevo('codigo'))}><Plus /> Con código</Button>
-            <Button variant="outline" onClick={() => setBorrador(borradorNuevo('automatico'))}><Plus /> Automático</Button>
-          </div>
-        } />
+      <CabeceraOfertas titulo="Cupones" detalle="Crea códigos de 1 % a 10 % o programa su entrega. Cada cliente puede usar cada cupón una vez.">
+        <Button onClick={() => setBorrador(borradorNuevo('codigo'))}><Plus /> Con código</Button>
+        <Button variant="outline" className="border-white/40 bg-transparent text-white hover:bg-white/10 hover:text-white" onClick={() => setBorrador(borradorNuevo('automatico'))}><Plus /> Automático</Button>
+      </CabeceraOfertas>
       {errorCarga && <Aviso tono="aviso" icono={Ticket} titulo={errorCarga} />}
 
       <section className="space-y-3">
@@ -387,7 +392,7 @@ export function CuponesPanel({ cupones, emitidos, categorias, errorCarga }: {
                   </div>
                   <span className="text-xs font-semibold text-suave">{estado}</span>
                   {estado === 'Sin usar' && (
-                    <Button size="sm" variant="outline" onClick={() => anular(e)}><Ban /> Anular</Button>
+                    <Button className="min-h-11" size="sm" variant="outline" onClick={() => anular(e)}><Ban /> Anular</Button>
                   )}
                 </div>
               )
