@@ -26,7 +26,7 @@ nómina).
 - Prisma 7 está instalado pero **la app no lo usa**: `prisma/` solo guarda la migración inicial (2026-06-19);
   el esquema real evolucionó directamente en Supabase.
 - zod, react-hook-form, recharts, jspdf (recibos y cotizaciones en PDF), sonner, lucide-react.
-- Sin tests ni CI. Comandos: `npm run dev`, `npm run build`, `npm run lint`.
+- Pruebas: `.github/workflows/pruebas-sistema.yml` corre en cada PR tipos, `node --test` de cada `tests/*.test.mjs` (Node 22.18+), lint sin errores nuevos (`node scripts/lint-sin-nuevos.mjs`) y el build. Comandos: `npm run dev`, `npm run build`, `npm run lint`.
 - **Skills del proyecto** (`.claude/skills/`, versiones fijas en `skills-lock.json`): `find-skills` (buscar e instalar
   skills con `npx skills find` / `npx skills add <fuente> --skill <nombre> -a claude-code -y`), `frontend-design` (dirección
   visual) y `web-design-guidelines` (revisión de interfaz contra las Web Interface Guidelines de Vercel), y para los videos
@@ -498,8 +498,8 @@ nómina).
   `transferencia_salida`) y de llegada; se creó `retiros.registrado_por` (antes todo retiro fallaba).
 - Recepción de mercancía: quedan para después adjuntar la foto o el PDF de la factura y repartir fletes y descuentos en
   el costo de los renglones.
-- El lint tiene unos 315 errores heredados (casi todos `any`); no bloquean el build.
+- El lint tiene unos 330 errores heredados (casi todos `any`), anotados en `scripts/lint-base.json`; CI solo falla con errores nuevos. Si arreglas viejos, corre `node scripts/lint-sin-nuevos.mjs --actualizar`.
 - Verificación visual sin tocar producción: un servidor local que imita a Supabase (auth y pocas tablas) con
   `NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321` y la cookie `sb-localhost-auth-token`; el host real de Supabase no
   está en la lista de red del entorno de nube.
-- No hay tests ni CI.
+- CI: `pruebas-sistema.yml` (cada PR) y `prueba-fuga-web.yml` (main y semanal). No hay pruebas de pantallas ni de SQL todavía.

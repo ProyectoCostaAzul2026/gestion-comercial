@@ -48,7 +48,7 @@ Lista viva de lo que falta. Se actualiza al cerrar cada tarea. Última revisión
 - La búsqueda del inventario filtra en el navegador (bien con ~3300 productos; pasar al servidor si crece).
 - `pg_trgm` sigue en el esquema `public` (moverla puede romper `buscar_productos`).
 - Lint: unos 300 avisos de `any` heredados; no bloquean el build.
-- No hay pruebas automáticas de la app. La única automática es la prueba de fuga de la web (`.github/workflows/prueba-fuga-web.yml`).
+- Pruebas automáticas: desde el 17-dic, `.github/workflows/pruebas-sistema.yml` corre en cada PR tipos, `tests/*.test.mjs`, lint sin errores nuevos (`scripts/lint-sin-nuevos.mjs`, base en `scripts/lint-base.json`) y el build. Faltan pruebas de pantallas (Playwright) y de la base (SQL).
 - Web: la bitácora no registra los cambios de `web_publicar`, `web_nombre` y `web_destacado` (se pueden agregar a `trg_bitacora_cambio`).
 
 ## Orden del catálogo con la referencia de Ranger
