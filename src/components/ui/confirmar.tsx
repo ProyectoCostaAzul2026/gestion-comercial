@@ -61,7 +61,39 @@ let siguienteId = 1
 const oyentes = new Set<() => void>()
 const avisar = () => oyentes.forEach(o => o())
 
-function pedir(p: Omit<Peticion, 'id' | 'resolver'>): Promise<string | null> {
+/**
+ * En el celular, si un campo de texto tiene el foco (por ejemplo el motivo de una anulación), el teclado sigue abierto
+ * cuando se pide la confirmación: al cerrarse cambia el alto de la pantalla mientras la ventana aparece y el toque de la
+ * persona puede caer fuera de ella, cerrándola sin hacer nada. Antes de abrir la ventana se quita el foco del campo y se
+ * espera a que el teclado termine de cerrarse (o un máximo de 400 ms).
+ */
+function esperarTeclado(): Promise<void> {
+  if (typeof document === 'undefined') return Promise.resolve()
+  const activo = document.activeElement as HTMLElement | null
+  const escribe = !!activo && (activo.tagName === 'INPUT' || activo.tagName === 'TEXTAREA' || activo.isContentEditable)
+  if (!escribe) return Promise.resolve()
+  activo.blur()
+  const vv = window.visualViewport
+  return new Promise(listo => {
+    let hecho = false
+    let calma: number | undefined
+    const terminar = () => {
+      if (hecho) return
+      hecho = true
+      window.clearTimeout(limite)
+      window.clearTimeout(calma)
+      vv?.removeEventListener('resize', alCambiar)
+      listo()
+    }
+    // Cuando el alto deja de cambiar 120 ms seguidos, el teclado ya se cerró
+    const alCambiar = () => { window.clearTimeout(calma); calma = window.setTimeout(terminar, 120) }
+    const limite = window.setTimeout(terminar, 400)
+    if (vv) { vv.addEventListener('resize', alCambiar); calma = window.setTimeout(terminar, 250) }
+  })
+}
+
+async function pedir(p: Omit<Peticion, 'id' | 'resolver'>): Promise<string | null> {
+  await esperarTeclado()
   return new Promise(resolver => {
     cola = [...cola, { ...p, id: siguienteId++, resolver }]
     avisar()

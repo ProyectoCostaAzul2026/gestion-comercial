@@ -139,7 +139,7 @@ export function DashboardAdmin({ profile, config, fechaHoy, kpisHoy, ultimasVent
               <h2 className={TITULO}>Para tener en cuenta</h2>
               {pedidosWebNuevos > 0 && (
                 <Aviso icono={Globe} accion={{ href: '/dashboard/pedidos-web', texto: 'Revisar' }}
-                  titulo={pedidosWebNuevos === 1 ? '1 pedido nuevo de la página web' : `${pedidosWebNuevos} pedidos nuevos de la página web`}>
+                  titulo={pedidosWebNuevos === 1 ? '1 pedido de la página web por revisar' : `${pedidosWebNuevos} pedidos de la página web por revisar`}>
                   Los clientes esperan respuesta por WhatsApp.
                 </Aviso>
               )}
