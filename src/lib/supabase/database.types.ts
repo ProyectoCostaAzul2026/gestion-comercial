@@ -264,6 +264,45 @@ export type Database = {
         }
         Relationships: []
       }
+      busquedas_sin_resultado: {
+        Row: {
+          ejemplo: string
+          estado: string
+          id: string
+          nota: string | null
+          primera: string
+          revisada_en: string | null
+          revisada_por: string | null
+          texto: string
+          ultima: string
+          veces: number
+        }
+        Insert: {
+          ejemplo: string
+          estado?: string
+          id?: string
+          nota?: string | null
+          primera?: string
+          revisada_en?: string | null
+          revisada_por?: string | null
+          texto: string
+          ultima?: string
+          veces?: number
+        }
+        Update: {
+          ejemplo?: string
+          estado?: string
+          id?: string
+          nota?: string | null
+          primera?: string
+          revisada_en?: string | null
+          revisada_por?: string | null
+          texto?: string
+          ultima?: string
+          veces?: number
+        }
+        Relationships: []
+      }
       caja_mayor: {
         Row: {
           id: string
@@ -2571,6 +2610,20 @@ export type Database = {
         }
         Returns: undefined
       }
+      agotados_mas_pedidos: {
+        Args: { p_dias?: number }
+        Returns: {
+          codigo: string
+          nombre: string
+          pedidos_web: number
+          producto_id: string
+          stock_actual: number
+          stock_minimo: number
+          ultima_vez: string
+          unidades_pedidas: number
+          unidades_vendidas: number
+        }[]
+      }
       anular_venta: {
         Args: {
           p_medio_devolucion?: string
@@ -2787,6 +2840,10 @@ export type Database = {
         Returns: string
       }
       is_admin: { Args: never; Returns: boolean }
+      marcar_busqueda: {
+        Args: { p_estado: string; p_id: string; p_nota?: string }
+        Returns: undefined
+      }
       marcar_tarea: {
         Args: { p_hecha: boolean; p_nota?: string; p_tarea_id: string }
         Returns: undefined
@@ -2968,6 +3025,18 @@ export type Database = {
   }
   web: {
     Tables: {
+      busquedas: {
+        Row: {
+          texto: string
+        }
+        Insert: {
+          texto: string
+        }
+        Update: {
+          texto?: string
+        }
+        Relationships: []
+      }
       catalogo: {
         Row: {
           actualizado_en: string

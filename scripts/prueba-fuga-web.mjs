@@ -2,7 +2,7 @@
 //
 // Hace lo que haría cualquiera que copie la clave pública del navegador: intenta leer cada tabla del sistema por la
 // API de Supabase (REST y GraphQL) y entrar al esquema privado de la copia. Pasa si nada de eso devuelve datos y si el
-// esquema web se puede leer sin columnas privadas, y si el buzón de pedidos no se puede leer, cambiar ni borrar. No
+// esquema web se puede leer sin columnas privadas, y si los buzones de pedidos y búsquedas no se pueden leer, cambiar ni borrar. No
 // escribe nada y no llama funciones del sistema.
 //
 // Uso:
@@ -98,22 +98,25 @@ for (const tabla of ['catalogo', 'negocio']) {
   if (intento.estado >= 200 && intento.estado < 300) fallas.push(`web.${tabla}: la clave pública tiene permiso de cambiarla`)
 }
 
-// 3b. El buzón de pedidos (web.pedidos) solo recibe: la clave pública no lo lee, no lo cambia y no lo borra. La
-//     prueba no agrega pedidos; solo intenta leer y hace cambios imposibles (ningún código cumple el filtro).
-{
-  const lectura = await pedir('/rest/v1/pedidos?select=*&limit=1', { headers: { 'Accept-Profile': 'web' } })
-  if (lectura.estado >= 200 && lectura.estado < 300) fallas.push('web.pedidos: la clave pública puede leer el buzón de pedidos')
-  const cambio = await pedir('/rest/v1/pedidos?codigo=eq.NINGUNO', {
+// 3b. Los buzones (web.pedidos y web.busquedas) solo reciben: la clave pública no los lee, no los cambia y no los
+//     borra. La prueba no agrega nada; solo intenta leer y hace cambios imposibles (ninguna fila cumple el filtro).
+for (const [buzon, filtro, cambioImposible] of [
+  ['pedidos', 'codigo=eq.NINGUNO', { nombre: 'prueba' }],
+  ['busquedas', 'texto=eq.NINGUNO', { texto: 'prueba' }],
+]) {
+  const lectura = await pedir(`/rest/v1/${buzon}?select=*&limit=1`, { headers: { 'Accept-Profile': 'web' } })
+  if (lectura.estado >= 200 && lectura.estado < 300) fallas.push(`web.${buzon}: la clave pública puede leer el buzón`)
+  const cambio = await pedir(`/rest/v1/${buzon}?${filtro}`, {
     method: 'PATCH',
     headers: { 'Content-Profile': 'web', 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-    body: JSON.stringify({ nombre: 'prueba' }),
+    body: JSON.stringify(cambioImposible),
   })
-  if (cambio.estado >= 200 && cambio.estado < 300) fallas.push('web.pedidos: la clave pública puede cambiar el buzón de pedidos')
-  const borrado = await pedir('/rest/v1/pedidos?codigo=eq.NINGUNO', {
+  if (cambio.estado >= 200 && cambio.estado < 300) fallas.push(`web.${buzon}: la clave pública puede cambiar el buzón`)
+  const borrado = await pedir(`/rest/v1/${buzon}?${filtro}`, {
     method: 'DELETE',
     headers: { 'Content-Profile': 'web', Prefer: 'return=minimal' },
   })
-  if (borrado.estado >= 200 && borrado.estado < 300) fallas.push('web.pedidos: la clave pública puede borrar el buzón de pedidos')
+  if (borrado.estado >= 200 && borrado.estado < 300) fallas.push(`web.${buzon}: la clave pública puede borrar el buzón`)
 }
 
 // 4. GraphQL no muestra tablas del sistema.

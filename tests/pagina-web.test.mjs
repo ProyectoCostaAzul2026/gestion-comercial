@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { agruparParaWeb, medidasPorCategoria, PESTANAS, resumirWeb } from '../src/lib/pagina-web.ts'
 
-test('las cuatro secciones están disponibles durante el renderizado del servidor', () => {
-  assert.deepEqual(PESTANAS.map(p => p.id), ['resumen', 'productos', 'portada', 'tienda'])
+test('las cinco secciones están disponibles durante el renderizado del servidor', () => {
+  assert.deepEqual(PESTANAS.map(p => p.id), ['resumen', 'productos', 'portada', 'tienda', 'demanda'])
 })
 
 test('agrupa las medidas, conserva la búsqueda por código y distingue lo publicado de lo visible', () => {
