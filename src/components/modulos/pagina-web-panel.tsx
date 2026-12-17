@@ -2,7 +2,7 @@
 
 import { Activity, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { CheckCircle2, ChevronRight, CircleAlert, ExternalLink, LayoutDashboard, Package, PanelsTopLeft, Clock3 } from 'lucide-react'
+import { CheckCircle2, ChevronRight, CircleAlert, ExternalLink, LayoutDashboard, Package, PanelsTopLeft, Clock3, SearchX } from 'lucide-react'
 import { EncabezadoPagina } from '@/components/ui/encabezado-pagina'
 import { PESTANAS, type PestanaWeb, resumirWeb, type GrupoWeb } from '@/lib/pagina-web'
 import { leerHorario, leerPunto, leerZonas } from '@/lib/tienda-web'
@@ -11,13 +11,15 @@ import { DE_TERCEROS, PaginaWebProductos, noAparece, type FiltroProductos } from
 import { PaginaWebPortada, type CategoriaConProductos, type ConfigPortada } from '@/components/modulos/pagina-web-portada'
 import { TiendaWebConfig, type ConfigTiendaWeb } from '@/components/modulos/tienda-web-config'
 import { DiasEspecialesWeb } from '@/components/modulos/dias-especiales-web'
+import { PaginaWebDemanda } from '@/components/modulos/pagina-web-demanda'
+import type { AgotadoPedido, BusquedaSinResultado } from '@/lib/demanda-web'
 
-const iconos = { resumen: LayoutDashboard, productos: Package, portada: PanelsTopLeft, tienda: Clock3 }
+const iconos = { resumen: LayoutDashboard, productos: Package, portada: PanelsTopLeft, tienda: Clock3, demanda: SearchX }
 
 const cifra = (n: number) => n.toLocaleString('es-CO')
 
 export function PaginaWebPanel({
-  grupos, error, errorCatalogo, pestanaInicial, configId, tienda, ubicacion, portada, diasEspeciales, categorias, pedidosPorAtender,
+  grupos, error, errorCatalogo, pestanaInicial, configId, tienda, ubicacion, portada, diasEspeciales, categorias, pedidosPorAtender, busquedas, agotados,
 }: {
   grupos: GrupoWeb[]
   error: string | null
@@ -34,6 +36,10 @@ export function PaginaWebPanel({
   diasEspeciales?: unknown
   categorias: CategoriaConProductos[]
   pedidosPorAtender: number | null
+  /** null si la migración de búsquedas sin resultado no está aplicada */
+  busquedas: BusquedaSinResultado[] | null
+  /** null si la función de agotados más pedidos no existe todavía */
+  agotados: AgotadoPedido[] | null
 }) {
   const [pestana, setPestana] = useState<PestanaWeb>(pestanaInicial)
   const [filtroProductos, setFiltroProductos] = useState<FiltroProductos>('todos')
@@ -71,13 +77,13 @@ export function PaginaWebPanel({
       />
 
       <nav aria-label="Secciones de la página web" className="rounded-2xl border border-linea bg-superficie p-1">
-        <div className="grid grid-cols-2 gap-1 md:grid-cols-[1fr_1fr_1fr_1.5fr]">
+        <div className="grid grid-cols-2 gap-1 md:grid-cols-[1fr_1fr_1fr_1.5fr_1.3fr]">
           {PESTANAS.map(p => {
             const activa = pestana === p.id
             const Icono = iconos[p.id]
             return (
               <button key={p.id} type="button" aria-current={activa ? 'page' : undefined} onClick={() => ir(p.id)}
-                className={`flex min-h-12 items-center justify-start gap-2 rounded-xl px-2 text-left text-sm leading-tight font-semibold sm:justify-center ${activa ? 'bg-accion text-sobre-accion' : 'text-suave hover:bg-realce hover:text-tinta'}`}>
+                className={`${p.id === 'demanda' ? 'max-md:col-span-2 ' : ''}flex min-h-12 items-center justify-start gap-2 rounded-xl px-2 text-left text-sm leading-tight font-semibold sm:justify-center ${activa ? 'bg-accion text-sobre-accion' : 'text-suave hover:bg-realce hover:text-tinta'}`}>
                 <Icono className="size-4 shrink-0" aria-hidden />
                 {p.etiqueta}
               </button>
@@ -116,6 +122,7 @@ export function PaginaWebPanel({
           </div>
         </Activity>
       )}
+      {pestana === 'demanda' && <PaginaWebDemanda busquedas={busquedas} agotados={agotados} />}
     </div>
   )
 }

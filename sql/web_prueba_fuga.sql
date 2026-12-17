@@ -88,26 +88,28 @@ begin
       'Función SECURITY DEFINER ejecutable con la clave pública', format('%s.%s(%s)', f.esquema, f.funcion, f.args));
   end loop;
 
-  -- 4. El esquema web: anon solo lee, nunca escribe. La única excepción es el buzón web.pedidos (etapa 5): ahí solo
-  --    puede agregar, sin leer, cambiar ni borrar, y el trigger que pasa los pedidos al sistema lo deja siempre vacío.
+  -- 4. El esquema web: anon solo lee, nunca escribe. Las únicas excepciones son los buzones web.pedidos (etapa 5) y
+  --    web.busquedas (búsquedas sin resultado): ahí solo puede agregar, sin leer, cambiar ni borrar, y el trigger que
+  --    pasa cada fila al sistema los deja siempre vacíos.
   for t in
     select c.relname as tabla, has_table_privilege('anon', c.oid, 'SELECT') as lee,
            has_table_privilege('anon', c.oid, 'INSERT') as agrega,
-           has_table_privilege('anon', c.oid, 'UPDATE,DELETE,TRUNCATE') as cambia, c.relrowsecurity as rls
+           has_table_privilege('anon', c.oid, 'UPDATE,DELETE,TRUNCATE') as cambia, c.relrowsecurity as rls,
+           case c.relname when 'pedidos' then 'trg_recibir_pedido' when 'busquedas' then 'trg_recibir_busqueda' end as disparador
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'web' and c.relkind in ('r', 'v', 'm', 'p')
   loop
-    if t.tabla = 'pedidos' then
+    if t.disparador is not null then
       if t.lee or t.cambia then
-        insert into _fuga values ('falla', 'La clave pública puede leer, cambiar o borrar el buzón de pedidos', 'web.pedidos');
+        insert into _fuga values ('falla', 'La clave pública puede leer, cambiar o borrar un buzón', 'web.' || t.tabla);
       end if;
       if not exists (select 1 from pg_trigger g join pg_class c on c.oid = g.tgrelid join pg_namespace n on n.oid = c.relnamespace
-                     where n.nspname = 'web' and c.relname = 'pedidos' and g.tgname = 'trg_recibir_pedido' and g.tgenabled <> 'D') then
-        insert into _fuga values ('falla', 'El buzón de pedidos no tiene su trigger activo', 'web.pedidos');
+                     where n.nspname = 'web' and c.relname = t.tabla and g.tgname = t.disparador and g.tgenabled <> 'D') then
+        insert into _fuga values ('falla', 'Un buzón no tiene su trigger activo', 'web.' || t.tabla);
       end if;
-      execute 'select count(*) from web.pedidos' into n;
+      execute format('select count(*) from web.%I', t.tabla) into n;
       if n > 0 then
-        insert into _fuga values ('falla', 'El buzón de pedidos guarda datos', format('web.pedidos (%s filas)', n));
+        insert into _fuga values ('falla', 'Un buzón guarda datos', format('web.%s (%s filas)', t.tabla, n));
       end if;
     elsif t.agrega or t.cambia then
       insert into _fuga values ('falla', 'La clave pública puede escribir en el esquema web', 'web.' || t.tabla);

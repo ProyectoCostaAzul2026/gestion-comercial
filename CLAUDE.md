@@ -61,7 +61,8 @@ nómina).
 - No romper la lógica existente: proponer las mejoras primero y hacer los cambios grandes en una rama propia.
 - **Página web**: lee solo el esquema `web` (tablas propias que llena `web_copia` desde el sistema); nunca `public`. El
   rol `anon` (clave pública) solo lee `web`: no darle permisos en `public` ni crear funciones `SECURITY DEFINER` que
-  pueda ejecutar. Única excepción: INSERT en el buzón `web.pedidos`, que un trigger vacía hacia `pedidos_web`.
+  pueda ejecutar. Únicas excepciones: INSERT en los buzones `web.pedidos` y `web.busquedas`, que un trigger vacía
+  hacia `pedidos_web` y `busquedas_sin_resultado`.
   Después de tocar permisos, correr `sql/web_prueba_fuga.sql`. Decisiones del dueño en
   `docs/acta-decisiones-web.md`; esquema en la sección Esquema web de `DATABASE.md`.
 - Responder en español.

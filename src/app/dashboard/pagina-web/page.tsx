@@ -6,6 +6,7 @@ import type { ConfigTiendaWeb } from '@/components/modulos/tienda-web-config'
 import type { ConfigPortada } from '@/components/modulos/pagina-web-portada'
 import { PESTANAS, type PestanaWeb, agruparParaWeb, medidasPorCategoria, type FilaCatalogoWeb, type ProductoWeb } from '@/lib/pagina-web'
 import { SUPABASE_URL } from '@/lib/supabase/claves'
+import type { AgotadoPedido, BusquedaSinResultado } from '@/lib/demanda-web'
 
 export default async function PaginaWebPage({ searchParams }: { searchParams: Promise<{ pestana?: string }> }) {
   const { pestana } = await searchParams
@@ -16,7 +17,7 @@ export default async function PaginaWebPage({ searchParams }: { searchParams: Pr
   const { data: perfil } = await supabase.from('profiles').select('rol').eq('id', user.id).single()
   if (perfil?.rol !== 'administrador') redirect('/dashboard')
 
-  const [productos, familias, categorias, catalogo, config, ubicacion, portada, pedidos] = await Promise.all([
+  const [productos, familias, categorias, catalogo, config, ubicacion, portada, pedidos, busquedas, agotados] = await Promise.all([
     traerTodo<ProductoWeb>((desde, hasta) =>
       supabase
         .from('productos')
@@ -41,6 +42,11 @@ export default async function PaginaWebPage({ searchParams }: { searchParams: Pr
     supabase.from('configuracion_negocio').select('web_aviso, web_banners, web_categorias, web_dias_especiales').limit(1).maybeSingle(),
     // Pedidos y cotizaciones de la página que nadie ha revisado
     supabase.from('pedidos_web').select('id', { count: 'exact', head: true }).eq('estado', 'recibido'),
+    // Lo que buscan en la tienda sin encontrarlo, y lo agotado que más piden. Si la migración no está, la pestaña lo dice.
+    supabase.from('busquedas_sin_resultado')
+      .select('id, texto, ejemplo, veces, primera, ultima, estado, nota, revisada_en')
+      .order('veces', { ascending: false }).order('ultima', { ascending: false }).limit(300),
+    supabase.rpc('agotados_mas_pedidos', { p_dias: 90 }),
   ])
 
   const error = productos.error ?? familias.error ?? categorias.error
@@ -78,6 +84,8 @@ export default async function PaginaWebPage({ searchParams }: { searchParams: Pr
       diasEspeciales={portada.error ? undefined : (portada.data?.web_dias_especiales ?? [])}
       categorias={categoriasWeb}
       pedidosPorAtender={pedidos.error ? null : (pedidos.count ?? 0)}
+      busquedas={busquedas.error ? null : ((busquedas.data ?? []) as BusquedaSinResultado[])}
+      agotados={agotados.error ? null : ((agotados.data ?? []) as AgotadoPedido[])}
     />
   )
 }

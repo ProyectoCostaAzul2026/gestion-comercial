@@ -4,13 +4,14 @@
  * agrupa lo que ya está en productos y en web.catalogo para mostrarlo y cambiarlo.
  */
 
-export type PestanaWeb = 'resumen' | 'productos' | 'portada' | 'tienda'
+export type PestanaWeb = 'resumen' | 'productos' | 'portada' | 'tienda' | 'demanda'
 
 export const PESTANAS: { id: PestanaWeb; etiqueta: string }[] = [
   { id: 'resumen', etiqueta: 'Resumen' },
   { id: 'productos', etiqueta: 'Productos' },
   { id: 'portada', etiqueta: 'Portada' },
   { id: 'tienda', etiqueta: 'Horario y domicilios' },
+  { id: 'demanda', etiqueta: 'Lo que buscan' },
 ]
 
 /** De dónde viene la foto del grupo. Antes de abrir la web al público todas deben ser `propia`. */

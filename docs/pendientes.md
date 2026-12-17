@@ -55,6 +55,9 @@ Lista viva de lo que falta. Se actualiza al cerrar cada tarea. Última revisión
 - Lint: unos 300 avisos de `any` heredados; no bloquean el build.
 - Pruebas automáticas: desde el 17-dic, `.github/workflows/pruebas-sistema.yml` corre en cada PR tipos, `tests/*.test.mjs`, lint sin errores nuevos (`scripts/lint-sin-nuevos.mjs`, base en `scripts/lint-base.json`) y el build. Faltan pruebas de pantallas (Playwright) y de la base (SQL).
 - Web: la bitácora no registra los cambios de `web_publicar`, `web_nombre` y `web_destacado` (se pueden agregar a `trg_bitacora_cambio`).
+- Lo que buscan (2026-12-17): aplicar `sql/web_busquedas_y_demanda.sql` en la base real y correr la prueba de fuga.
+  Hasta entonces la pestaña "Lo que buscan" de Página web muestra que falta la migración, y la tienda no anota nada
+  (su llamado falla en silencio). La tienda envía las búsquedas desde su PR `claude/busquedas-sin-resultado`.
 
 ## Orden del catálogo con la referencia de Ranger
 
