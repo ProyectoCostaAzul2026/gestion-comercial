@@ -1,5 +1,6 @@
--- Prueba local de sql/cupones.sql (con sql/kits_descuento.sql y lo anterior ya aplicados). Corre en una transacción
--- que termina en rollback: no deja nada. Cada caso avisa "ok ..." y cualquier resultado inesperado corta con "FALLA ...".
+-- Prueba local de sql/cupones.sql y sql/cupones_arreglos.sql (con sql/kits_descuento.sql, sql/pedido_web_venta_anulada.sql
+-- del PR #47 y lo anterior ya aplicados). Corre en una transacción que termina en rollback: no deja nada. Cada caso
+-- avisa "ok ..." y cualquier resultado inesperado corta con "FALLA ...".
 -- Datos (IVA 19 % sobre el costo): Lámpara 25.000 (costo 15.000), Caja 1.500 (costo 1.150: con 10 % quedaría bajo el
 -- costo), Pegante 9.000 (costo 5.000), Cable 2.000 (desde 10: 1.700).
 \set ON_ERROR_STOP 1
@@ -162,9 +163,28 @@ select pg_temp.pedido('W-CPM22','310-111-2222', lower((select valor #>> '{}' fro
 select pg_temp.igual('el dueño lo usa: 2 lámparas con 5 % (23.750)', (select (subtotal, descuento_cupon)::text from public.pedidos_web where codigo='W-CPM22'), '(47500,2500)');
 select pg_temp.falla('no se usa dos veces', format($$select pg_temp.pedido('W-CPN22','3101112222',%L,'[[%s,2]]')$$, (select valor #>> '{}' from r where clave='cod_mayor'), :'lam'), 'ya se usó');
 
+-- 9b. Ya usado el primero, otra compra grande entrega un segundo código de la misma regla, y ese también se usa
+--     (sql/cupones_arreglos.sql, punto 1)
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', true) \g /dev/null
+insert into t values ('v6', public.registrar_venta('c0000000-0000-0000-0000-00000000000b','contado','[{"producto_id":"b0000000-0000-0000-0000-000000000001","cantidad":3,"precio_unitario":25000}]', pg_temp.pago(75000)));
+insert into r values ('em2', public.emitir_cupones_venta((select valor from t where clave='v6')));
+reset role;
+select pg_temp.igual('otra compra grande: recibe un segundo código de compra grande', (select string_agg(c ->> 'nombre', ' ') from r, jsonb_array_elements(valor -> 'cupones') c where clave='em2'), 'Compra grande');
+select pg_temp.pedido('W-CPP22','3101112222', (select valor -> 'cupones' -> 0 ->> 'codigo' from r where clave='em2'), format('[[%s,2]]', :'lam')::jsonb);
+select pg_temp.igual('el segundo código también se usa: 2 lámparas con 5 %', (select (subtotal, descuento_cupon)::text from public.pedidos_web where codigo='W-CPP22'), '(47500,2500)');
+
+-- 9c. Pedido con la venta anulada: el uso sigue (se puede aceptar y vender otra vez con el cupón) hasta que se cancela
+--     (sql/cupones_arreglos.sql, punto 2)
+update public.pedidos_web set estado = 'venta_anulada' where codigo = 'W-CPP22';
+select pg_temp.igual('venta anulada: el cupón sigue usado', (select bool_and(not anulado) from public.cupones_usos where pedido_web_id = (select id from public.pedidos_web where codigo='W-CPP22')), true);
+select pg_temp.falla('y no sirve en otro pedido', format($$select pg_temp.pedido('W-CPQ22','3101112222',%L,'[[%s,2]]')$$, (select valor -> 'cupones' -> 0 ->> 'codigo' from r where clave='em2'), :'lam'), 'ya se usó');
+update public.pedidos_web set estado = 'cancelado' where codigo = 'W-CPP22';
+select pg_temp.igual('al cancelar el pedido el cupón vuelve a servir', (select bool_and(anulado) from public.cupones_usos where pedido_web_id = (select id from public.pedidos_web where codigo='W-CPP22')), true);
+
 -- 10. Anular la venta que dio los cupones anula el que no se ha usado
 update public.ventas set estado = 'anulada' where id = (select valor from t where clave='v2');
-select pg_temp.igual('primera compra: anulado; compra grande: ya usado, se queda', (select string_agg(concat(c.nombre, ':', e.anulado), ' ' order by c.nombre) from public.cupones_emitidos e join public.cupones c on c.id=e.cupon_id), 'Compra grande:f Primera compra:t');
+select pg_temp.igual('primera compra: anulado; compra grande: ya usado, se queda', (select string_agg(concat(c.nombre, ':', e.anulado), ' ' order by c.nombre) from public.cupones_emitidos e join public.cupones c on c.id=e.cupon_id where e.venta_origen_id = (select valor from t where clave='v2')), 'Compra grande:f Primera compra:t');
 select pg_temp.falla('el anulado ya no sirve', format($$select pg_temp.pedido('W-CPY22','3101112222',%L,'[[%s,1]]')$$, (select valor #>> '{}' from r where clave='cod_primera'), :'lam'), 'ya no es válido');
 update public.ventas set estado = 'anulada' where id = (select valor from t where clave='v1');
 select pg_temp.igual('anular la venta de caja libera el uso de PINTA5', (select bool_and(anulado) from public.cupones_usos where venta_id=(select valor from t where clave='v1')), true);

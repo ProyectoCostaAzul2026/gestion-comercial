@@ -14,7 +14,8 @@
 -- - El precio con cupón es el mismo de un kit con ese porcentaje (public.precio_kit): redondeado a 50 hacia arriba y
 --   nunca bajo el costo con IVA; si quedaría bajo el costo, ese producto se cobra a precio normal.
 -- - Cada cliente (su celular) usa cada cupón una sola vez. Un código automático es de un solo cliente y un solo uso.
--- - Un pedido cancelado o una venta anulada liberan el uso. Una venta anulada también anula, si no se han usado, los
+-- - Un pedido cancelado o una venta anulada liberan el uso (un pedido web con la venta anulada lo conserva hasta que se
+--   cancela, ver sql/cupones_arreglos.sql). Una venta anulada también anula, si no se han usado, los
 --   cupones que esa venta le dio al cliente.
 -- - En la tienda los cupones no se anuncian: solo hay un espacio para escribir el código.
 --
