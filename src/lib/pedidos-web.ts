@@ -22,6 +22,14 @@ export interface ItemPedidoWeb {
   /** Kit completo con descuento del que hace parte la línea (sql/kits_descuento.sql), con su nombre */
   kit_id?: string | null
   kit?: string | null
+  /** La línea lleva el descuento del cupón del pedido (sql/cupones.sql): precio es el precio con cupón */
+  cupon?: boolean
+  precio_sin_cupon?: number
+}
+
+/** Lo que descontó el cupón del pedido, sumando sus líneas */
+export function descuentoCuponPedido(items: ItemPedidoWeb[]): number {
+  return items.reduce((s, i) => s + (i.cupon && i.precio_sin_cupon != null ? (Number(i.precio_sin_cupon) - Number(i.precio)) * Number(i.cantidad) : 0), 0)
 }
 
 export interface HistorialPedidoWeb {

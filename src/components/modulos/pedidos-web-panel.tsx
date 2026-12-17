@@ -12,7 +12,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { confirmar } from '@/components/ui/confirmar'
 import {
   ESTADOS_PARA_VENDER, ETIQUETA_ESTADO, TEXTO_PASO, textoPaso, cantidadTexto, diferenciaConCliente, grupoDe, pasosPosibles, pesosWeb,
-  textoClientePedidoWeb, type EstadoPedidoWeb, type GrupoBandeja, type PedidoWeb,
+  textoClientePedidoWeb, descuentoCuponPedido, type EstadoPedidoWeb, type GrupoBandeja, type PedidoWeb,
 } from '@/lib/pedidos-web'
 
 interface Props {
@@ -228,7 +228,7 @@ function Detalle({ pedido: p, esAdmin, negocio, ocupado, onCambiar, onCancelar }
               <li key={`${i.producto_id}-${i.modo}-${i.kit_id ?? ''}`} className="flex items-start justify-between gap-3 p-3 text-sm">
                 <span className="min-w-0">
                   <span className="block font-semibold text-tinta">{i.nombre}{i.medida ? ` ${i.medida}` : ''}</span>
-                  <span className="block text-xs text-suave">{cantidadTexto(i)} × {pesosWeb(i.precio)}{i.codigo ? ` · ${i.codigo}` : ''}{i.kit ? ` · kit ${i.kit}` : ''}</span>
+                  <span className="block text-xs text-suave">{cantidadTexto(i)} × {pesosWeb(i.precio)}{i.codigo ? ` · ${i.codigo}` : ''}{i.kit ? ` · kit ${i.kit}` : ''}{i.cupon && i.precio_sin_cupon != null ? ` · con cupón, normal ${pesosWeb(i.precio_sin_cupon)}` : ''}</span>
                 </span>
                 <span className="shrink-0 font-semibold text-tinta">{pesosWeb(i.total)}</span>
               </li>
@@ -236,6 +236,9 @@ function Detalle({ pedido: p, esAdmin, negocio, ocupado, onCambiar, onCancelar }
           </ul>
           <dl className="mt-3 space-y-1 text-sm">
             <div className="flex justify-between text-suave"><dt>Productos</dt><dd>{pesosWeb(p.subtotal)}</dd></div>
+            {descuentoCuponPedido(p.items) > 0 && (
+              <div className="flex justify-between text-suave"><dt>Ya descontado con cupón</dt><dd>{pesosWeb(descuentoCuponPedido(p.items))}</dd></div>
+            )}
             {p.entrega === 'domicilio' && (
               <div className="flex justify-between text-suave"><dt>Domicilio</dt><dd>{pesosWeb(p.costo_domicilio)}</dd></div>
             )}

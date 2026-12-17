@@ -1719,3 +1719,28 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
     - `web.kits` suma `descuento_pct`, `banner` y `precio_kit` por componente; se recalcula cuando cambia el precio o el
       costo de un producto del kit, y no se reescribe si nada cambió.
     - Lo que no va en un kit con descuento se cobra exactamente igual que antes.
+
+34. **Cupones** (migraciones `cupones_1_tablas_y_copia`, `cupones_2_funciones` y `cupones_3_pedidos_web`, aplicadas
+    el 2026-12-17; SQL en `sql/cupones.sql`, prueba en `sql/pruebas_web/10_cupones.sql`; el bloque comentado al final
+    del archivo la deshace):
+    - `cupones`: los crea, pausa, cambia y borra solo un administrador (`guardar_cupon`, `eliminar_cupon`; página
+      `/dashboard/cupones`). Dos tipos: `codigo` (el administrador escribe el código, de 5 a 20 letras y números, y lo
+      reparte por fuera, por ejemplo en un evento) y `automatico` (se entrega solo cuando el cliente hace algo:
+      `compra_mayor` desde `monto_disparo`, `primera_compra`, y `registro` e `instalar_app`, que quedan listos pero no
+      se entregan mientras no existan la cuenta de cliente ni la app). Porcentaje de 1 a 10 con un decimal, compra
+      mínima, categorías, fechas, usos máximos y días de vigencia para los automáticos.
+    - `cupones_emitidos`: cada cupón automático entregado tiene su propio código `CA-XXXX-XXXX`, atado al celular del
+      cliente y de un solo uso (`emitir_cupones_venta` después de cada venta; `anular_cupon_emitido`).
+    - `cupones_usos`: un uso por cliente (celular) y cupón, con índices únicos. Si el pedido se cancela o la venta se
+      anula, el uso se libera (`tg_cupones_pedido`, `tg_cupones_venta`).
+    - Qué se descuenta: solo las líneas por unidades, fuera de un kit y a precio normal (sin promoción, precio por
+      cantidad ni lista), de las categorías del cupón. Cada una se cobra a `precio_kit(producto, pct)`: menos el
+      porcentaje, hacia arriba a $50 y nunca bajo el costo con IVA. No se suma con ningún otro descuento. Lo que no
+      entra se cobra exactamente igual que antes.
+    - Caja: `validar_cupon_caja(codigo, cliente, líneas)` da el porcentaje de cada línea (redondeado hacia arriba a 6
+      decimales y con tope en el del cupón, para que el total nunca suba), la venta se registra con las RPC de siempre
+      y luego `canjear_cupon_venta` guarda el uso. Si cambian las líneas o el cliente, caja quita el cupón.
+    - Tienda: `web.cupones` no guarda el código: solo una pista (2 caracteres del sha256), sal y un hash PBKDF2-SHA256
+      de 100000 vueltas, con los campos del cupón; `web.cupones_excluidos` dice qué productos no puede tocar cada
+      porcentaje. `web.pedidos.cupon` lleva el código y `recibir_pedido` lo vuelve a validar y cobra; cada línea queda
+      con `cupon` y `precio_sin_cupon`, y `pedidos_web` guarda `cupon_codigo`, `cupon_id` y `descuento_cupon`.
