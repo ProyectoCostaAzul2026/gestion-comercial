@@ -6,7 +6,7 @@ import { calcularIvaUnitario } from '@/lib/precio-utils'
 import { precioConCantidad, type TramoPrecio } from '@/lib/precios-cantidad'
 import { leerPromocion, precioBase, promocionTerminada, textoHasta, type PromocionVigente } from '@/lib/promociones-precio'
 import { baseConEspecial, leerEspecial, type ListaAplicada, type PrecioEspecial } from '@/lib/listas-precios'
-import { planKit } from '@/lib/kits'
+import { cobroKits, planKit, textoDescuento } from '@/lib/kits'
 import { CAMPOS_PRODUCTO_VENTA } from '@/lib/campos-venta'
 import { AvisoPrecioCantidad } from './precios-cantidad'
 import { toast } from '@/lib/avisos'
@@ -68,7 +68,21 @@ const selloKit = () => Date.now()
 interface KitVenta {
   id: string
   nombre: string
+  /** Descuento si se lleva completo (0: el kit solo agrega sus productos, cada uno a su precio de siempre) */
+  descuento_pct: number
+  componentes: { producto_id: string; cantidad: number; precio_kit: number }[]
+}
+
+/** Kit al que pertenece una línea por unidades (solo kits con descuento). La línea se cobra al menor entre su precio de
+ * kit y el que ya tendría, mientras el kit esté completo en la venta (kitsCompletos, igual que registrar_venta). */
+export interface KitLinea {
+  id: string
+  nombre: string
+  descuento_pct: number
+  /** Productos del kit y lo que lleva de cada uno; vacío mientras no se ha leído (venta que sale de un pedido web) */
   componentes: { producto_id: string; cantidad: number }[]
+  /** Precio por unidad de este producto en el kit completo */
+  precio_kit: number
 }
 
 interface ServicioSearch {
@@ -114,6 +128,10 @@ interface ItemCarrito {
   tramos: TramoPrecio[]
   /** Cantidad mínima del tramo que aplica (null: precio normal). Esa línea no admite descuento */
   tramo_desde: number | null
+  /** Kit con descuento del que hace parte la línea. Esa línea no admite descuento ni la venta descuento global */
+  kit?: KitLinea | null
+  /** Si la línea del kit se cobra con su precio de kit (true) o con el que ya tenía, más barato (false). null: sin kit */
+  precio_kit_aplica?: boolean | null
 }
 
 interface ServicioCarrito {
@@ -217,14 +235,65 @@ function redondear100(valor: number): number {
   return Math.ceil(centavos / 100) * 100
 }
 
-// Una línea por unidades que se cobra con el precio de una promoción (no con un precio por cantidad más barato)
-function enPromocion(item: ItemCarrito): boolean {
-  return !item.es_fraccionado && item.tramo_desde == null && !!item.promocion
+// Una línea de un kit completo que se cobra con su precio de kit (más barato que el que tendría sin el kit)
+function enKit(item: ItemCarrito): boolean {
+  return !item.es_fraccionado && !!item.kit && item.precio_kit_aplica === true
 }
 
-// Una línea por unidades que se cobra con el precio de la lista del cliente (no con un precio por cantidad más barato)
+// Una línea por unidades que se cobra con el precio de una promoción (no con un precio por cantidad o de kit más barato)
+function enPromocion(item: ItemCarrito): boolean {
+  return !item.es_fraccionado && item.tramo_desde == null && !!item.promocion && !enKit(item)
+}
+
+// Una línea por unidades que se cobra con el precio de la lista del cliente (no con un precio por cantidad o de kit más barato)
 function enLista(item: ItemCarrito): boolean {
-  return !item.es_fraccionado && item.tramo_desde == null && !!item.lista
+  return !item.es_fraccionado && item.tramo_desde == null && !!item.lista && !enKit(item)
+}
+
+/**
+ * Precios de las líneas de los productos que van en un kit con descuento, como los cobra registrar_venta: el precio por
+ * cantidad cuenta todo lo que se lleva del producto en la venta (líneas del kit y sueltas), y cada línea de un kit
+ * completo se cobra al menor entre su precio de kit y el que ya tendría (promoción, lista o tramo), nunca los dos. Las
+ * líneas de un kit que quedó incompleto pierden la marca y vuelven a su precio. Devuelve el mismo carrito si no cambia
+ * nada, y los nombres de los kits que se deshicieron.
+ */
+function ajustarKits(carrito: ItemCarrito[]): { carrito: ItemCarrito[]; deshechos: string[] } {
+  if (!carrito.some(i => !!i.kit) && new Set(carrito.filter(i => !i.es_fraccionado).map(i => i.producto_id)).size === carrito.filter(i => !i.es_fraccionado).length) {
+    return { carrito, deshechos: [] }
+  }
+  const { resultado, deshechos } = cobroKits(
+    carrito.map(i => ({
+      producto_id: i.producto_id, cantidad: i.cantidad, porUnidad: !i.es_fraccionado, descuento_porcentaje: i.descuento_porcentaje,
+      kit: i.kit ?? null,
+    })),
+    (indice, total) => {
+      const { precio, tramo } = precioConCantidad(carrito[indice].precio_base, carrito[indice].tramos, total)
+      return { precio, tramoDesde: tramo ? tramo.cantidad_minima : null }
+    },
+  )
+  let cambio = false
+  const nuevo = carrito.map((item, indice) => {
+    const r = resultado[indice]
+    if (!r) return item
+    const sinDescuento = !!r.kit || r.tramoDesde != null || !!item.promocion || !!item.lista
+    const listo: ItemCarrito = {
+      ...item,
+      kit: r.kit,
+      precio_kit_aplica: r.kit ? r.aplica : null,
+      precio_unitario: r.precio,
+      iva_unitario: item.porcentaje_iva > 0 ? calcularIvaUnitario(r.precio, item.porcentaje_iva) : 0,
+      tramo_desde: r.tramoDesde,
+      ...(sinDescuento ? { descuento_habilitado: false, descuento_porcentaje: 0 } : {}),
+    }
+    const igual = listo.kit === (item.kit ?? null) && listo.precio_kit_aplica === (item.precio_kit_aplica ?? null)
+      && listo.precio_unitario === item.precio_unitario && listo.tramo_desde === item.tramo_desde
+      && listo.descuento_porcentaje === item.descuento_porcentaje && listo.descuento_habilitado === item.descuento_habilitado
+      && listo.iva_unitario === item.iva_unitario
+    if (igual) return item
+    cambio = true
+    return listo
+  })
+  return { carrito: cambio ? nuevo : carrito, deshechos }
 }
 
 // Le pone a cada línea por unidades el precio especial que da la base de datos para el cliente de la venta (su lista o
@@ -250,7 +319,7 @@ function conCantidad(item: ItemCarrito, cantidad: number): ItemCarrito {
     precio_unitario: precio,
     iva_unitario: item.porcentaje_iva > 0 ? calcularIvaUnitario(precio, item.porcentaje_iva) : 0,
     tramo_desde: tramo ? tramo.cantidad_minima : null,
-    ...(tramo || item.promocion || item.lista ? { descuento_habilitado: false, descuento_porcentaje: 0 } : {}),
+    ...(tramo || item.promocion || item.lista || item.kit ? { descuento_habilitado: false, descuento_porcentaje: 0 } : {}),
   }
 }
 
@@ -356,8 +425,12 @@ function nuevaLinea(p: ProductoSearch, modo: 'completo' | 'fraccion'): ItemCarri
  * Línea del carrito con la cantidad ya elegida (pedido de la página web): unidades con su precio por cantidad, o una
  * fracción con los metros o kilos pedidos. El stock se revisa al cobrar, como en cualquier venta.
  */
-export function lineaConCantidad(p: ProductoSearch, modo: 'completo' | 'fraccion', cantidad: number, n = 0): ItemCarrito {
-  const base = { ...nuevaLinea(p, modo), key: `${p.id}-${modo}-pedido-${n}` }
+export function lineaConCantidad(p: ProductoSearch, modo: 'completo' | 'fraccion', cantidad: number, n = 0, kit?: { id: string; nombre: string } | null): ItemCarrito {
+  // Una línea de kit del pedido llega con el kit sin leer: la venta lo lee (kits_venta) y le pone su precio de kit
+  const marca: Partial<ItemCarrito> = kit && modo === 'completo'
+    ? { kit: { id: kit.id, nombre: kit.nombre, descuento_pct: 0, componentes: [], precio_kit: 0 } }
+    : {}
+  const base = { ...nuevaLinea(p, modo), ...marca, key: `${p.id}-${modo}-pedido-${n}` }
   if (modo === 'fraccion') return { ...base, cantidad_fraccion: cantidad }
   return conCantidad(base, Math.max(1, Math.round(cantidad)))
 }
@@ -389,6 +462,47 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
     const reloj = window.setInterval(revisar, 30_000)
     return () => window.clearInterval(reloj)
   }, [carrito])
+
+  // Kits con descuento: cada cambio del carrito revisa que sigan completos y les pone su precio (ajustarKits). Si uno
+  // queda incompleto (se quitó un producto o cambió una cantidad), sus productos vuelven a su precio de siempre.
+  useEffect(() => {
+    const ajustar = () => {
+      const { carrito: nuevo, deshechos } = ajustarKits(carrito)
+      if (nuevo === carrito) return
+      setCarrito(nuevo)
+      if (deshechos.length > 0) {
+        toast.info(`${deshechos.length === 1 ? `El kit "${deshechos[0]}" quedó incompleto` : `Los kits ${deshechos.map(n => `"${n}"`).join(', ')} quedaron incompletos`}: sus productos vuelven a su precio de siempre`)
+      }
+    }
+    ajustar()
+  }, [carrito])
+
+  // Una venta que sale de un pedido web trae las líneas del kit marcadas pero sin sus productos: se leen aquí. Si el
+  // kit ya no está activo o perdió el descuento, las líneas quedan normales.
+  const kitsPorLeer = [...new Set(carrito.filter(i => i.kit && i.kit.componentes.length === 0).map(i => i.kit!.id))].sort().join(',')
+  useEffect(() => {
+    if (!kitsPorLeer) return
+    let vigente = true
+    createClient().rpc('kits_venta').then(({ data }) => {
+      if (!vigente) return
+      const porId = new Map((data ?? []).map(k => [k.id, k]))
+      setCarrito(prev => prev.map(it => {
+        if (!it.kit || it.kit.componentes.length > 0) return it
+        const k = porId.get(it.kit.id)
+        const componentes = (Array.isArray(k?.componentes) ? k.componentes : []) as { producto_id: string; cantidad: number; precio_kit: number }[]
+        const propio = componentes.find(c => c.producto_id === it.producto_id)
+        if (!k || !(Number(k.descuento_pct) > 0) || !propio) return conCantidad({ ...it, kit: null, precio_kit_aplica: null }, it.cantidad)
+        return {
+          ...it,
+          kit: {
+            id: k.id, nombre: k.nombre, descuento_pct: Number(k.descuento_pct), precio_kit: Number(propio.precio_kit),
+            componentes: componentes.map(c => ({ producto_id: c.producto_id, cantidad: Number(c.cantidad) })),
+          },
+        }
+      }))
+    })
+    return () => { vigente = false }
+  }, [kitsPorLeer])
 
   // Lista de precios del cliente elegido (null: no tiene, o es el cliente general)
   const [listaCliente, setListaCliente] = useState<{ clienteId: string; lista: { id: string; nombre: string } | null }>()
@@ -504,7 +618,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
 
   // Una venta con precio por cantidad o promoción no admite descuento global ni total editado (la BD también lo exige):
   // haya una línea así, esas dos opciones quedan apagadas
-  const hayPrecioCantidad = carrito.some(i => !i.es_fraccionado && (i.tramo_desde != null || enPromocion(i) || enLista(i)))
+  const hayPrecioCantidad = carrito.some(i => !i.es_fraccionado && (i.tramo_desde != null || enPromocion(i) || enLista(i) || !!i.kit))
   const descuentoTotalVigente = descuentoTotalActivo && !hayPrecioCantidad
   const totalManualVigente = editandoTotalManual && !hayPrecioCantidad
 
@@ -560,7 +674,8 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
     busquedaProducto.cambiar('')
 
     if (modo === 'completo') {
-      const idx = carrito.findIndex(i => i.producto_id === p.id && !i.es_fraccionado)
+      // Una línea de un kit no recibe unidades sueltas: el kit se rompería. Lo suelto va en su propia línea.
+      const idx = carrito.findIndex(i => i.producto_id === p.id && !i.es_fraccionado && !i.kit)
       if (idx >= 0) {
         const item = carrito[idx]
         const nuevaCantidad = item.cantidad + 1
@@ -667,18 +782,31 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
     const abrir = !mostrarKits
     setMostrarKits(abrir)
     if (!abrir || kits) return
+    // kits_venta trae el descuento y el precio de kit de cada producto (sql/kits_descuento.sql). Si todavía no existe,
+    // se leen los kits como antes: sin descuento, cada producto a su precio.
+    const conDescuento = await supabase.rpc('kits_venta')
+    if (!conDescuento.error) {
+      setKits((conDescuento.data ?? []).map(k => ({
+        id: k.id, nombre: k.nombre, descuento_pct: Number(k.descuento_pct),
+        componentes: ((Array.isArray(k.componentes) ? k.componentes : []) as { producto_id: string; cantidad: number; precio_kit: number }[])
+          .map(c => ({ producto_id: c.producto_id, cantidad: Number(c.cantidad), precio_kit: Number(c.precio_kit) })),
+      })))
+      return
+    }
     const { data, error } = await supabase.from('kits')
       .select('id, nombre, kit_productos(cantidad, orden, producto_id)')
       .eq('activo', true).order('orden').order('nombre')
     if (error) { setKits([]); toast.error('No se pudieron leer los kits', { description: error.message }); return }
     setKits((data ?? []).map(k => ({
-      id: k.id, nombre: k.nombre,
-      componentes: [...(k.kit_productos ?? [])].sort((a, b) => a.orden - b.orden).map(c => ({ producto_id: c.producto_id, cantidad: c.cantidad })),
+      id: k.id, nombre: k.nombre, descuento_pct: 0,
+      componentes: [...(k.kit_productos ?? [])].sort((a, b) => a.orden - b.orden).map(c => ({ producto_id: c.producto_id, cantidad: c.cantidad, precio_kit: 0 })),
     })))
   }
 
-  // Un kit entra completo o no entra: cada producto como línea normal por unidades, con su precio de hoy (promoción,
-  // precio por cantidad y lista del cliente, igual que si se agregara uno por uno). Si algo no alcanza, no agrega nada.
+  // Un kit entra completo o no entra. Sin descuento, cada producto se suma a su línea normal por unidades, con su precio
+  // de hoy (promoción, precio por cantidad y lista del cliente, igual que si se agregara uno por uno). Con descuento,
+  // cada producto va en una línea marcada con el kit y ajustarKits le pone su precio de kit. Si algo no alcanza, no
+  // agrega nada.
   const agregarKit = async (kit: KitVenta) => {
     if (agregandoKit) return
     setAgregandoKit(kit.id)
@@ -701,7 +829,9 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
         } as ProductoSearch,
       }]
     }))
-    const enCarrito = new Map(carrito.filter(i => !i.es_fraccionado).map(i => [i.producto_id, i.cantidad]))
+    // Lo que ya hay de cada producto en la venta, sumando sus líneas (sueltas y de kits)
+    const enCarrito = new Map<string, number>()
+    for (const i of carrito) if (!i.es_fraccionado) enCarrito.set(i.producto_id, (enCarrito.get(i.producto_id) ?? 0) + i.cantidad)
     const plan = planKit(kit.componentes.map(c => {
       const leido = porId.get(c.producto_id)
       return {
@@ -714,18 +844,28 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
       return
     }
     const sello = selloKit()
+    const conDescuento = kit.descuento_pct > 0
+    const marca = (c: KitVenta['componentes'][number]): KitLinea => ({
+      id: kit.id, nombre: kit.nombre, descuento_pct: kit.descuento_pct, precio_kit: c.precio_kit,
+      componentes: kit.componentes.map(x => ({ producto_id: x.producto_id, cantidad: x.cantidad })),
+    })
     setCarrito(prev => {
       let nuevo = prev
       kit.componentes.forEach((c, i) => {
         const p = porId.get(c.producto_id)!.producto
-        const idx = nuevo.findIndex(it => it.producto_id === c.producto_id && !it.es_fraccionado)
+        const idx = nuevo.findIndex(it => it.producto_id === c.producto_id && !it.es_fraccionado
+          && (conDescuento ? it.kit?.id === kit.id : !it.kit))
         nuevo = idx >= 0
           ? nuevo.map((it, j) => j === idx ? conCantidad(it, it.cantidad + c.cantidad) : it)
-          : [...nuevo, conCantidad({ ...nuevaLinea(p, 'completo'), key: `${p.id}-kit-${sello}-${i}` }, c.cantidad)]
+          : [...nuevo, conCantidad({ ...nuevaLinea(p, 'completo'), key: `${p.id}-kit-${sello}-${i}`, ...(conDescuento ? { kit: marca(c) } : {}) }, c.cantidad)]
       })
       return nuevo
     })
-    toast.success(`Kit "${kit.nombre}" agregado`, { description: 'Cada producto queda en su línea con su precio de hoy.' })
+    toast.success(`Kit "${kit.nombre}" agregado`, {
+      description: conDescuento
+        ? `Completo lleva ${textoDescuento(kit.descuento_pct)} % menos, sin sumarse a otros descuentos. Si quitas un producto, todo vuelve a su precio.`
+        : 'Cada producto queda en su línea con su precio de hoy.',
+    })
   }
 
   const agregarServicio = (s: ServicioSearch) => {
@@ -810,6 +950,8 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
       toast.error('Terminó una promoción: esos productos pasaron a su precio normal. Revisa el total antes de cobrar.')
       return
     }
+    if (carrito.some(i => i.kit && i.kit.componentes.length === 0)) { toast.error('Todavía se están leyendo los kits del pedido. Intenta de nuevo en un momento.'); return }
+    if (ajustarKits(carrito).carrito !== carrito) { toast.error('Los precios de un kit cambiaron. Revisa el total antes de cobrar.'); return }
     setSubmitting(true)
     setSubmitAction(action)
     try {
@@ -822,6 +964,8 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
         descuento_porcentaje: item.descuento_porcentaje,
         // El precio que se ve en pantalla: la BD lo compara con el que cobra y avisa si cambió
         ...(item.es_fraccionado ? {} : { precio_unitario: item.precio_unitario }),
+        // Línea de un kit completo con descuento (la BD revisa que el kit esté completo)
+        ...(item.kit && !item.es_fraccionado ? { kit_id: item.kit.id } : {}),
       }))
 
       const serviciosPayload = serviciosCarrito.map(s => ({
@@ -1327,6 +1471,14 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                               {item.precio_normal != null && <> (normal <s>{pesos(item.precio_normal)}</s>)</>}. Sin descuento adicional.
                             </p>
                           )}
+                          {item.kit && !item.es_fraccionado && (
+                            <p className="text-xs font-semibold text-entra">
+                              Kit {item.kit.nombre}
+                              {enKit(item)
+                                ? <>{item.precio_normal != null && <> (normal <s>{pesos(item.precio_normal)}</s>)</>}, completo lleva {textoDescuento(item.kit.descuento_pct)} % menos.</>
+                                : <>: este producto ya tiene un precio más bajo, así que se cobra ese.</>} Sin descuento adicional.
+                            </p>
+                          )}
                           {enLista(item) && item.lista && (
                             <p className="text-xs font-semibold text-entra">
                               Precio de lista {item.lista.nombre}
@@ -1340,7 +1492,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                             <AyudaPesoVenta id={`peso-${item.key}`} pesoUnitario={item.peso_unitario_g} cantidad={item.cantidad}
                               onCantidad={n => cambiarCantidad(idx, item, n)} />
                           )}
-                          {descuentoHabilitado && !item.es_fraccionado && item.tramo_desde == null && !enPromocion(item) && !enLista(item) && (
+                          {descuentoHabilitado && !item.es_fraccionado && item.tramo_desde == null && !enPromocion(item) && !enLista(item) && !item.kit && (
                             <div className="flex items-center gap-2 border-t border-linea pt-2">
                               <Switch checked={item.descuento_habilitado} aria-label="Descuento en este producto"
                                 onCheckedChange={v => setCarrito(prev => prev.map((it, i) => i === idx ? { ...it, descuento_habilitado: v, descuento_porcentaje: v ? 5 : 0 } : it))} />
@@ -1467,7 +1619,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                         <button key={k.id} type="button" onClick={() => agregarKit(k)} disabled={!!agregandoKit}
                           className="flex min-h-12 items-center justify-between gap-2 rounded-xl border border-linea px-3 text-left hover:bg-velo/5 disabled:opacity-60">
                           <span className="font-semibold text-tinta">{k.nombre}</span>
-                          <span className="text-sm text-suave">{agregandoKit === k.id ? 'Agregando…' : `${k.componentes.length} productos`}</span>
+                          <span className="text-sm text-suave">{agregandoKit === k.id ? 'Agregando…' : `${k.componentes.length} productos${k.descuento_pct > 0 ? ` · ${textoDescuento(k.descuento_pct)} % menos completo` : ''}`}</span>
                         </button>
                       ))}
                     </div>

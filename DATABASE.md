@@ -269,7 +269,7 @@ La lista de cada cliente (como mucho una). Solo la escribe `asignar_lista_client
 
 ### `kits`
 Productos que se venden juntos (nota 32). Los leen todos los usuarios con sesión y solo los escriben `guardar_kit` y
-`eliminar_kit` (administrador). No tienen precio ni descuento propio.
+`eliminar_kit` (administrador). No tienen precio propio; pueden tener un descuento si se llevan completos (nota 33).
 
 | Columna | Tipo | Nullable | Default |
 |---|---|---|---|
@@ -281,6 +281,8 @@ Productos que se venden juntos (nota 32). Los leen todos los usuarios con sesió
 | activo | boolean | NO | true | Pausado no aparece en caja ni en la tienda |
 | publicado_web | boolean | NO | false | Se copia a `web.kits` |
 | orden | integer | NO | 0 |
+| descuento_pct | numeric(4,1) | NO | 0 | 0 a 10. Solo con el kit completo (nota 33, pendiente) |
+| banner | boolean | NO | false | Sale como banner en la portada de la tienda (nota 33, pendiente) |
 | creado_por | uuid | YES | — | FK → profiles (on delete set null) |
 | created_at | timestamptz | NO | now() |
 | updated_at | timestamptz | NO | now() |
@@ -380,6 +382,7 @@ Relación muchos-a-muchos entre productos y proveedores.
 | precio_cantidad_desde | int4 | YES | — | Si la línea se cobró con precio por cantidad, la cantidad mínima del tramo aplicado; null = precio normal |
 | promocion_id | uuid | YES | — | FK → promociones (on delete set null). La promoción con la que se cobró la línea (nota 30) |
 | lista_precio_id | uuid | YES | — | FK → listas_precios (on delete set null). La lista con la que se cobró la línea (nota 31) |
+| kit_id | uuid | YES | — | FK → kits (on delete set null). Kit completo con descuento del que hizo parte la línea (nota 33, pendiente) |
 
 ---
 
@@ -1327,6 +1330,7 @@ Registro único (`id = 1`): `nombre`, `direccion`, `ciudad`, `telefono`, `whatsa
 Una fila por kit activo y publicado cuyos productos estén todos activos (nota 32). Clave `kit_id`. Columnas: `slug`
 (único), `nombre`, `descripcion`, `imagen_url`, `componentes` (jsonb `[{"producto_id", "cantidad"}]` en el orden del kit),
 `orden`, `actualizado_en`. Sin precios: la tienda toma los de `web.catalogo` y oculta el kit si falta alguno.
+Con la nota 33 (pendiente) suma `descuento_pct`, `banner` y `precio_kit` en cada componente.
 La llenan `web_copia.refrescar_kit` y los disparadores de `kits`, `kit_productos` y `productos.activo`; sus cambios
 marcan la etiqueta `catalogo` en `web.cambios_catalogo`.
 
@@ -1618,3 +1622,22 @@ nada en el buzón). Los errores para el cliente salen con código P0001; el cód
       muestra con los precios de `web.catalogo` y los oculta si alguno de sus productos no está en el catálogo. El
       botón agrega cada producto a la lista de pedido, y el pedido se cobra como siempre en `recibir_pedido`.
     - `web_copia.marcar_cambio_tienda` trata `web.kits` como parte del catálogo (etiqueta `catalogo`).
+
+33. **Descuento de kit completo y banner** (SQL en `sql/kits_descuento.sql`, prueba en
+    `sql/pruebas_web/09_kits_descuento.sql`; pendiente de aplicar en la base real):
+    - `kits.descuento_pct` (0 a 10, un decimal) lo fija el administrador. Solo vale con el kit completo: todos sus
+      productos, cada uno en una sola línea por unidades marcada con `kit_id`, sin descuento por línea y en la misma
+      cantidad de kits (`kits_completos`). `guardar_kit` no deja guardar un descuento que ponga un producto bajo su costo
+      con IVA y dice el máximo.
+    - `precio_kit(producto, pct)`: precio normal menos el descuento, redondeado hacia arriba a $50; si queda bajo el
+      costo con IVA o no baja, el normal.
+    - `registrar_venta` y `registrar_venta_credito` cobran cada línea del kit al menor entre su precio de kit y el que ya
+      tendría (promoción, lista o precio por cantidad, que cuenta todo el producto de la venta); nunca los dos. Una
+      venta con kits no admite descuento global ni total editado. Guardan `venta_items.kit_id`. Una línea marcada con un
+      kit incompleto se rechaza (`validar_kits_venta`).
+    - `web_copia.recibir_pedido` hace lo mismo con los pedidos de la tienda, pero un kit incompleto no se rechaza: sus
+      líneas se cobran a su precio normal. El pedido guarda `kit_id` y el nombre del kit en cada línea.
+    - `kits_venta()` da a caja los kits activos con su descuento y el precio de kit de cada producto.
+    - `web.kits` suma `descuento_pct`, `banner` y `precio_kit` por componente; se recalcula cuando cambia el precio o el
+      costo de un producto del kit, y no se reescribe si nada cambió.
+    - Lo que no va en un kit con descuento se cobra exactamente igual que antes.

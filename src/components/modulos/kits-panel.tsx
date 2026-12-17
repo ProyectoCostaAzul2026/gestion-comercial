@@ -14,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Aviso } from '@/components/ui/aviso'
 import { EncabezadoPagina } from '@/components/ui/encabezado-pagina'
 import { MiniaturaProducto } from '@/components/ui/producto-miniatura'
-import { cantidadKit, erroresKit, totalKit } from '@/lib/kits'
+import { cantidadKit, descuentoKit, kitBajoCosto, maximoDescuentoKit, pisoProducto, erroresKit, precioKit, textoDescuento, totalKit } from '@/lib/kits'
 
 export interface ProductoKit {
   id: string
@@ -23,6 +23,8 @@ export interface ProductoKit {
   imagen_url: string | null
   precio_venta: number
   activo: boolean
+  /** Costo con IVA: el precio de kit nunca baja de aquí */
+  piso: number
   cantidad: number
 }
 
@@ -35,6 +37,10 @@ export interface KitAdmin {
   activo: boolean
   publicado_web: boolean
   orden: number
+  /** Descuento de 0 a 10 % si se lleva el kit completo (0: sin descuento) */
+  descuento_pct: number
+  /** Sale como banner en la portada de la tienda */
+  banner: boolean
   productos: ProductoKit[]
 }
 
@@ -46,23 +52,26 @@ interface Borrador {
   activo: boolean
   publicado_web: boolean
   orden: string
+  descuento: string
+  banner: boolean
   productos: (Omit<ProductoKit, 'cantidad'> & { cantidad: string })[]
 }
 
 const pesos = (n: number) => `$${Math.round(n).toLocaleString('es-CO')}`
 
 function borradorNuevo(): Borrador {
-  return { id: null, nombre: '', descripcion: '', imagen: '', activo: true, publicado_web: false, orden: '0', productos: [] }
+  return { id: null, nombre: '', descripcion: '', imagen: '', activo: true, publicado_web: false, orden: '0', descuento: '0', banner: false, productos: [] }
 }
 
 function borradorDe(k: KitAdmin): Borrador {
   return {
     id: k.id, nombre: k.nombre, descripcion: k.descripcion ?? '', imagen: k.imagen_url ?? '', activo: k.activo,
-    publicado_web: k.publicado_web, orden: String(k.orden), productos: k.productos.map(p => ({ ...p, cantidad: String(p.cantidad) })),
+    publicado_web: k.publicado_web, orden: String(k.orden), descuento: textoDescuento(k.descuento_pct), banner: k.banner, productos: k.productos.map(p => ({ ...p, cantidad: String(p.cantidad) })),
   }
 }
 
-const argumentos = (b: { id: string | null; nombre: string; descripcion: string; imagen: string; activo: boolean; publicado_web: boolean; orden: number; productos: { id: string; cantidad: number }[] }) => ({
+// Sin la migración del descuento (sql/kits_descuento.sql) guardar_kit tiene 8 argumentos: no se le mandan los nuevos
+const argumentos = (b: { id: string | null; nombre: string; descripcion: string; imagen: string; activo: boolean; publicado_web: boolean; orden: number; descuento: number; banner: boolean; productos: { id: string; cantidad: number }[] }, conDescuento: boolean) => ({
   p_id: b.id,
   p_nombre: b.nombre.trim(),
   p_descripcion: b.descripcion.trim() || null,
@@ -71,9 +80,10 @@ const argumentos = (b: { id: string | null; nombre: string; descripcion: string;
   p_publicado_web: b.publicado_web,
   p_orden: b.orden,
   p_productos: b.productos.map(p => ({ producto_id: p.id, cantidad: p.cantidad })),
+  ...(conDescuento ? { p_descuento_pct: b.descuento, p_banner: b.banner } : {}),
 })
 
-export function KitsPanel({ kits, errorCarga }: { kits: KitAdmin[]; errorCarga: string | null }) {
+export function KitsPanel({ kits, errorCarga, descuentoDisponible = true }: { kits: KitAdmin[]; errorCarga: string | null; descuentoDisponible?: boolean }) {
   const supabase = useMemo(() => createClient(), [])
   const router = useRouter()
   const [borrador, setBorrador] = useState<Borrador | null>(null)
@@ -92,13 +102,18 @@ export function KitsPanel({ kits, errorCarga }: { kits: KitAdmin[]; errorCarga: 
     setBusqueda(''); setResultados([])
     if (!borrador || borrador.productos.some(p => p.id === id)) return
     const { data, error } = await supabase.from('productos')
-      .select('id, nombre, codigo, imagen_url, precio_venta, activo').eq('id', id).single()
+      .select('id, nombre, codigo, imagen_url, precio_venta, activo, precio_costo_base, tiene_iva, iva_incluido, porcentaje_iva').eq('id', id).single()
     if (error || !data) { toast.error('No se pudo leer el producto'); return }
     setBorrador(b => b && ({
       ...b,
       productos: [...b.productos, {
         id: data.id, nombre: data.nombre, codigo: data.codigo, imagen_url: data.imagen_url,
         precio_venta: Number(data.precio_venta), activo: data.activo, cantidad: '1',
+        piso: pisoProducto({
+          precio_costo_base: data.precio_costo_base == null ? null : Number(data.precio_costo_base),
+          tiene_iva: data.tiene_iva, iva_incluido: data.iva_incluido,
+          porcentaje_iva: data.porcentaje_iva == null ? null : Number(data.porcentaje_iva),
+        }),
       }],
     }))
   }
@@ -114,13 +129,22 @@ export function KitsPanel({ kits, errorCarga }: { kits: KitAdmin[]; errorCarga: 
 
   const errores = useMemo(() => {
     if (!borrador) return []
-    const e = erroresKit(borrador)
+    const e = erroresKit(descuentoDisponible ? borrador : { ...borrador, descuento: '0' })
+    const pct = descuentoKit(borrador.descuento) ?? 0
+    if (descuentoDisponible && pct > 0) {
+      for (const p of borrador.productos) {
+        const maximo = maximoDescuentoKit(p.precio_venta, p.piso)
+        if (kitBajoCosto(p.precio_venta, pct, p.piso)) e.push(`Con ${textoDescuento(pct)} % "${p.nombre}" queda por debajo de su costo. Para ese producto el máximo es ${textoDescuento(maximo)} %`)
+      }
+    }
     if (borrador.activo) for (const p of borrador.productos) if (!p.activo) e.push(`"${p.nombre}" está desactivado: quítalo del kit o pausa el kit`)
     if (!/^-?[0-9]{1,4}$/.test(borrador.orden.trim())) e.push('El orden es un número entero')
     return e
-  }, [borrador])
+  }, [borrador, descuentoDisponible])
 
   const total = borrador ? totalKit(borrador.productos.map(p => ({ cantidad: cantidadKit(p.cantidad) ?? 0, precio: p.precio_venta }))) : 0
+  const pctBorrador = borrador && descuentoDisponible ? descuentoKit(borrador.descuento) ?? 0 : 0
+  const totalConKit = borrador ? totalKit(borrador.productos.map(p => ({ cantidad: cantidadKit(p.cantidad) ?? 0, precio: precioKit(p.precio_venta, pctBorrador, p.piso) }))) : 0
 
   const guardar = async () => {
     if (!borrador || errores.length > 0) return
@@ -128,8 +152,9 @@ export function KitsPanel({ kits, errorCarga }: { kits: KitAdmin[]; errorCarga: 
     const { error } = await supabase.rpc('guardar_kit', argumentos({
       ...borrador,
       orden: Number(borrador.orden.trim()),
+      descuento: descuentoKit(borrador.descuento) ?? 0,
       productos: borrador.productos.map(p => ({ id: p.id, cantidad: cantidadKit(p.cantidad)! })),
-    }))
+    }, descuentoDisponible))
     setGuardando(false)
     if (error) { toast.error('No se guardó el kit', { description: error.message }); return }
     toast.success(borrador.id ? 'Kit actualizado' : 'Kit creado', {
@@ -143,7 +168,8 @@ export function KitsPanel({ kits, errorCarga }: { kits: KitAdmin[]; errorCarga: 
     const { error } = await supabase.rpc('guardar_kit', argumentos({
       id: k.id, nombre: k.nombre, descripcion: k.descripcion ?? '', imagen: k.imagen_url ?? '', orden: k.orden,
       activo: cambio.activo ?? k.activo, publicado_web: cambio.publicado_web ?? k.publicado_web, productos: k.productos,
-    }))
+      descuento: k.descuento_pct, banner: k.banner,
+    }, descuentoDisponible))
     if (error) { toast.error('No se pudo cambiar', { description: error.message }); return }
     toast.success(aviso)
     router.refresh()
@@ -152,7 +178,7 @@ export function KitsPanel({ kits, errorCarga }: { kits: KitAdmin[]; errorCarga: 
   const eliminar = async (k: KitAdmin) => {
     const ok = await confirmar({
       titulo: `¿Eliminar "${k.nombre}"?`,
-      mensaje: 'Sale de la caja y de la tienda. Las ventas que ya se hicieron con él no cambian, porque cada producto quedó en su propia línea.',
+      mensaje: 'Sale de la caja y de la tienda. Las ventas que ya se hicieron con él no cambian: cada producto quedó en su propia línea con el precio que se cobró.',
       tono: 'peligro', textoConfirmar: 'Eliminar',
     })
     if (!ok) return
@@ -166,7 +192,7 @@ export function KitsPanel({ kits, errorCarga }: { kits: KitAdmin[]; errorCarga: 
     return (
       <div className="mx-auto max-w-3xl space-y-4">
         <EncabezadoPagina titulo={borrador.id ? 'Editar kit' : 'Nuevo kit'}
-          subtitulo="Productos que se venden juntos. En caja se agregan de una vez y cada uno se cobra a su precio de siempre." />
+          subtitulo="Productos que se venden juntos. En caja se agregan de una vez, cada uno en su línea." />
         <div className="space-y-4 rounded-2xl border border-linea bg-superficie p-4">
           <div className="grid gap-3 sm:grid-cols-4">
             <div className="space-y-1.5 sm:col-span-3">
@@ -199,16 +225,44 @@ export function KitsPanel({ kits, errorCarga }: { kits: KitAdmin[]; errorCarga: 
             <Switch checked={borrador.publicado_web} onCheckedChange={v => setBorrador({ ...borrador, publicado_web: v })} />
             Mostrar en la tienda web
           </label>
-          <p className="text-xs text-suave">
-            El kit no tiene precio propio ni descuento: cada producto se cobra a su precio, con su promoción o la lista del
-            cliente si la tiene. La tienda lo oculta solo si alguno de sus productos deja de estar a la venta.
-          </p>
+          {descuentoDisponible ? (
+            <>
+              <div className="grid gap-3 sm:grid-cols-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="kit-descuento">Descuento del kit (%)</Label>
+                  <Input id="kit-descuento" inputMode="decimal" maxLength={4} value={borrador.descuento} placeholder="0"
+                    onChange={e => setBorrador({ ...borrador, descuento: e.target.value })} />
+                </div>
+                <p className="self-end text-xs text-suave sm:col-span-3">
+                  De 0 a 10 %. Solo se aplica si el cliente lleva el kit completo, en caja y en la tienda. No se suma a
+                  promociones, listas, precios por cantidad ni otros descuentos: cada producto se cobra al menor de esos
+                  precios, y ninguno queda por debajo de su costo con IVA.
+                </p>
+              </div>
+              <label className="flex items-center gap-3 text-sm text-tinta">
+                <Switch checked={borrador.banner} onCheckedChange={v => setBorrador({ ...borrador, banner: v })} />
+                Mostrar como banner en la portada de la tienda (con sus productos y el ahorro)
+              </label>
+            </>
+          ) : (
+            <p className="text-xs text-suave">
+              El descuento del kit y el banner de la portada estarán disponibles cuando se aplique su cambio en la base de
+              datos. Mientras tanto cada producto se cobra a su precio de siempre.
+            </p>
+          )}
+          <p className="text-xs text-suave">La tienda oculta el kit si alguno de sus productos deja de estar a la venta.</p>
         </div>
 
         <div className="space-y-3 rounded-2xl border border-linea bg-superficie p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-lg font-bold text-tinta">Productos ({borrador.productos.length})</h2>
-            {borrador.productos.length > 0 && <p className="text-sm text-suave">Hoy suma <strong className="cifra text-tinta">{pesos(total)}</strong></p>}
+            {borrador.productos.length > 0 && (
+              <p className="text-sm text-suave">
+                {totalConKit < total
+                  ? <>Completo: <s className="cifra">{pesos(total)}</s> <strong className="cifra text-tinta">{pesos(totalConKit)}</strong> (ahorra {pesos(total - totalConKit)})</>
+                  : <>Hoy suma <strong className="cifra text-tinta">{pesos(total)}</strong></>}
+              </p>
+            )}
           </div>
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-suave" />
@@ -233,6 +287,7 @@ export function KitsPanel({ kits, errorCarga }: { kits: KitAdmin[]; errorCarga: 
                 <p className="truncate text-[15px] text-tinta">{p.nombre}</p>
                 <p className="text-xs text-suave">
                   {pesos(p.precio_venta)} c/u
+                  {precioKit(p.precio_venta, pctBorrador, p.piso) < p.precio_venta && <> · en kit {pesos(precioKit(p.precio_venta, pctBorrador, p.piso))}</>}
                   {!p.activo && <strong className="text-sale"> · Desactivado</strong>}
                 </p>
               </div>
@@ -282,13 +337,16 @@ export function KitsPanel({ kits, errorCarga }: { kits: KitAdmin[]; errorCarga: 
                 <h2 className="text-lg font-bold text-tinta">{k.nombre}</h2>
                 <p className="text-sm text-suave">
                   {k.productos.length} productos · hoy suma {pesos(totalKit(k.productos.map(p => ({ cantidad: p.cantidad, precio: p.precio_venta }))))}
+                  {k.descuento_pct > 0 && <> · completo {pesos(totalKit(k.productos.map(p => ({ cantidad: p.cantidad, precio: precioKit(p.precio_venta, k.descuento_pct, p.piso) }))))}</>}
                 </p>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${k.activo ? 'bg-[color-mix(in_oklab,var(--entra)_14%,transparent)] text-entra' : 'bg-realce text-suave'}`}>
                   {k.activo ? 'Activo' : 'Pausado'}
                 </span>
+                {k.descuento_pct > 0 && <span className="rounded-full bg-realce px-2.5 py-1 text-xs font-semibold text-tinta">{textoDescuento(k.descuento_pct)} % completo</span>}
                 {k.publicado_web && <span className="rounded-full bg-realce px-2.5 py-1 text-xs font-semibold text-tinta">En la tienda</span>}
+                {k.publicado_web && k.banner && <span className="rounded-full bg-realce px-2.5 py-1 text-xs font-semibold text-tinta">Banner</span>}
               </div>
             </div>
             <p className="text-sm text-tinta">

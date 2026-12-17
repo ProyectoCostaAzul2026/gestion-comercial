@@ -1069,9 +1069,11 @@ export type Database = {
       kits: {
         Row: {
           activo: boolean
+          banner: boolean
           creado_por: string | null
           created_at: string
           descripcion: string | null
+          descuento_pct: number
           id: string
           imagen_url: string | null
           nombre: string
@@ -1082,9 +1084,11 @@ export type Database = {
         }
         Insert: {
           activo?: boolean
+          banner?: boolean
           creado_por?: string | null
           created_at?: string
           descripcion?: string | null
+          descuento_pct?: number
           id?: string
           imagen_url?: string | null
           nombre: string
@@ -1095,9 +1099,11 @@ export type Database = {
         }
         Update: {
           activo?: boolean
+          banner?: boolean
           creado_por?: string | null
           created_at?: string
           descripcion?: string | null
+          descuento_pct?: number
           id?: string
           imagen_url?: string | null
           nombre?: string
@@ -2477,6 +2483,7 @@ export type Database = {
           es_fraccionado: boolean
           id: string
           iva_unitario: number
+          kit_id: string | null
           lista_precio_id: string | null
           nombre_producto: string
           precio_cantidad_desde: number | null
@@ -2496,6 +2503,7 @@ export type Database = {
           es_fraccionado?: boolean
           id?: string
           iva_unitario?: number
+          kit_id?: string | null
           lista_precio_id?: string | null
           nombre_producto: string
           precio_cantidad_desde?: number | null
@@ -2515,6 +2523,7 @@ export type Database = {
           es_fraccionado?: boolean
           id?: string
           iva_unitario?: number
+          kit_id?: string | null
           lista_precio_id?: string | null
           nombre_producto?: string
           precio_cantidad_desde?: number | null
@@ -2525,6 +2534,13 @@ export type Database = {
           venta_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "venta_items_kit_id_fkey"
+            columns: ["kit_id"]
+            isOneToOne: false
+            referencedRelation: "kits"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "venta_items_lista_precio_id_fkey"
             columns: ["lista_precio_id"]
@@ -3077,7 +3093,9 @@ export type Database = {
       guardar_kit: {
         Args: {
           p_activo: boolean
+          p_banner?: boolean
           p_descripcion: string | null
+          p_descuento_pct?: number
           p_id: string | null
           p_imagen_url: string | null
           p_nombre: string
@@ -3148,9 +3166,22 @@ export type Database = {
         Args: { p_cantidad: number; p_producto_id: string }
         Returns: undefined
       }
+      kits_venta: {
+        Args: never
+        Returns: {
+          componentes: Json
+          descuento_pct: number
+          id: string
+          nombre: string
+        }[]
+      }
       ordenar_medidas: {
         Args: { p_producto_ids: string[]; p_restablecer?: boolean }
         Returns: undefined
+      }
+      precio_kit: {
+        Args: { p_pct: number; p_producto_id: string }
+        Returns: number
       }
       precio_especial: {
         Args: { p_cliente_id: string; p_producto_id: string }
