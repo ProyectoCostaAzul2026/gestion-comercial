@@ -13,11 +13,16 @@ export default async function EditarClientePage({
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const { data: cliente, error } = await supabase
+  // Con los datos fiscales si la base ya los tiene (migración factura_electronica_emision); si no, sin ellos
+  const fiscales = await supabase
     .from('clientes')
-    .select('id, nombre, telefono, email, nit_cc, direccion, notas, es_cliente_generico')
+    .select('id, nombre, telefono, email, nit_cc, direccion, notas, es_cliente_generico, tipo_documento, dv, tipo_persona, responsabilidad_fiscal, municipio_codigo')
     .eq('id', id)
     .single()
+  const conDatosFiscales = !fiscales.error
+  const { data: cliente, error } = conDatosFiscales
+    ? fiscales
+    : await supabase.from('clientes').select('id, nombre, telefono, email, nit_cc, direccion, notas, es_cliente_generico').eq('id', id).single()
 
   if (error || !cliente) notFound()
 
@@ -38,7 +43,7 @@ export default async function EditarClientePage({
             El cliente de mostrador es un registro del sistema y no se puede editar.
           </p>
         ) : (
-          <ClienteForm cliente={cliente} />
+          <ClienteForm cliente={cliente} conDatosFiscales={conDatosFiscales} />
         )}
       </div>
     </div>

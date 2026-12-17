@@ -390,3 +390,12 @@ el uso; 2) intentar el mismo cupón otra vez con ese cliente: debe decir "ya se 
 venta; 3) con la regla "Compra desde un valor", hacer una venta por encima del valor y anotar el código CA; devolver
 parte de los productos hasta quedar por debajo del valor: en "Últimos cupones entregados" el código debe salir anulado;
 4) anular las ventas y eliminar los cupones de prueba.
+
+### Sistema: factura electrónica (simulada, DIAN y Siigo detenidos)
+
+`sql/factura_electronica_emision.sql` (probada en la base local: 53 casos), motor en `src/lib/facturacion/`, pantalla en
+el detalle de la venta y en Configuración › Factura electrónica, datos fiscales en la ficha del cliente. Orden: primero
+la migración (espera el sí de Luis), después unir el PR; sin la migración, el detalle de la venta avisa que falta y la
+ficha del cliente no muestra los datos fiscales. Prueba de Luis: los pasos de "Cómo probar hoy" en
+`docs/factura-electronica.md`.
+

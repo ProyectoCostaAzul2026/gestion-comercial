@@ -672,7 +672,23 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
    * Después de registrar: pide los cupones que ganó el cliente. Nunca frena la venta. El uso del cupón de caja ya quedó
    * con la venta (registrar_venta_con_cupon y registrar_venta_credito_con_cupon, en la misma transacción).
    */
+  // Factura electrónica al vender (solo si en Configuración está encendido "Emitir sola al vender"); no detiene la caja
+  const facturarAlVender = (ventaId: string) => {
+    if (!facturaElectronica) return
+    fetch('/api/facturacion/emitir', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accion: 'facturar', ventaId, automatica: true }),
+    })
+      .then((r) => r.json())
+      .then((r: { estado?: string; numero?: string; mensajes?: string[] }) => {
+        if (r.estado === 'aceptada') toast.success(`Factura ${r.numero ?? ''} emitida`, { description: (r.mensajes ?? []).join(' ') })
+        else if (r.estado && r.estado !== 'omitida') toast.warning('La factura electrónica no salió', { description: `${(r.mensajes ?? []).join(' ')} Reintenta desde el detalle de la venta.` })
+      })
+      .catch(() => toast.warning('La factura electrónica no salió', { description: 'Reintenta desde el detalle de la venta.' }))
+  }
+
   const despuesDeRegistrar = async (ventaId: string, seguir: () => void) => {
+    facturarAlVender(ventaId)
     const { data, error } = await supabase.rpc('emitir_cupones_venta', { p_venta_id: ventaId })
     if (error) { console.warn('Cupones automáticos:', error.message); seguir(); return }
     const r = data as { cupones?: CuponEntregado[]; falta_telefono?: boolean } | null

@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/lib/avisos'
 import { useNavegacion } from '@/lib/navegacion'
 import { confirmar } from '@/components/ui/confirmar'
+import { MUNICIPIOS, RESPONSABILIDADES, TIPOS_DOCUMENTO, digitoVerificacion, separarNit } from '@/lib/facturacion/documento'
 
 interface ClienteFormState {
   nombre: string
@@ -17,9 +18,23 @@ interface ClienteFormState {
   nit_cc: string
   direccion: string
   notas: string
+  tipo_documento: string
+  dv: string
+  tipo_persona: string
+  responsabilidad_fiscal: string
+  municipio_codigo: string
 }
 
-export interface ClienteExistente {
+/** Datos para la factura electrónica (columnas de la migración factura_electronica_emision) */
+export interface DatosFiscalesCliente {
+  tipo_documento: string | null
+  dv: string | null
+  tipo_persona: string | null
+  responsabilidad_fiscal: string | null
+  municipio_codigo: string | null
+}
+
+export interface ClienteExistente extends Partial<DatosFiscalesCliente> {
   id: string
   nombre: string
   telefono: string | null
@@ -32,11 +47,13 @@ export interface ClienteExistente {
 interface ClienteFormProps {
   cliente?: ClienteExistente
   onSuccess?: () => void
+  /** La base ya tiene los datos fiscales (migración factura_electronica_emision) */
+  conDatosFiscales?: boolean
 }
 
 function estadoInicial(cliente?: ClienteExistente): ClienteFormState {
   if (!cliente) {
-    return { nombre: '', telefono: '', email: '', nit_cc: '', direccion: '', notas: '' }
+    return { nombre: '', telefono: '', email: '', nit_cc: '', direccion: '', notas: '', tipo_documento: '13', dv: '', tipo_persona: 'natural', responsabilidad_fiscal: 'R-99-PN', municipio_codigo: '11001' }
   }
   return {
     nombre: cliente.nombre,
@@ -45,10 +62,15 @@ function estadoInicial(cliente?: ClienteExistente): ClienteFormState {
     nit_cc: cliente.nit_cc ?? '',
     direccion: cliente.direccion ?? '',
     notas: cliente.notas ?? '',
+    tipo_documento: cliente.tipo_documento ?? '13',
+    dv: cliente.dv ?? '',
+    tipo_persona: cliente.tipo_persona ?? 'natural',
+    responsabilidad_fiscal: cliente.responsabilidad_fiscal ?? 'R-99-PN',
+    municipio_codigo: cliente.municipio_codigo ?? '',
   }
 }
 
-export function ClienteForm({ cliente, onSuccess }: ClienteFormProps) {
+export function ClienteForm({ cliente, onSuccess, conDatosFiscales = false }: ClienteFormProps) {
   const esEdicion = !!cliente
   const supabase = createClient()
   const { volver } = useNavegacion()
@@ -90,6 +112,13 @@ export function ClienteForm({ cliente, onSuccess }: ClienteFormProps) {
         nit_cc: form.nit_cc || null,
         direccion: form.direccion || null,
         notas: form.notas || null,
+        ...(conDatosFiscales ? {
+          tipo_documento: form.tipo_documento,
+          dv: form.tipo_documento === '31' ? (form.dv || separarNit(form.nit_cc).dv || (separarNit(form.nit_cc).numero ? digitoVerificacion(separarNit(form.nit_cc).numero) : null)) : null,
+          tipo_persona: form.tipo_persona,
+          responsabilidad_fiscal: form.responsabilidad_fiscal,
+          municipio_codigo: /^\d{5}$/.test(form.municipio_codigo) ? form.municipio_codigo : null,
+        } : {}),
       }
 
       if (esEdicion) {
@@ -128,6 +157,7 @@ export function ClienteForm({ cliente, onSuccess }: ClienteFormProps) {
 
   const inputCls = 'h-12 border-linea-fuerte bg-superficie text-[16px] text-tinta placeholder:text-tenue focus:border-accion focus:ring-3 focus:ring-accion/25'
   const labelCls = 'text-sm font-semibold text-suave'
+  const selectCls = 'h-12 w-full rounded-lg border border-linea-fuerte bg-superficie px-3 text-[16px] text-tinta focus:border-accion focus:ring-3 focus:ring-accion/25'
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
@@ -153,6 +183,50 @@ export function ClienteForm({ cliente, onSuccess }: ClienteFormProps) {
         <Label htmlFor="nit_cc" className={labelCls}>NIT / CC</Label>
         <Input id="nit_cc" className={inputCls} value={form.nit_cc} onChange={(e) => handleChange('nit_cc', e.target.value)} />
       </div>
+
+      {conDatosFiscales && (
+        <fieldset className="space-y-3 rounded-xl border border-linea p-3">
+          <legend className="px-1 text-sm font-semibold text-suave">Para la factura electrónica</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="tipo_documento" className={labelCls}>Tipo de documento</Label>
+              <select id="tipo_documento" className={selectCls} value={form.tipo_documento} onChange={(e) => handleChange('tipo_documento', e.target.value)}>
+                {TIPOS_DOCUMENTO.map((t) => <option key={t.codigo} value={t.codigo}>{t.nombre}</option>)}
+              </select>
+            </div>
+            {form.tipo_documento === '31' && (
+              <div className="space-y-2">
+                <Label htmlFor="dv" className={labelCls}>Dígito de verificación</Label>
+                <Input id="dv" inputMode="numeric" maxLength={1} className={inputCls} value={form.dv}
+                  placeholder={separarNit(form.nit_cc).numero ? digitoVerificacion(separarNit(form.nit_cc).numero) : ''}
+                  onChange={(e) => handleChange('dv', e.target.value.replace(/\D/g, ''))} />
+              </div>
+            )}
+            <div className="space-y-2">
+              <Label htmlFor="tipo_persona" className={labelCls}>Persona</Label>
+              <select id="tipo_persona" className={selectCls} value={form.tipo_persona} onChange={(e) => handleChange('tipo_persona', e.target.value)}>
+                <option value="natural">Natural</option>
+                <option value="juridica">Jurídica (empresa)</option>
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="responsabilidad_fiscal" className={labelCls}>Responsabilidad fiscal</Label>
+              <select id="responsabilidad_fiscal" className={selectCls} value={form.responsabilidad_fiscal} onChange={(e) => handleChange('responsabilidad_fiscal', e.target.value)}>
+                {RESPONSABILIDADES.map((r) => <option key={r.codigo} value={r.codigo}>{r.nombre}</option>)}
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="municipio_codigo" className={labelCls}>Municipio</Label>
+              <select id="municipio_codigo" className={selectCls} value={form.municipio_codigo} onChange={(e) => handleChange('municipio_codigo', e.target.value)}>
+                <option value="">Sin municipio</option>
+                {MUNICIPIOS.map((m) => <option key={m.codigo} value={m.codigo}>{m.nombre}</option>)}
+                {form.municipio_codigo && !MUNICIPIOS.some((m) => m.codigo === form.municipio_codigo) && <option value={form.municipio_codigo}>Código {form.municipio_codigo}</option>}
+              </select>
+            </div>
+          </div>
+          <p className="text-xs text-tenue">Solo hace falta para el cliente que pide factura. El correo de arriba es donde se le envía.</p>
+        </fieldset>
+      )}
 
       <div className="space-y-2">
         <Label htmlFor="direccion" className={labelCls}>Dirección</Label>

@@ -41,3 +41,14 @@ alter default privileges in schema public grant all on tables to anon, authentic
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
+
+-- Vault de mentiras (Supabase Vault guarda los secretos cifrados; aquí van en claro, solo para la base de prueba)
+create schema if not exists vault;
+create table if not exists vault.secrets (id uuid primary key default gen_random_uuid(), name text unique, secret text,
+  description text, updated_at timestamptz not null default now());
+create or replace view vault.decrypted_secrets as select id, name, secret as decrypted_secret, description, updated_at from vault.secrets;
+create or replace function vault.create_secret(new_secret text, new_name text default null, new_description text default '')
+returns uuid language sql as $$ insert into vault.secrets(secret, name, description) values (new_secret, new_name, new_description) returning id $$;
+create or replace function vault.update_secret(secret_id uuid, new_secret text default null, new_name text default null,
+  new_description text default null) returns void language sql as
+$$ update vault.secrets set secret = coalesce(new_secret, secret), updated_at = now() where id = secret_id $$;

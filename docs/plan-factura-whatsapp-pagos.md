@@ -189,7 +189,8 @@ ambiente de pruebas que dé su soporte.
 ## Orden de trabajo
 
 1. Factura: datos fiscales, motor con el conector simulado, UBL, CUFE, firma con certificado de prueba, PDF y pantalla.
-2. Factura: conector DIAN y conector Siigo, los dos detenidos.
+   Construido el 17-dic (Siigo Nube confirmado; solo se factura a quien la pide). Guía en `docs/factura-electronica.md`.
+2. Factura: conector DIAN y conector Siigo, los dos detenidos. Construidos el 17-dic, detenidos como se planeó.
 3. WhatsApp: motor por reglas, simulador y seguridad.
 4. WhatsApp: webhook y prueba con el número de prueba de Meta.
 5. Pago en línea en sandbox.
