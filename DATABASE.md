@@ -1217,8 +1217,18 @@ Registro único (`id = 1`): `nombre`, `direccion`, `ciudad`, `telefono`, `whatsa
 `ubicacion_local` (de `web_ubicacion`, nota 28), `aviso`, `banners`, `dias_especiales` y `categorias` (de las columnas
 `web_*` de la nota 29), `actualizado_en`. Sin NIT, correo, régimen ni montos de caja.
 
+### `web.cambios_catalogo`
+> Migración `catalogo_al_instante` (SQL en `sql/catalogo_al_instante.sql`).
+
+Dos filas, `catalogo` y `negocio`, con `cambiado_en`: la hora del último cambio de `web.catalogo` o `web.negocio`. La
+marcan los triggers `trg_tienda_*` (AFTER por sentencia, con tabla de transición; solo cuentan las sentencias que
+cambiaron filas) con `web_copia.marcar_cambio_tienda()`. Una vez por transacción y por etiqueta, la función también le
+pide a la tienda que mire la tabla: `net.http_post` sin datos a la dirección del secreto `tienda_aviso_url` de Vault
+(si no existe, solo marca la hora). La tienda (`/api/catalogo-cambio`) lee la tabla con la clave pública y borra su
+copia guardada de esa etiqueta. Si el aviso falla, la escritura sigue y la tienda vuelve a leer en máximo 5 minutos.
+
 ### Permisos
-`anon` y `authenticated`: USAGE del esquema y SELECT de `catalogo` y `negocio` (RLS con política de lectura
+`anon` y `authenticated`: USAGE del esquema y SELECT de `catalogo`, `negocio` y `cambios_catalogo` (RLS con política de lectura
 `using (true)`). Nadie escribe salvo las funciones de `web_copia` (dueño postgres). La excepción es `web.pedidos`: `anon`
 solo puede insertar, y el trigger se lleva el pedido (ver abajo). `sql/web_prueba_fuga.sql` revisa que siga así.
 
