@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { calcularIvaUnitario } from '@/lib/precio-utils'
 import { precioConCantidad, type TramoPrecio } from '@/lib/precios-cantidad'
 import { leerPromocion, precioBase, promocionTerminada, textoHasta, type PromocionVigente } from '@/lib/promociones-precio'
+import { baseConEspecial, leerEspecial, type ListaAplicada, type PrecioEspecial } from '@/lib/listas-precios'
 import { AvisoPrecioCantidad } from './precios-cantidad'
 import { toast } from '@/lib/avisos'
 import { Button } from '@/components/ui/button'
@@ -94,6 +95,8 @@ interface ItemCarrito {
   precio_normal?: number
   /** Promoción de la que sale precio_base (null: sin promoción). Esa línea no admite descuento */
   promocion?: PromocionVigente | null
+  /** Lista de precios del cliente de la que sale precio_base (null: sin lista). Esa línea no admite descuento */
+  lista?: ListaAplicada | null
   /** IVA del producto en % (0 si no tiene), para el IVA contenido en el precio que se cobre */
   porcentaje_iva: number
   /** Precios por cantidad del producto (vacío si no tiene o es una fracción) */
@@ -208,6 +211,21 @@ function enPromocion(item: ItemCarrito): boolean {
   return !item.es_fraccionado && item.tramo_desde == null && !!item.promocion
 }
 
+// Una línea por unidades que se cobra con el precio de la lista del cliente (no con un precio por cantidad más barato)
+function enLista(item: ItemCarrito): boolean {
+  return !item.es_fraccionado && item.tramo_desde == null && !!item.lista
+}
+
+// Le pone a cada línea por unidades el precio especial que da la base de datos para el cliente de la venta (su lista o
+// la promoción vigente, la más barata; sin especial, el normal). Devuelve la misma línea si no cambia nada.
+function conEspecial(item: ItemCarrito, especial: PrecioEspecial | null, ahora: number): ItemCarrito {
+  if (item.es_fraccionado || item.precio_normal == null) return item
+  const { precio, promocion, lista } = baseConEspecial(item.precio_normal, especial, ahora)
+  if (precio === item.precio_base && (promocion?.id ?? null) === (item.promocion?.id ?? null)
+    && (lista?.id ?? null) === (item.lista?.id ?? null)) return item
+  return conCantidad({ ...item, precio_base: precio, promocion, lista }, item.cantidad)
+}
+
 // Cambia la cantidad de una línea por unidades y le pone su precio: el del tramo de precio por cantidad que alcance o la
 // base (promoción vigente o precio normal), con el IVA contenido en ese precio. Una línea con precio por cantidad o en
 // promoción no lleva descuento. Es la misma regla de registrar_venta y registrar_venta_credito
@@ -221,12 +239,13 @@ function conCantidad(item: ItemCarrito, cantidad: number): ItemCarrito {
     precio_unitario: precio,
     iva_unitario: item.porcentaje_iva > 0 ? calcularIvaUnitario(precio, item.porcentaje_iva) : 0,
     tramo_desde: tramo ? tramo.cantidad_minima : null,
-    ...(tramo || item.promocion ? { descuento_habilitado: false, descuento_porcentaje: 0 } : {}),
+    ...(tramo || item.promocion || item.lista ? { descuento_habilitado: false, descuento_porcentaje: 0 } : {}),
   }
 }
 
 // Una línea cuya promoción ya terminó vuelve al precio normal (con su precio por cantidad, si alcanza): la base de
-// datos tampoco la cobraría con el precio de la promoción.
+// datos tampoco la cobraría con el precio de la promoción. Si el cliente tiene lista, la consulta de precios especiales
+// le pone después el de su lista.
 function sinPromocionVencida(item: ItemCarrito, ahora: number): ItemCarrito {
   if (item.es_fraccionado || item.precio_normal == null || !promocionTerminada(item.promocion, ahora)) return item
   return conCantidad({ ...item, promocion: null, precio_base: item.precio_normal }, item.cantidad)
@@ -359,6 +378,45 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
     const reloj = window.setInterval(revisar, 30_000)
     return () => window.clearInterval(reloj)
   }, [carrito])
+
+  // Lista de precios del cliente elegido (null: no tiene, o es el cliente general)
+  const [listaCliente, setListaCliente] = useState<{ clienteId: string; lista: { id: string; nombre: string } | null }>()
+  useEffect(() => {
+    let vigente = true
+    if (cliente.es_cliente_generico) return
+    createClient().from('cliente_listas').select('lista_id, listas_precios!inner(nombre, activa)').eq('cliente_id', cliente.id)
+      .eq('listas_precios.activa', true).maybeSingle()
+      .then(({ data }) => {
+        if (!vigente) return
+        const fila = data as { lista_id: string; listas_precios: { nombre: string } } | null
+        setListaCliente({ clienteId: cliente.id, lista: fila ? { id: fila.lista_id, nombre: fila.listas_precios.nombre } : null })
+      })
+    return () => { vigente = false }
+  }, [cliente.id, cliente.es_cliente_generico])
+  const listaDelCliente = !cliente.es_cliente_generico && listaCliente?.clienteId === cliente.id ? listaCliente.lista : null
+
+  // Con un cliente que tiene lista (o si el carrito trae precios de una lista de otro cliente), cada línea por unidades
+  // toma el precio especial que da la base de datos para ese cliente. Un cliente sin lista no consulta nada: paga
+  // exactamente lo que pagaba antes. La clave incluye la promoción de cada línea, así al terminar una se vuelve a consultar.
+  const claveEspeciales = carrito.filter(i => !i.es_fraccionado)
+    .map(i => `${i.producto_id}:${i.promocion?.id ?? ''}:${i.lista?.id ?? ''}`).sort().join(',')
+  const hayListaEnCarrito = carrito.some(i => !!i.lista)
+  useEffect(() => {
+    if (!claveEspeciales || (!listaDelCliente && !hayListaEnCarrito)) return
+    let vigente = true
+    const ids = [...new Set(claveEspeciales.split(',').map(c => c.split(':')[0]))]
+    createClient().rpc('precios_especiales', { p_cliente_id: cliente.id, p_productos: ids }).then(({ data, error }) => {
+      if (!vigente || error) return
+      const especiales = new Map<string, PrecioEspecial | null>()
+      for (const fila of data ?? []) especiales.set(fila.producto_id, leerEspecial(fila.especial))
+      const ahora = Date.now()
+      setCarrito(prev => {
+        const nuevo = prev.map(it => conEspecial(it, especiales.get(it.producto_id) ?? null, ahora))
+        return nuevo.some((it, i) => it !== prev[i]) ? nuevo : prev
+      })
+    })
+    return () => { vigente = false }
+  }, [claveEspeciales, cliente.id, listaDelCliente, hayListaEnCarrito])
   // Pantalla: armar la venta o cobrar; paneles que se abren a pedido
   const [paso, setPaso] = useState<'venta' | 'cobro'>(inicial?.paso ?? 'venta')
   const [mostrarCliente, setMostrarCliente] = useState(false)
@@ -431,7 +489,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
 
   // Una venta con precio por cantidad o promoción no admite descuento global ni total editado (la BD también lo exige):
   // haya una línea así, esas dos opciones quedan apagadas
-  const hayPrecioCantidad = carrito.some(i => !i.es_fraccionado && (i.tramo_desde != null || enPromocion(i)))
+  const hayPrecioCantidad = carrito.some(i => !i.es_fraccionado && (i.tramo_desde != null || enPromocion(i) || enLista(i)))
   const descuentoTotalVigente = descuentoTotalActivo && !hayPrecioCantidad
   const totalManualVigente = editandoTotalManual && !hayPrecioCantidad
 
@@ -922,6 +980,11 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                       </button>
                     )}
                   </div>
+                  {listaDelCliente && (
+                    <p className="text-sm text-entra">
+                      {cliente.nombre} tiene la lista de precios {listaDelCliente.nombre}: sus productos se cobran con ese precio.
+                    </p>
+                  )}
                   <div className="flex gap-2">
                     <div className="relative flex-1">
                       <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-tenue" aria-hidden />
@@ -1184,6 +1247,12 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                               {item.precio_normal != null && <> (normal <s>{pesos(item.precio_normal)}</s>)</>}. Sin descuento adicional.
                             </p>
                           )}
+                          {enLista(item) && item.lista && (
+                            <p className="text-xs font-semibold text-entra">
+                              Precio de lista {item.lista.nombre}
+                              {item.precio_normal != null && <> (normal <s>{pesos(item.precio_normal)}</s>)</>}. Sin descuento adicional.
+                            </p>
+                          )}
                           {!item.es_fraccionado && (
                             <AvisoPrecioCantidad tramos={item.tramos} precioVenta={item.precio_base} cantidad={item.cantidad} />
                           )}
@@ -1191,7 +1260,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                             <AyudaPesoVenta id={`peso-${item.key}`} pesoUnitario={item.peso_unitario_g} cantidad={item.cantidad}
                               onCantidad={n => cambiarCantidad(idx, item, n)} />
                           )}
-                          {descuentoHabilitado && !item.es_fraccionado && item.tramo_desde == null && !enPromocion(item) && (
+                          {descuentoHabilitado && !item.es_fraccionado && item.tramo_desde == null && !enPromocion(item) && !enLista(item) && (
                             <div className="flex items-center gap-2 border-t border-linea pt-2">
                               <Switch checked={item.descuento_habilitado} aria-label="Descuento en este producto"
                                 onCheckedChange={v => setCarrito(prev => prev.map((it, i) => i === idx ? { ...it, descuento_habilitado: v, descuento_porcentaje: v ? 5 : 0 } : it))} />
