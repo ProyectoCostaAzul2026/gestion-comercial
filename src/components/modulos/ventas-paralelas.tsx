@@ -13,7 +13,8 @@ import {
   avisarVentas, describirVenta, eliminarVentaEnCurso, EVENTO_VENTAS, guardarVentaEnCurso, MAX_VENTAS_PARALELAS,
   MINUTOS_TRANSFERENCIA, pesosVenta, type DetalleEventoVentas, type VentaEnCurso, COLUMNAS_VENTA_EN_CURSO,
 } from '@/lib/ventas-en-curso'
-import { NuevaVentaForm, type EstadoVenta, type ResumenVenta } from './nueva-venta-form'
+import { NuevaVentaForm, lineaConCantidad, type EstadoVenta, type ProductoVenta, type ResumenVenta } from './nueva-venta-form'
+import type { PedidoWeb } from '@/lib/pedidos-web'
 
 type PropsForm = Pick<React.ComponentProps<typeof NuevaVentaForm>, 'clienteGeneral' | 'catalogo' | 'maxDescuentoPct' | 'whatsappNegocio'>
 
@@ -25,6 +26,31 @@ interface Pestana {
 }
 
 const nuevaId = () => crypto.randomUUID()
+
+/** Pedido de la página web que se va a vender, con sus productos como los ve la venta */
+export interface PedidoParaVender {
+  pedido: PedidoWeb
+  productos: ProductoVenta[]
+}
+
+/** La venta que sale de un pedido web: sus productos con las cantidades pedidas, el domicilio y quién lo pidió */
+function ventaDesdePedido({ pedido: p, productos }: PedidoParaVender): { inicial: Partial<EstadoVenta>; faltan: string[] } {
+  const faltan: string[] = []
+  const carrito = p.items.flatMap((i, n) => {
+    const pr = productos.find(x => x.id === i.producto_id)
+    if (!pr || (i.modo === 'fraccion' && !pr.vender_por_fraccion)) { faltan.push(i.nombre); return [] }
+    return [lineaConCantidad(pr, i.modo === 'fraccion' ? 'fraccion' : 'completo', Number(i.cantidad), n)]
+  })
+  const serviciosCarrito = p.entrega === 'domicilio' && Number(p.costo_domicilio) > 0
+    ? [{ key: `domicilio-${p.id}`, servicio_id: null, nombre_servicio: `Domicilio pedido web ${p.codigo}`, precio_aplicado: Number(p.costo_domicilio), descuento_habilitado: false, descuento_porcentaje: 0 }]
+    : []
+  const observaciones = [
+    `Pedido web ${p.codigo}: ${p.nombre}, ${p.telefono}`,
+    p.entrega === 'domicilio' ? `Domicilio: ${p.direccion ?? ''}, ${p.barrio ?? ''}` : 'Recoge en la tienda',
+    p.notas ? `Nota del cliente: ${p.notas}` : '',
+  ].filter(Boolean).join('. ')
+  return { inicial: { carrito, serviciosCarrito, observaciones, pedidoWebId: p.id }, faltan }
+}
 const VACIA: ResumenVenta = { cliente: 'Mostrador', lineas: 0, total: 0 }
 
 /**
@@ -35,7 +61,7 @@ const VACIA: ResumenVenta = { cliente: 'Mostrador', lineas: 0, total: 0 }
  *   abiertas (el vigilante de la app muestra cuántas hay) y pasan a borrador tras 15 minutos sin cambios.
  * - "Pasar" manda la venta a otro vendedor, que la acepta o la rechaza.
  */
-export function VentasParalelas({ usuarioId, guardadas, abrir, vendedores, ...form }: PropsForm & {
+export function VentasParalelas({ usuarioId, guardadas, abrir, vendedores, pedidoWeb, ...form }: PropsForm & {
   usuarioId: string
   /** Ventas abiertas o en borrador del vendedor (de la base) */
   guardadas: VentaEnCurso[]
@@ -43,6 +69,8 @@ export function VentasParalelas({ usuarioId, guardadas, abrir, vendedores, ...fo
   abrir?: string
   /** A quién se le puede pasar una venta */
   vendedores: { id: string; nombre_completo: string }[]
+  /** Pedido de la página web que se abre como venta (?pedido=) */
+  pedidoWeb?: PedidoParaVender | null
 }) {
   const supabase = useMemo(() => createClient(), [])
   const router = useRouter()
@@ -55,14 +83,27 @@ export function VentasParalelas({ usuarioId, guardadas, abrir, vendedores, ...fo
     borrador: v.estado === 'borrador',
   })
 
+  // Un pedido web ya abierto en otra pestaña no se abre dos veces
+  const [desdePedido] = useState(() => {
+    if (!pedidoWeb) return null
+    const yaAbierto = guardadas.find(v => (v.datos as Partial<EstadoVenta> | null)?.pedidoWebId === pedidoWeb.pedido.id)
+    return yaAbierto ? { id: yaAbierto.id, inicial: null, faltan: [] as string[] } : { id: nuevaId(), ...ventaDesdePedido(pedidoWeb) }
+  })
+
   const [pestanas, setPestanas] = useState<Pestana[]>(() => {
     const abiertas = guardadas.filter(v => v.estado !== 'transferida').map(desdeBase)
+    if (desdePedido?.inicial) {
+      const lineas = (desdePedido.inicial.carrito?.length ?? 0) + (desdePedido.inicial.serviciosCarrito?.length ?? 0)
+      const nueva: Pestana = { id: desdePedido.id, inicial: desdePedido.inicial, resumen: { cliente: 'Mostrador', lineas, total: 0 }, borrador: false }
+      return [...abiertas.slice(-(MAX_VENTAS_PARALELAS - 1)), nueva]
+    }
     // Entrar a Nueva venta con ventas guardadas abre una nueva al lado, si cabe (salvo que se pida una en particular)
     if (abiertas.length === 0) return [{ id: nuevaId(), resumen: VACIA, borrador: false }]
     if (!abrir && abiertas.length < MAX_VENTAS_PARALELAS) return [...abiertas, { id: nuevaId(), resumen: VACIA, borrador: false }]
     return abiertas
   })
   const [activa, setActiva] = useState<string>(() => {
+    if (desdePedido && pestanas.some(p => p.id === desdePedido.id)) return desdePedido.id
     if (abrir && pestanas.some(p => p.id === abrir)) return abrir
     return pestanas[pestanas.length - 1].id
   })
@@ -104,6 +145,13 @@ export function VentasParalelas({ usuarioId, guardadas, abrir, vendedores, ...fo
   useEffect(() => {
     const t = temporizadores.current
     return () => Object.values(t).forEach(clearTimeout)
+  }, [])
+
+  useEffect(() => {
+    if (pedidoWeb === null) toast.error('Ese pedido ya no se puede vender', { description: 'Puede que ya tenga venta, esté cancelado o no esté aceptado.' })
+    if (desdePedido?.faltan.length) toast.warning('Algunos productos del pedido no se pudieron agregar', { description: desdePedido.faltan.join(', ') })
+    else if (desdePedido?.inicial) toast.info(`Venta del pedido ${pedidoWeb?.pedido.codigo}`, { description: 'Revisa las cantidades y cobra. Al registrarla, el pedido queda entregado.' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Venta normal con productos: avisa antes de cerrar o recargar la página
@@ -225,6 +273,13 @@ export function VentasParalelas({ usuarioId, guardadas, abrir, vendedores, ...fo
   }
 
   const alRegistrar = async (id: string, ventaId: string, conRecibo: boolean) => {
+    // Venta de un pedido web: el pedido queda entregado y unido a la venta
+    const pedidoId = estados.current[id]?.estado.pedidoWebId ?? pestanas.find(p => p.id === id)?.inicial?.pedidoWebId
+    if (pedidoId) {
+      const { error } = await supabase.rpc('registrar_venta_pedido_web', { p_id: pedidoId, p_venta_id: ventaId })
+      if (error) toast.error('La venta quedó registrada, pero el pedido web no se marcó como entregado', { description: error.message })
+      else toast.success('Pedido web entregado con esta venta')
+    }
     if (guardadasIds.current.has(id)) {
       await eliminarVentaEnCurso(supabase, id).catch(() => {})
       guardadasIds.current.delete(id)

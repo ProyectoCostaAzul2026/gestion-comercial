@@ -61,7 +61,8 @@ nómina).
 - No romper la lógica existente: proponer las mejoras primero y hacer los cambios grandes en una rama propia.
 - **Página web**: lee solo el esquema `web` (tablas propias que llena `web_copia` desde el sistema); nunca `public`. El
   rol `anon` (clave pública) solo lee `web`: no darle permisos en `public` ni crear funciones `SECURITY DEFINER` que
-  pueda ejecutar. Después de tocar permisos, correr `sql/web_prueba_fuga.sql`. Decisiones del dueño en
+  pueda ejecutar. Única excepción: INSERT en el buzón `web.pedidos`, que un trigger vacía hacia `pedidos_web`.
+  Después de tocar permisos, correr `sql/web_prueba_fuga.sql`. Decisiones del dueño en
   `docs/acta-decisiones-web.md`; esquema en la sección Esquema web de `DATABASE.md`.
 - Responder en español.
 
@@ -191,7 +192,8 @@ nómina).
   app): graba la app con datos ficticios (`demo/`, servidor que imita a Supabase en el 54321) y arma el video con
   `src/linea.json` (pulsos a 120 por minuto), la música de `musica/generar.py` y los efectos de `musica/efectos.py` (las
   teclas y toques caen donde los anota `demo/grabar.js` en `src/eventos.json`). Pasos en su `README.md`.
-- `src/app/manifest.ts` e íconos `public/icono-*.png`: la app se puede instalar en la pantalla de inicio del celular.
+- `src/app/manifest.ts` e íconos `public/icono-*.png`: la app se puede instalar en la pantalla de inicio del celular con
+  el nombre **Costa Azul Gestión** (fondo amarillo); la tienda web instalable se llama Costa Azul (fondo azul).
 - `src/proxy.ts`: exige sesión en `/dashboard`, cierra la sesión si el perfil está inactivo y manda a los
   empleados fuera de las rutas de administrador.
 - `DATABASE.md`: tablas, RPC, índices y políticas RLS (al día al 2026-11-19; `database.types.ts` regenerado ese día). Mantenerlo actualizado.
@@ -274,6 +276,13 @@ nómina).
   para el público (`web_nombre`; vacío = nombre sugerido por la base). Muestra de dónde viene cada foto (propia, tienda,
   proveedor, libre) para cambiar las de terceros por propias antes de abrir al público. Lee `web.catalogo` para ver lo
   que de verdad sale.
+- **Pedidos web** (`/dashboard/pedidos-web`, ambos roles; `pedidos-web-panel.tsx`, `src/lib/pedidos-web.ts`): bandeja de
+  lo que llega de la tienda (tabla `pedidos_web`). Por revisar, Alistando, Listos y Cerrados; aceptar, alistar, listo y
+  cancelar con `cambiar_estado_pedido_web`. "Convertir en venta" abre `/dashboard/ventas/nueva?pedido=` con los
+  productos y el domicilio cargados (`lineaConCantidad` en `nueva-venta-form.tsx`); al registrar la venta,
+  `registrar_venta_pedido_web` lo deja entregado. Si el cliente compartió su ubicación, el detalle muestra la distancia y
+  "Ver en el mapa" (columnas de `web_etapa5_ubicacion`, leídas aparte para no romper la bandeja sin esa migración). La cotización se arma en `/dashboard/ventas/cotizacion?pedido=` y al
+  enviarla por WhatsApp queda "cotizada". El Inicio del administrador avisa los pedidos por revisar.
 - **Borrado de productos desactivados** (misma migración): `eliminar_producto_desactivado` (administrador) borra solo
   los que no tienen registros (ventas, devoluciones, garantías, recepciones, ni movimientos distintos de la carga inicial, que es tipo `entrada` con
   `referencia_tipo` = `carga_inicial`, y de los ajustes) y están sin stock; `purgar_productos_desactivados` los borra solos a los 3 meses de desactivados
@@ -397,8 +406,11 @@ nómina).
   `easy.com.co/api/catalog_system/pub/products/search?ft=`) y en esos catálogos, con revisión foto por foto: 282 grupos
   más (carga en `respaldo.web_img2_20261106`), 175 de una tercera tanda (`respaldo.web_img3_20261106`) y 12 de Uyustools
   por código. Después, 39 grupos de Plastgrifos e Induma tomaron la foto de la web del fabricante (WooCommerce), en lugar
-  de la de Easy o Wikimedia. Quedan 1840 productos con foto específica (572 de ellos con foto de Easy), 1027 con la de
-  Wikimedia por familia y 458 sin imagen. Se
+  de la de Easy o Wikimedia. El 2026-11-07 se buscó por nombre en Homecenter (página de búsqueda
+  `homecenter.com.co/homecenter-co/search?Ntt=`, datos en `__NEXT_DATA__`, fotos en `media.falabella.com/sodimacCO/<id>/public`):
+  204 grupos más revisados foto por foto (`respaldo.web_img4_20261107`) y 220 de una segunda tanda con menos coincidencia
+  de nombre (`respaldo.web_img5_20261107`). En esa revisión se contaron 2483 productos con foto específica (572 de Easy y 643 de Homecenter),
+  556 con la de Wikimedia por familia y 286 sin imagen. Se
   agregaron 236 medidas intermedias que esos proveedores venden dentro del rango de cada grupo (activas, stock 0, costo
   estimado entre vecinas con nota en `producto_proveedores`). Se unieron los 39 "Duplicado" y los grupos equivalentes
   "Drywall Negro" → "Drywall" y "Hexagonal Grado 2 Zincado UNC" → "Hexagonal Grado 2 Zincado": el stock pasó al producto
@@ -453,7 +465,7 @@ nómina).
   2026-10-31).xlsx`) con los SKU y precios de la BD; buscar imágenes (154 familias sin imagen) y completar datos en las
   webs de los proveedores; confirmar los nombres de los 3 proveedores provisionales.
 - Borrar las tablas del esquema `respaldo` cuando el catálogo nuevo esté validado.
-- Imágenes por grupo: unos 1190 grupos siguen sin foto específica (sobre todo de Logística Ferretera, J&L y Naty's, y
+- Imágenes por grupo: 560 grupos siguen sin foto específica (ya revisados en Easy y Homecenter sin una foto que corresponda) (sobre todo de Logística Ferretera, J&L y Naty's, y
   marcas como Plastgrifos, Grival, Pavco, Mercury, Induma y Kaudal); las fotos de Easy
   se pueden cambiar por las del fabricante cuando su web tenga catálogo (Truper solo publica miniaturas; Ecoled limita las
   consultas). Las fotos de Easy son de productos equivalentes de la tienda, no siempre de la misma marca. Las imágenes enlazadas pueden romperse si el proveedor cambia su web; algunas de Ferremakros pesan

@@ -447,7 +447,7 @@ export function VentaAcciones({
             <Textarea value={motivo} onChange={e => setMotivo(e.target.value)} rows={2} className="border-linea bg-superficie text-tinta placeholder:text-tenue" />
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Button onClick={handleAnular} disabled={anulando} className="h-11 bg-brand-red font-bold text-white hover:bg-brand-red hover:brightness-95">
+            <Button onClick={handleAnular} disabled={anulando} className="h-auto min-h-11 whitespace-normal bg-brand-red px-2 py-2 text-center font-bold leading-tight text-white hover:bg-brand-red hover:brightness-95">
               {anulando ? 'Anulando…' : 'Confirmar anulación'}
             </Button>
             <Button variant="outline" className="h-11 border-linea bg-transparent text-tinta hover:bg-velo/5 hover:text-tinta" onClick={cerrar}>Cancelar</Button>
