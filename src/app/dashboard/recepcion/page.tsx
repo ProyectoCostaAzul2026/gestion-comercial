@@ -27,8 +27,8 @@ export default async function RecepcionPage() {
   const [{ data: recepciones, error }, { data: proveedores }] = await Promise.all([
     consulta,
     administrador
-      ? supabase.from('proveedores').select('id, nombre').eq('activo', true).order('nombre')
-      : Promise.resolve({ data: [] as { id: string; nombre: string }[] }),
+      ? supabase.from('proveedores').select('id, nombre, nit_ruc').eq('activo', true).order('nombre')
+      : Promise.resolve({ data: [] as { id: string; nombre: string; nit_ruc: string | null }[] }),
   ])
 
   return (

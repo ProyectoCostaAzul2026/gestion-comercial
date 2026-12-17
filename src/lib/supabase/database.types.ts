@@ -1864,6 +1864,7 @@ export type Database = {
           creada_por: string | null
           created_at: string
           estado: string
+          factura_electronica: Json | null
           factura_id: string
           fecha_factura: string
           id: string
@@ -1882,6 +1883,7 @@ export type Database = {
           creada_por?: string | null
           created_at?: string
           estado?: string
+          factura_electronica?: Json | null
           factura_id: string
           fecha_factura: string
           id?: string
@@ -1900,6 +1902,7 @@ export type Database = {
           creada_por?: string | null
           created_at?: string
           estado?: string
+          factura_electronica?: Json | null
           factura_id?: string
           fecha_factura?: string
           id?: string
@@ -2755,6 +2758,16 @@ export type Database = {
         Args: { p_producto_id: string }
         Returns: undefined
       }
+      emparejar_productos_factura: {
+        Args: { p_proveedor_id: string; p_renglones: Json }
+        Returns: {
+          como: string
+          linea: number
+          nombre: string
+          parecido: number
+          producto_id: string
+        }[]
+      }
       fn_bitacora_escribir: {
         Args: {
           p_accion: string
@@ -2800,6 +2813,19 @@ export type Database = {
         Returns: string
       }
       is_admin: { Args: never; Returns: boolean }
+      importar_factura_recepcion: {
+        Args: {
+          p_datos: Json
+          p_fecha_emision: string
+          p_fecha_vencimiento?: string
+          p_monto_total: number
+          p_notas?: string
+          p_numero_factura?: string
+          p_proveedor_id: string
+          p_renglones: Json
+        }
+        Returns: string
+      }
       marcar_tarea: {
         Args: { p_hecha: boolean; p_nota?: string; p_tarea_id: string }
         Returns: undefined
@@ -2840,6 +2866,7 @@ export type Database = {
         Args: { p_garantia_id: string; p_stock_destino?: string }
         Returns: undefined
       }
+      referencia_comparable: { Args: { p_ref: string }; Returns: string }
       registrar_abono_credito: {
         Args: {
           p_fuentes: Json
@@ -2953,6 +2980,7 @@ export type Database = {
         Args: { p_renglon_id: string; p_usuario_id: string }
         Returns: number
       }
+      texto_comparable: { Args: { p_texto: string }; Returns: string }
       transferir_entre_fondos: {
         Args: {
           p_destino: string

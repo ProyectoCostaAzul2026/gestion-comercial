@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { esAdmin } from '@/lib/permissions'
 import { costoParaProducto } from '@/lib/recepcion'
+import { datoDeRenglon } from '@/lib/factura-recepcion'
 import { RecepcionProductoNuevo } from '@/components/modulos/recepcion-producto-nuevo'
 
 // Crear el producto de un renglón pendiente de la recepción (solo administrador)
@@ -19,7 +20,7 @@ export default async function NuevoProductoRecepcionPage({ params, searchParams 
   const { data: perfil } = await supabase.from('profiles').select('rol').eq('id', user.id).single()
   if (!esAdmin(perfil?.rol) || typeof renglonId !== 'string') redirect(volver)
 
-  const { data: rec } = await supabase.from('recepciones').select('id, proveedor_id, costos_con_iva, estado').eq('id', id).maybeSingle()
+  const { data: rec } = await supabase.from('recepciones').select('id, proveedor_id, costos_con_iva, estado, factura_electronica').eq('id', id).maybeSingle()
   if (!rec) notFound()
   const { data: renglon } = await supabase
     .from('recepcion_items')
@@ -36,8 +37,15 @@ export default async function NuevoProductoRecepcionPage({ params, searchParams 
     supabase.from('unidades_medida').select('nombre').eq('activo', true).order('orden'),
   ])
 
-  // El formulario empieza con IVA 19 % y el costo sin IVA: el costo del renglón se pasa a esa forma
-  const costo = costoParaProducto(Number(renglon.costo_unitario), rec.costos_con_iva, { tieneIva: true, ivaIncluido: false, porcentajeIva: 19 })
+  // Si la recepción vino de la factura electrónica, el renglón trae el IVA y a veces la marca: se usan para empezar
+  const deFactura = datoDeRenglon(rec.factura_electronica, { referencia: renglon.referencia, descripcion: renglon.descripcion })
+  const ivaFactura = deFactura?.iva
+  const iva = ivaFactura == null
+    ? { tieneIva: true, ivaIncluido: false, porcentajeIva: 19 }
+    : { tieneIva: ivaFactura > 0, ivaIncluido: false, porcentajeIva: ivaFactura > 0 ? ivaFactura : 19 }
+
+  // El formulario empieza con el costo sin IVA: el costo del renglón se pasa a esa forma
+  const costo = costoParaProducto(Number(renglon.costo_unitario), rec.costos_con_iva, iva)
 
   return (
     <div className="-m-4 md:-m-6">
@@ -65,6 +73,8 @@ export default async function NuevoProductoRecepcionPage({ params, searchParams 
             precioCosto: costo,
             referencia: renglon.referencia ?? undefined,
             stockDesdeRecepcion: true,
+            ...iva,
+            ...(deFactura?.marca ? { marca: deFactura.marca } : {}),
           }}
         />
       </div>
