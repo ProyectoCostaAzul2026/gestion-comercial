@@ -264,6 +264,45 @@ export type Database = {
         }
         Relationships: []
       }
+      busquedas_sin_resultado: {
+        Row: {
+          ejemplo: string
+          estado: string
+          id: string
+          nota: string | null
+          primera: string
+          revisada_en: string | null
+          revisada_por: string | null
+          texto: string
+          ultima: string
+          veces: number
+        }
+        Insert: {
+          ejemplo: string
+          estado?: string
+          id?: string
+          nota?: string | null
+          primera?: string
+          revisada_en?: string | null
+          revisada_por?: string | null
+          texto: string
+          ultima?: string
+          veces?: number
+        }
+        Update: {
+          ejemplo?: string
+          estado?: string
+          id?: string
+          nota?: string | null
+          primera?: string
+          revisada_en?: string | null
+          revisada_por?: string | null
+          texto?: string
+          ultima?: string
+          veces?: number
+        }
+        Relationships: []
+      }
       caja_mayor: {
         Row: {
           id: string
@@ -388,6 +427,49 @@ export type Database = {
           nombre?: string
         }
         Relationships: []
+      }
+      cliente_listas: {
+        Row: {
+          asignado_en: string
+          asignado_por: string | null
+          cliente_id: string
+          lista_id: string
+        }
+        Insert: {
+          asignado_en?: string
+          asignado_por?: string | null
+          cliente_id: string
+          lista_id: string
+        }
+        Update: {
+          asignado_en?: string
+          asignado_por?: string | null
+          cliente_id?: string
+          lista_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cliente_listas_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: true
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cliente_listas_lista_id_fkey"
+            columns: ["lista_id"]
+            isOneToOne: false
+            referencedRelation: "listas_precios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cliente_listas_asignado_por_fkey"
+            columns: ["asignado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       clientes: {
         Row: {
@@ -558,6 +640,191 @@ export type Database = {
             columns: ["caja_menor_id"]
             isOneToOne: false
             referencedRelation: "caja_menor"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cupones: {
+        Row: {
+          activo: boolean
+          actualizado_en: string
+          categorias: string[] | null
+          codigo: string | null
+          codigo_hash: string | null
+          creado_en: string
+          creado_por: string | null
+          descripcion: string | null
+          descuento_pct: number
+          desde: string | null
+          dias_vigencia: number | null
+          disparador: string | null
+          hasta: string | null
+          id: string
+          minimo_compra: number
+          monto_disparo: number | null
+          nombre: string
+          pista: string | null
+          sal: string | null
+          tipo: string
+          usos_max: number | null
+        }
+        Insert: {
+          activo?: boolean
+          actualizado_en?: string
+          categorias?: string[] | null
+          codigo?: string | null
+          codigo_hash?: string | null
+          creado_en?: string
+          creado_por?: string | null
+          descripcion?: string | null
+          descuento_pct: number
+          desde?: string | null
+          dias_vigencia?: number | null
+          disparador?: string | null
+          hasta?: string | null
+          id?: string
+          minimo_compra?: number
+          monto_disparo?: number | null
+          nombre: string
+          pista?: string | null
+          sal?: string | null
+          tipo: string
+          usos_max?: number | null
+        }
+        Update: {
+          activo?: boolean
+          actualizado_en?: string
+          categorias?: string[] | null
+          codigo?: string | null
+          codigo_hash?: string | null
+          creado_en?: string
+          creado_por?: string | null
+          descripcion?: string | null
+          descuento_pct?: number
+          desde?: string | null
+          dias_vigencia?: number | null
+          disparador?: string | null
+          hasta?: string | null
+          id?: string
+          minimo_compra?: number
+          monto_disparo?: number | null
+          nombre?: string
+          pista?: string | null
+          sal?: string | null
+          tipo?: string
+          usos_max?: number | null
+        }
+        Relationships: []
+      }
+      cupones_emitidos: {
+        Row: {
+          anulado: boolean
+          categorias: string[] | null
+          cliente_id: string | null
+          codigo: string
+          codigo_hash: string
+          creado_en: string
+          cupon_id: string
+          descuento_pct: number
+          id: string
+          minimo_compra: number
+          pista: string
+          sal: string
+          telefono: string
+          vence: string
+          venta_origen_id: string | null
+        }
+        Insert: {
+          anulado?: boolean
+          categorias?: string[] | null
+          cliente_id?: string | null
+          codigo: string
+          codigo_hash: string
+          creado_en?: string
+          cupon_id: string
+          descuento_pct: number
+          id?: string
+          minimo_compra?: number
+          pista: string
+          sal: string
+          telefono: string
+          vence: string
+          venta_origen_id?: string | null
+        }
+        Update: {
+          anulado?: boolean
+          categorias?: string[] | null
+          cliente_id?: string | null
+          codigo?: string
+          codigo_hash?: string
+          creado_en?: string
+          cupon_id?: string
+          descuento_pct?: number
+          id?: string
+          minimo_compra?: number
+          pista?: string
+          sal?: string
+          telefono?: string
+          vence?: string
+          venta_origen_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cupones_emitidos_cupon_id_fkey"
+            columns: ["cupon_id"]
+            isOneToOne: false
+            referencedRelation: "cupones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cupones_usos: {
+        Row: {
+          anulado: boolean
+          creado_en: string
+          cupon_id: string
+          descuento: number
+          emitido_id: string | null
+          id: string
+          pedido_web_id: string | null
+          telefono: string
+          venta_id: string | null
+        }
+        Insert: {
+          anulado?: boolean
+          creado_en?: string
+          cupon_id: string
+          descuento?: number
+          emitido_id?: string | null
+          id?: string
+          pedido_web_id?: string | null
+          telefono: string
+          venta_id?: string | null
+        }
+        Update: {
+          anulado?: boolean
+          creado_en?: string
+          cupon_id?: string
+          descuento?: number
+          emitido_id?: string | null
+          id?: string
+          pedido_web_id?: string | null
+          telefono?: string
+          venta_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cupones_usos_cupon_id_fkey"
+            columns: ["cupon_id"]
+            isOneToOne: false
+            referencedRelation: "cupones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cupones_usos_emitido_id_fkey"
+            columns: ["emitido_id"]
+            isOneToOne: false
+            referencedRelation: "cupones_emitidos"
             referencedColumns: ["id"]
           },
         ]
@@ -981,6 +1248,172 @@ export type Database = {
           {
             foreignKeyName: "horario_laboral_empleado_id_fkey"
             columns: ["empleado_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kit_productos: {
+        Row: {
+          cantidad: number
+          kit_id: string
+          orden: number
+          producto_id: string
+        }
+        Insert: {
+          cantidad: number
+          kit_id: string
+          orden?: number
+          producto_id: string
+        }
+        Update: {
+          cantidad?: number
+          kit_id?: string
+          orden?: number
+          producto_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kit_productos_kit_id_fkey"
+            columns: ["kit_id"]
+            isOneToOne: false
+            referencedRelation: "kits"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kit_productos_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "productos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kits: {
+        Row: {
+          activo: boolean
+          banner: boolean
+          creado_por: string | null
+          created_at: string
+          descripcion: string | null
+          descuento_pct: number
+          id: string
+          imagen_url: string | null
+          nombre: string
+          orden: number
+          publicado_web: boolean
+          slug: string
+          updated_at: string
+        }
+        Insert: {
+          activo?: boolean
+          banner?: boolean
+          creado_por?: string | null
+          created_at?: string
+          descripcion?: string | null
+          descuento_pct?: number
+          id?: string
+          imagen_url?: string | null
+          nombre: string
+          orden?: number
+          publicado_web?: boolean
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          activo?: boolean
+          banner?: boolean
+          creado_por?: string | null
+          created_at?: string
+          descripcion?: string | null
+          descuento_pct?: number
+          id?: string
+          imagen_url?: string | null
+          nombre?: string
+          orden?: number
+          publicado_web?: boolean
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kits_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lista_precio_productos: {
+        Row: {
+          lista_id: string
+          precio: number
+          producto_id: string
+        }
+        Insert: {
+          lista_id: string
+          precio: number
+          producto_id: string
+        }
+        Update: {
+          lista_id?: string
+          precio?: number
+          producto_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lista_precio_productos_lista_id_fkey"
+            columns: ["lista_id"]
+            isOneToOne: false
+            referencedRelation: "listas_precios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lista_precio_productos_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "productos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      listas_precios: {
+        Row: {
+          activa: boolean
+          creado_por: string | null
+          created_at: string
+          descuento_pct: number | null
+          id: string
+          nombre: string
+          notas: string | null
+          updated_at: string
+        }
+        Insert: {
+          activa?: boolean
+          creado_por?: string | null
+          created_at?: string
+          descuento_pct?: number | null
+          id?: string
+          nombre: string
+          notas?: string | null
+          updated_at?: string
+        }
+        Update: {
+          activa?: boolean
+          creado_por?: string | null
+          created_at?: string
+          descuento_pct?: number | null
+          id?: string
+          nombre?: string
+          notas?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "listas_precios_creado_por_fkey"
+            columns: ["creado_por"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -1581,6 +2014,9 @@ export type Database = {
           correo: string | null
           costo_domicilio: number
           creado_en: string
+          cupon_codigo: string | null
+          cupon_id: string | null
+          descuento_cupon: number
           direccion: string | null
           distancia_km: number | null
           empresa: string | null
@@ -1612,6 +2048,9 @@ export type Database = {
           correo?: string | null
           costo_domicilio?: number
           creado_en?: string
+          cupon_codigo?: string | null
+          cupon_id?: string | null
+          descuento_cupon?: number
           direccion?: string | null
           distancia_km?: number | null
           empresa?: string | null
@@ -1643,6 +2082,9 @@ export type Database = {
           correo?: string | null
           costo_domicilio?: number
           creado_en?: string
+          cupon_codigo?: string | null
+          cupon_id?: string | null
+          descuento_cupon?: number
           direccion?: string | null
           distancia_km?: number | null
           empresa?: string | null
@@ -1718,6 +2160,83 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      promocion_productos: {
+        Row: {
+          precio: number | null
+          producto_id: string
+          promocion_id: string
+        }
+        Insert: {
+          precio?: number | null
+          producto_id: string
+          promocion_id: string
+        }
+        Update: {
+          precio?: number | null
+          producto_id?: string
+          promocion_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "promocion_productos_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "productos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "promocion_productos_promocion_id_fkey"
+            columns: ["promocion_id"]
+            isOneToOne: false
+            referencedRelation: "promociones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      promociones: {
+        Row: {
+          activa: boolean
+          creado_por: string | null
+          created_at: string
+          descuento_pct: number | null
+          desde: string
+          hasta: string
+          id: string
+          nombre: string
+          updated_at: string
+        }
+        Insert: {
+          activa?: boolean
+          creado_por?: string | null
+          created_at?: string
+          descuento_pct?: number | null
+          desde: string
+          hasta: string
+          id?: string
+          nombre: string
+          updated_at?: string
+        }
+        Update: {
+          activa?: boolean
+          creado_por?: string | null
+          created_at?: string
+          descuento_pct?: number | null
+          desde?: string
+          hasta?: string
+          id?: string
+          nombre?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "promociones_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       proveedores: {
         Row: {
@@ -1864,6 +2383,7 @@ export type Database = {
           creada_por: string | null
           created_at: string
           estado: string
+          factura_electronica: Json | null
           factura_id: string
           fecha_factura: string
           id: string
@@ -1882,6 +2402,7 @@ export type Database = {
           creada_por?: string | null
           created_at?: string
           estado?: string
+          factura_electronica?: Json | null
           factura_id: string
           fecha_factura: string
           id?: string
@@ -1900,6 +2421,7 @@ export type Database = {
           creada_por?: string | null
           created_at?: string
           estado?: string
+          factura_electronica?: Json | null
           factura_id?: string
           fecha_factura?: string
           id?: string
@@ -2039,6 +2561,47 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      suscripciones_push: {
+        Row: {
+          auth: string
+          creado_en: string
+          dispositivo: string | null
+          endpoint: string
+          id: string
+          p256dh: string
+          ultimo_aviso: string | null
+          usuario_id: string
+        }
+        Insert: {
+          auth: string
+          creado_en?: string
+          dispositivo?: string | null
+          endpoint: string
+          id?: string
+          p256dh: string
+          ultimo_aviso?: string | null
+          usuario_id: string
+        }
+        Update: {
+          auth?: string
+          creado_en?: string
+          dispositivo?: string | null
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          ultimo_aviso?: string | null
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suscripciones_push_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       tareas: {
         Row: {
@@ -2200,10 +2763,13 @@ export type Database = {
           es_fraccionado: boolean
           id: string
           iva_unitario: number
+          kit_id: string | null
+          lista_precio_id: string | null
           nombre_producto: string
           precio_cantidad_desde: number | null
           precio_unitario: number
           producto_id: string
+          promocion_id: string | null
           subtotal_linea: number
           venta_id: string
         }
@@ -2217,10 +2783,13 @@ export type Database = {
           es_fraccionado?: boolean
           id?: string
           iva_unitario?: number
+          kit_id?: string | null
+          lista_precio_id?: string | null
           nombre_producto: string
           precio_cantidad_desde?: number | null
           precio_unitario: number
           producto_id: string
+          promocion_id?: string | null
           subtotal_linea: number
           venta_id: string
         }
@@ -2234,19 +2803,43 @@ export type Database = {
           es_fraccionado?: boolean
           id?: string
           iva_unitario?: number
+          kit_id?: string | null
+          lista_precio_id?: string | null
           nombre_producto?: string
           precio_cantidad_desde?: number | null
           precio_unitario?: number
           producto_id?: string
+          promocion_id?: string | null
           subtotal_linea?: number
           venta_id?: string
         }
         Relationships: [
           {
+            foreignKeyName: "venta_items_kit_id_fkey"
+            columns: ["kit_id"]
+            isOneToOne: false
+            referencedRelation: "kits"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venta_items_lista_precio_id_fkey"
+            columns: ["lista_precio_id"]
+            isOneToOne: false
+            referencedRelation: "listas_precios"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "venta_items_producto_id_fkey"
             columns: ["producto_id"]
             isOneToOne: false
             referencedRelation: "productos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venta_items_promocion_id_fkey"
+            columns: ["promocion_id"]
+            isOneToOne: false
+            referencedRelation: "promociones"
             referencedColumns: ["id"]
           },
           {
@@ -2584,6 +3177,25 @@ export type Database = {
         }
         Returns: Json
       }
+      avisos_clave_valida: { Args: { p_clave: string }; Returns: boolean }
+      agotados_mas_pedidos: {
+        Args: { p_dias?: number }
+        Returns: {
+          codigo: string
+          nombre: string
+          pedidos_web: number
+          producto_id: string
+          stock_actual: number
+          stock_minimo: number
+          ultima_vez: string
+          unidades_pedidas: number
+          unidades_vendidas: number
+        }[]
+      }
+      anular_cupon_emitido: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
       anular_venta: {
         Args: {
           p_medio_devolucion?: string
@@ -2596,6 +3208,10 @@ export type Database = {
       aprobar_precios_recepcion: {
         Args: { p_precios: Json; p_recepcion_id: string }
         Returns: number
+      }
+      asignar_lista_cliente: {
+        Args: { p_cliente_id: string; p_lista_id: string | null }
+        Returns: undefined
       }
       buscar_clientes: {
         Args: { p_query: string }
@@ -2627,6 +3243,7 @@ export type Database = {
           precio_por_unidad_medida: number
           precio_venta: number
           precios_cantidad: Json
+          promocion: Json
           remanente_fraccion: number
           similitud: number
           stock_almacen: number
@@ -2646,6 +3263,13 @@ export type Database = {
           unidades_vendidas: number
         }[]
       }
+      claves_vapid: {
+        Args: never
+        Returns: {
+          privada: string
+          publica: string
+        }[]
+      }
       cambiar_estado_pedido_web: {
         Args: { p_estado: string; p_id: string; p_motivo?: string }
         Returns: undefined
@@ -2658,6 +3282,10 @@ export type Database = {
           p_observacion: string
           p_venta_id: string
         }
+        Returns: Json
+      }
+      canjear_cupon_venta: {
+        Args: { p_codigo: string; p_venta_id: string }
         Returns: Json
       }
       cerrar_caja: {
@@ -2751,9 +3379,30 @@ export type Database = {
         }
         Returns: number
       }
+      eliminar_cupon: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
+      eliminar_kit: { Args: { p_id: string }; Returns: undefined }
+      eliminar_lista_precios: { Args: { p_id: string }; Returns: string }
       eliminar_producto_desactivado: {
         Args: { p_producto_id: string }
         Returns: undefined
+      }
+      emparejar_productos_factura: {
+        Args: { p_proveedor_id: string; p_renglones: Json }
+        Returns: {
+          como: string
+          linea: number
+          nombre: string
+          parecido: number
+          producto_id: string
+        }[]
+      }
+      eliminar_promocion: { Args: { p_id: string }; Returns: string }
+      emitir_cupones_venta: {
+        Args: { p_venta_id: string }
+        Returns: Json
       }
       fn_bitacora_escribir: {
         Args: {
@@ -2769,6 +3418,26 @@ export type Database = {
         Args: { p_producto_id: string }
         Returns: undefined
       }
+      guardar_cupon: {
+        Args: {
+          p_activo: boolean
+          p_categorias: string[] | null
+          p_codigo: string | null
+          p_desde: string | null
+          p_descripcion: string | null
+          p_descuento_pct: number
+          p_dias_vigencia: number | null
+          p_disparador: string | null
+          p_hasta: string | null
+          p_id: string | null
+          p_minimo_compra: number
+          p_monto_disparo: number | null
+          p_nombre: string
+          p_tipo: string
+          p_usos_max: number | null
+        }
+        Returns: string
+      }
       guardar_familia: {
         Args: {
           p_base: Json
@@ -2779,10 +3448,61 @@ export type Database = {
         }
         Returns: string
       }
+      guardar_claves_vapid: {
+        Args: { p_privada: string; p_publica: string }
+        Returns: undefined
+      }
+      guardar_suscripcion_push: {
+        Args: {
+          p_auth: string
+          p_dispositivo?: string
+          p_endpoint: string
+          p_p256dh: string
+        }
+        Returns: undefined
+      }
+      guardar_kit: {
+        Args: {
+          p_activo: boolean
+          p_banner?: boolean
+          p_descripcion: string | null
+          p_descuento_pct?: number
+          p_id: string | null
+          p_imagen_url: string | null
+          p_nombre: string
+          p_orden: number
+          p_productos: Json
+          p_publicado_web: boolean
+        }
+        Returns: string
+      }
+      guardar_lista_precios: {
+        Args: {
+          p_activa: boolean
+          p_descuento_pct: number | null
+          p_id: string | null
+          p_nombre: string
+          p_notas: string | null
+          p_productos: Json
+        }
+        Returns: string
+      }
       guardar_pesos_unitarios: { Args: { p_pesos: Json }; Returns: number }
       guardar_precios_cantidad: {
         Args: { p_origen?: string; p_productos: Json }
         Returns: number
+      }
+      guardar_promocion: {
+        Args: {
+          p_activa: boolean
+          p_descuento_pct: number | null
+          p_desde: string
+          p_hasta: string
+          p_id: string | null
+          p_nombre: string
+          p_productos: Json
+        }
+        Returns: string
       }
       guardar_producto: {
         Args: {
@@ -2800,6 +3520,23 @@ export type Database = {
         Returns: string
       }
       is_admin: { Args: never; Returns: boolean }
+      marcar_busqueda: {
+        Args: { p_estado: string; p_id: string; p_nota?: string }
+        Returns: undefined
+      }
+      importar_factura_recepcion: {
+        Args: {
+          p_datos: Json
+          p_fecha_emision: string
+          p_fecha_vencimiento?: string
+          p_monto_total: number
+          p_notas?: string
+          p_numero_factura?: string
+          p_proveedor_id: string
+          p_renglones: Json
+        }
+        Returns: string
+      }
       marcar_tarea: {
         Args: { p_hecha: boolean; p_nota?: string; p_tarea_id: string }
         Returns: undefined
@@ -2817,14 +3554,68 @@ export type Database = {
         Args: { p_cantidad: number; p_producto_id: string }
         Returns: undefined
       }
+      kits_venta: {
+        Args: never
+        Returns: {
+          componentes: Json
+          descuento_pct: number
+          id: string
+          nombre: string
+        }[]
+      }
       ordenar_medidas: {
         Args: { p_producto_ids: string[]; p_restablecer?: boolean }
         Returns: undefined
+      }
+      precio_kit: {
+        Args: { p_pct: number; p_producto_id: string }
+        Returns: number
+      }
+      precio_especial: {
+        Args: { p_cliente_id: string; p_producto_id: string }
+        Returns: {
+          hasta: string | null
+          lista_id: string | null
+          nombre: string
+          precio: number
+          promocion_id: string | null
+        }[]
+      }
+      precio_lista: {
+        Args: { p_cliente_id: string; p_producto_id: string }
+        Returns: {
+          lista_id: string
+          nombre: string
+          precio: number
+        }[]
+      }
+      precios_especiales: {
+        Args: { p_cliente_id: string; p_productos: string[] }
+        Returns: {
+          especial: Json
+          producto_id: string
+        }[]
       }
       prefijo_codigo_producto: { Args: { p_nombre: string }; Returns: string }
       producto_tiene_registros: {
         Args: { p_producto_id: string }
         Returns: boolean
+      }
+      precio_promocion: {
+        Args: { p_momento?: string; p_producto_id: string }
+        Returns: {
+          hasta: string
+          nombre: string
+          precio: number
+          promocion_id: string
+        }[]
+      }
+      promociones_vigentes: {
+        Args: { p_productos: string[] }
+        Returns: {
+          producto_id: string
+          promocion: Json
+        }[]
       }
       purgar_productos_desactivados: { Args: never; Returns: number }
       quitar_archivo_recepcion: {
@@ -2835,11 +3626,13 @@ export type Database = {
         Args: { p_renglon_id: string }
         Returns: undefined
       }
+      quitar_suscripcion_push: { Args: { p_endpoint: string }; Returns: undefined }
       rechazar_venta_en_curso: { Args: { p_id: string }; Returns: undefined }
       recibir_garantia: {
         Args: { p_garantia_id: string; p_stock_destino?: string }
         Returns: undefined
       }
+      referencia_comparable: { Args: { p_ref: string }; Returns: string }
       registrar_abono_credito: {
         Args: {
           p_fuentes: Json
@@ -2953,6 +3746,7 @@ export type Database = {
         Args: { p_renglon_id: string; p_usuario_id: string }
         Returns: number
       }
+      texto_comparable: { Args: { p_texto: string }; Returns: string }
       transferir_entre_fondos: {
         Args: {
           p_destino: string
@@ -2974,6 +3768,10 @@ export type Database = {
         }
         Returns: number
       }
+      validar_cupon_caja: {
+        Args: { p_cliente_id: string | null; p_codigo: string; p_items: Json }
+        Returns: Json
+      }
       vencer_ventas_en_curso: { Args: never; Returns: undefined }
     }
     Enums: {
@@ -2985,6 +3783,18 @@ export type Database = {
   }
   web: {
     Tables: {
+      busquedas: {
+        Row: {
+          texto: string
+        }
+        Insert: {
+          texto: string
+        }
+        Update: {
+          texto?: string
+        }
+        Relationships: []
+      }
       catalogo: {
         Row: {
           actualizado_en: string
@@ -3015,6 +3825,7 @@ export type Database = {
           precio: number
           precio_por_unidad_medida: number | null
           precios_cantidad: Json
+          promociones: Json
           producto_id: string
           vender_por_fraccion: boolean
         }
@@ -3047,6 +3858,7 @@ export type Database = {
           precio: number
           precio_por_unidad_medida?: number | null
           precios_cantidad?: Json
+          promociones?: Json
           producto_id: string
           vender_por_fraccion?: boolean
         }
@@ -3079,8 +3891,69 @@ export type Database = {
           precio?: number
           precio_por_unidad_medida?: number | null
           precios_cantidad?: Json
+          promociones?: Json
           producto_id?: string
           vender_por_fraccion?: boolean
+        }
+        Relationships: []
+      }
+      cupones: {
+        Row: {
+          actualizado_en: string
+          categorias: string[] | null
+          desde: string | null
+          descripcion: string | null
+          descuento_pct: number
+          hash: string
+          hasta: string | null
+          id: string
+          minimo_compra: number
+          pista: string
+          sal: string
+          vueltas: number
+        }
+        Insert: {
+          actualizado_en?: string
+          categorias?: string[] | null
+          desde?: string | null
+          descripcion?: string | null
+          descuento_pct: number
+          hash: string
+          hasta?: string | null
+          id: string
+          minimo_compra: number
+          pista: string
+          sal: string
+          vueltas: number
+        }
+        Update: {
+          actualizado_en?: string
+          categorias?: string[] | null
+          desde?: string | null
+          descripcion?: string | null
+          descuento_pct?: number
+          hash?: string
+          hasta?: string | null
+          id?: string
+          minimo_compra?: number
+          pista?: string
+          sal?: string
+          vueltas?: number
+        }
+        Relationships: []
+      }
+      cupones_excluidos: {
+        Row: {
+          descuento_pct: number
+          producto_id: string
+        }
+        Insert: {
+          descuento_pct: number
+          producto_id: string
+        }
+        Update: {
+          descuento_pct?: number
+          producto_id?: string
         }
         Relationships: []
       }
@@ -3153,6 +4026,7 @@ export type Database = {
           cliente_lng: number | null
           codigo: string
           correo: string | null
+          cupon: string | null
           direccion: string | null
           empresa: string | null
           entrega: string
@@ -3173,6 +4047,7 @@ export type Database = {
           cliente_lng?: number | null
           codigo: string
           correo?: string | null
+          cupon?: string | null
           direccion?: string | null
           empresa?: string | null
           entrega?: string
@@ -3193,6 +4068,7 @@ export type Database = {
           cliente_lng?: number | null
           codigo?: string
           correo?: string | null
+          cupon?: string | null
           direccion?: string | null
           empresa?: string | null
           entrega?: string

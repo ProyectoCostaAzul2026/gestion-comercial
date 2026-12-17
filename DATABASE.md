@@ -875,6 +875,25 @@ vendedor (nota 25). Al registrar la venta la fila se borra.
 
 ---
 
+### `suscripciones_push`
+> Migraciones `avisos_pedidos_web` y `avisos_claves_en_vault` (SQL en `sql/avisos_pedidos_web.sql`), aplicadas el 2026-12-17.
+
+Aparatos con avisos de pedidos nuevos activados (Web Push, gratis). Cada usuario ve y borra solo las suyas (RLS); se
+escriben con `guardar_suscripcion_push` y `quitar_suscripcion_push`. `anon` no tiene acceso.
+
+| Columna | Tipo | Nullable | Default | Notas |
+|---|---|---|---|---|
+| id | uuid | NO | gen_random_uuid() | PK |
+| usuario_id | uuid | NO | — | FK → profiles (on delete cascade) |
+| endpoint | text | NO | — | Único. Dirección del servicio de avisos del navegador (solo https) |
+| p256dh | text | NO | — | Clave pública del navegador |
+| auth | text | NO | — | Secreto del navegador |
+| dispositivo | text | YES | — | "Android, Chrome", para reconocerlo |
+| creado_en | timestamptz | NO | now() | |
+| ultimo_aviso | timestamptz | YES | — | Último aviso entregado |
+
+---
+
 ## Relaciones
 
 ```
@@ -1068,6 +1087,12 @@ servicios ─────────────────────── 
 ### Utilidades
 | Función | Descripción |
 |---|---|
+| `guardar_suscripcion_push(p_endpoint, p_p256dh, p_auth, p_dispositivo?)` | Usuario activo con sesión. Guarda o actualiza (por `endpoint`) el aparato donde activó los avisos |
+| `quitar_suscripcion_push(p_endpoint)` | Borra el aparato de quien llama |
+| `avisar_pedido_web()` | Trigger AFTER INSERT en `pedidos_web` (`trg_avisar_pedido_web`). Si existen `pg_net` y los secretos de Vault `avisos_url` y `avisos_clave`, llama a `POST /api/avisos/pedido-web` del sistema con `{ id }` y la cabecera `x-avisos-clave`. Cualquier falla queda como aviso en el registro: el pedido siempre se guarda |
+| `avisos_clave_valida(p_clave)` | Solo `service_role`. Compara la clave que llega a `/api/avisos/pedido-web` con el secreto `avisos_clave` de Vault sin entregarlo |
+| `claves_vapid()` | Solo `service_role`. Devuelve las claves de Web Push guardadas en Vault (`vapid_publica`, `vapid_privada`) |
+| `guardar_claves_vapid(p_publica, p_privada)` | Solo `service_role`. Guarda las claves de Web Push en Vault si todavía no existen (el sistema las genera la primera vez) |
 | `is_admin()` | Helper para políticas RLS (solo `authenticated` y `service_role`; `anon` no la ejecuta) |
 | `unir_grupos_medidas(p_producto_ids, p_caracteristica, p_marca)` | Une las medidas de un grupo dentro de otro en una transacción (marca y característica); también deshace |
 | `fn_sincronizar_caja_mayor()` | Trigger en `saldos_medios_pago`: copia el saldo `caja_mayor` a `caja_mayor.saldo_actual` |

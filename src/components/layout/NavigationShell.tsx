@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { VigilanteVentas } from './vigilante-ventas'
+import { VigilantePedidosWeb } from './vigilante-pedidos-web'
 import { AvatarPersona } from '@/components/ui/avatar-persona'
 import { usePathname, useRouter } from 'next/navigation'
 import { Suspense, useEffect, useState } from 'react'
@@ -228,6 +229,7 @@ export default function NavigationShell({
         className={`p-4 md:p-6 lg:ml-64 lg:pb-6 print:m-0 print:p-0 ${tarea ? 'pb-6 pt-[calc(1rem+env(safe-area-inset-top))] md:pt-[calc(1.5rem+env(safe-area-inset-top))] lg:pt-6' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]'}`}>
         <div className="contenido-gestion mx-auto w-full max-w-7xl">{children}</div>
         <VigilanteVentas usuarioId={usuarioId} />
+        {rol === 'administrador' && <VigilantePedidosWeb />}
       </main>
 
       {/* ── BARRA INFERIOR (celular): cuatro destinos y Vender en amarillo al centro; se oculta en las tareas ── */}

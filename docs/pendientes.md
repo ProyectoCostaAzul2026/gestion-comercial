@@ -28,6 +28,11 @@ Lista viva de lo que falta. Se actualiza al cerrar cada tarea. Última revisión
 11. **Datos de la web**: poner el horario de atención y las redes en Configuración (columnas nuevas de
     `configuracion_negocio`), cambiar las tarifas de domicilio provisionales del acta por las reales y elegir los
     productos destacados.
+12. **Avisos de pedidos nuevos al celular** (`sql/avisos_pedidos_web.sql`): la migración y los secretos de Vault
+    (`avisos_url`, `avisos_clave`) ya están en la base real (2026-12-17). Falta unir el PR; las claves de Web Push las
+    genera y guarda el sistema solo la primera vez, y en Vercel no hay que poner nada nuevo (usa `SUPABASE_SECRET_KEY`).
+    El aviso por WhatsApp queda armado y detenido: necesita la API de WhatsApp Business (de pago) y además
+    `WHATSAPP_AVISOS_ACTIVO=si`.
 
 ## Técnicos
 
