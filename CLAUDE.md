@@ -31,8 +31,10 @@ nómina).
   skills con `npx skills find` / `npx skills add <fuente> --skill <nombre> -a claude-code -y`), `frontend-design` (dirección
   visual) y `web-design-guidelines` (revisión de interfaz contra las Web Interface Guidelines de Vercel), y para los videos
   promocionales `remotion-best-practices` (entrada), `remotion-create`, `remotion-render` y `remotion-captions` (de
-  `remotion-dev/skills`). En la nube, el
-  entorno "ProyectoCostaAzul" permite `skills.sh` (registro de skills); GitHub ya era accesible.
+  `remotion-dev/skills`), y para la base `supabase` y `supabase-postgres-best-practices` (de `supabase/agent-skills`,
+  desde el 2026-12-17: leerlas antes de escribir migraciones, índices, políticas o funciones). En la nube, el
+  entorno "ProyectoCostaAzul" permite `skills.sh` (registro de skills); en otros entornos `npx skills find` falla, pero
+  `npx skills add <dueño/repo>` funciona porque baja de GitHub.
 
 ## Infraestructura y acceso
 
@@ -453,7 +455,9 @@ nómina).
 
 ## Deuda técnica conocida (pendiente)
 
-- Lista completa y al día de lo que falta en `docs/pendientes.md`; plan de las etapas 6 (factura electrónica, mapa,
+- Lista completa y al día de lo que falta en `docs/pendientes.md` (sistema) y `docs/pendientes-pagina-web.md` (página
+  web y mejoras del 17-dic, con el orden para unir los PR y las pruebas de Luis); auditoría del 17-dic en
+  `docs/auditoria-2026-12-17.md`; plan de las etapas 6 (factura electrónica, mapa,
   gráficos ampliables) y 7 (asistente de WhatsApp) en `docs/plan-etapa-6.md`; plan de la etapa 8 (página web pública) en
   `docs/plan-pagina-web.md`.
 
