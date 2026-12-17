@@ -383,8 +383,8 @@ uno siguen pendientes y ya se pueden hacer en producción.
 ### Sistema PR #60, cupón de caja en la misma venta y cupón anulado al devolver
 
 `sql/cupones_caja_y_devoluciones.sql` (probada en la base local: 23 casos nuevos y las pruebas de cupones, kits y listas
-sin fallas) y el cambio en caja. Orden: primero aplicar la migración (espera el sí de Luis), después unir el PR; la
-migración solo agrega funciones y la caja de hoy sigue funcionando mientras tanto. Prueba de Luis, ya aplicado y unido:
+sin fallas) y el cambio en caja. Migración aplicada en la base real y PR unido a main el 17-dic con el sí de Luis
+(prueba de fugas y avisos de Supabase sin cambios). Prueba de Luis:
 1) en Nueva venta, cliente con celular, aplicar un cupón y vender: debe quedar la venta y, en Administración > Cupones,
 el uso; 2) intentar el mismo cupón otra vez con ese cliente: debe decir "ya se usó con este número" y no registrar la
 venta; 3) con la regla "Compra desde un valor", hacer una venta por encima del valor y anotar el código CA; devolver

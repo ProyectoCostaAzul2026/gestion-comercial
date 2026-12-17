@@ -13,6 +13,8 @@
 --    productos deja la venta por debajo del valor de la regla "Compra desde un valor", anula el cupón que esa venta
 --    entregó y que no se ha usado. Una devolución completa ya deja la venta anulada, y eso ya anulaba sus cupones.
 --
+-- Aplicada en la base real el 17-dic con el sí de Luis (migración cupones_caja_y_devoluciones).
+--
 -- Deshacer: ver el final.
 
 begin;

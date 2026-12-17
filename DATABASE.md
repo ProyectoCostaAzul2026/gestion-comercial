@@ -1751,7 +1751,7 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
     - El cupón de compra grande se entrega según el total neto (total menos lo devuelto) y `tg_cupones_venta` (sobre
       `estado`, `total` y `monto_devolucion` de `ventas`) anula el que no se ha usado si una devolución parcial o un cambio
       deja la venta por debajo de `monto_disparo`; una devolución completa anula la venta y con ella sus cupones.
-      Migración `cupones_caja_y_devoluciones` (SQL en `sql/cupones_caja_y_devoluciones.sql`, prueba en
+      Migración `cupones_caja_y_devoluciones` (aplicada el 17-dic; SQL en `sql/cupones_caja_y_devoluciones.sql`, prueba en
       `sql/pruebas_web/11_cupones_caja.sql`).
     - Tienda: `web.cupones` no guarda el código: solo una pista (2 caracteres del sha256), sal y un hash PBKDF2-SHA256
       de 100000 vueltas, con los campos del cupón; `web.cupones_excluidos` dice qué productos no puede tocar cada

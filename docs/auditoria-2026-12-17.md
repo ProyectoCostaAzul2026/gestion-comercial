@@ -73,12 +73,12 @@ Ninguno.
    sin anotar, y el cliente podría usar el cupón otra vez. La caja avisa al vendedor cuando pasa. No permite cobrar menos
    de lo que ya puede descontar un vendedor (los cupones van de 1 a 10 % y el tope de descuento es 10 %). Propuesta: que
    `registrar_venta` y `registrar_venta_credito` reciban el código y anoten el uso en la misma transacción. Arreglado en
-   el PR #60 con dos funciones nuevas, `registrar_venta_con_cupon` y `registrar_venta_credito_con_cupon`, que llaman a las
+   el PR #60 (aplicado y unido el 17-dic) con dos funciones nuevas, `registrar_venta_con_cupon` y `registrar_venta_credito_con_cupon`, que llaman a las
    de siempre sin cambiarlas y anotan el uso en la misma transacción (`sql/cupones_caja_y_devoluciones.sql`).
 5. **Cupón por compra grande y devoluciones.** El cupón se entrega según el total de la venta, y una devolución parcial
    o un cambio que baja el total no lo anulan (una devolución completa sí, porque deja la venta anulada). Un cliente podría comprar por encima del valor,
    recibir el cupón y devolver la compra. El riesgo es bajo: el cupón da de 1 a 10 % y pide una compra mínima.
-   Arreglado en el PR #60: el cupón se entrega según el total neto y se anula el que no se ha usado si una devolución
+   Arreglado en el PR #60 (aplicado y unido el 17-dic): el cupón se entrega según el total neto y se anula el que no se ha usado si una devolución
    parcial o un cambio deja la venta por debajo del valor de la regla.
 6. **Once claves foráneas sin índice** en las tablas nuevas (aviso de Supabase). Hoy casi todas están vacías, pero
    `venta_items` crece con cada venta. Arreglo en `sql/indices_claves_foraneas_17dic.sql` (solo crea índices; probado
