@@ -1,19 +1,34 @@
 import { createClient as crearClienteSupabase } from '@supabase/supabase-js'
-import { sendNotification, setVapidDetails, WebPushError } from 'web-push'
+import { generateVAPIDKeys, sendNotification, setVapidDetails, WebPushError } from 'web-push'
 import { SUPABASE_URL } from '@/lib/supabase/claves'
-import { estadoWhatsApp, suscripcionVencida, type MensajeAviso } from './textos'
+import { estadoWhatsApp, remitenteVapid, suscripcionVencida, type MensajeAviso } from './textos'
 
 /**
- * Envío de avisos al celular (Web Push, gratis). Las claves VAPID van en las variables del servidor:
- * VAPID_PUBLIC_KEY (o NEXT_PUBLIC_VAPID_PUBLIC_KEY), VAPID_PRIVATE_KEY y VAPID_CORREO. Sin ellas no se envía nada.
+ * Envío de avisos al celular (Web Push, gratis). Las claves VAPID viven en Supabase Vault: la primera vez que hacen
+ * falta el sistema las genera y las guarda (guardar_claves_vapid); después las lee con claves_vapid. Nadie las copia a
+ * mano. Si se ponen VAPID_PUBLIC_KEY y VAPID_PRIVATE_KEY en el servidor, esas mandan (sirve para pruebas locales).
  */
 
-export function clavesVapid(): { publica: string; privada: string; correo: string } | null {
-  const publica = process.env.VAPID_PUBLIC_KEY || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
-  const privada = process.env.VAPID_PRIVATE_KEY
-  const correo = process.env.VAPID_CORREO
-  if (!publica || !privada || !correo) return null
-  return { publica, privada, correo: correo.startsWith('mailto:') ? correo : `mailto:${correo}` }
+export interface ClavesVapid { publica: string; privada: string }
+
+export async function obtenerClavesVapid(servicio: ClienteServicio): Promise<ClavesVapid | null> {
+  const publicaEnv = process.env.VAPID_PUBLIC_KEY || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
+  const privadaEnv = process.env.VAPID_PRIVATE_KEY
+  if (publicaEnv && privadaEnv) return { publica: publicaEnv, privada: privadaEnv }
+
+  const leer = async () => {
+    const { data, error } = await servicio.rpc('claves_vapid')
+    if (error) return null
+    const fila = (Array.isArray(data) ? data[0] : data) as { publica: string | null; privada: string | null } | null
+    return fila?.publica && fila.privada ? { publica: fila.publica, privada: fila.privada } : null
+  }
+  const guardadas = await leer()
+  if (guardadas) return guardadas
+  // Primera vez: se generan aquí y se guardan en la base. Si dos pedidos llegan a la vez, la base se queda con las primeras.
+  const nuevas = generateVAPIDKeys()
+  const { error } = await servicio.rpc('guardar_claves_vapid', { p_publica: nuevas.publicKey, p_privada: nuevas.privateKey })
+  if (error) return null
+  return leer()
 }
 
 /** Cliente con la clave de servicio (solo servidor): lee las suscripciones de otras personas para avisarles */
@@ -30,15 +45,17 @@ export interface ResultadoEnvio { enviados: number; vencidos: number; fallidos: 
 type ClienteServicio = NonNullable<ReturnType<typeof clienteServicio>>
 
 /** Manda el aviso a cada suscripción; borra las que el servicio da por vencidas */
-export async function enviarAvisos(supabase: ClienteServicio, suscripciones: Suscripcion[], mensaje: MensajeAviso): Promise<ResultadoEnvio> {
-  const vapid = clavesVapid()
+export async function enviarAvisos(
+  supabase: ClienteServicio, suscripciones: Suscripcion[], mensaje: MensajeAviso, origen: string,
+): Promise<ResultadoEnvio> {
+  const vapid = await obtenerClavesVapid(supabase)
   const resultado: ResultadoEnvio = { enviados: 0, vencidos: 0, fallidos: 0, whatsapp: estadoWhatsApp({
     WHATSAPP_TOKEN: process.env.WHATSAPP_TOKEN,
     WHATSAPP_TELEFONO_ID: process.env.WHATSAPP_TELEFONO_ID,
     WHATSAPP_AVISOS_ACTIVO: process.env.WHATSAPP_AVISOS_ACTIVO,
   }) }
   if (!vapid) return resultado
-  setVapidDetails(vapid.correo, vapid.publica, vapid.privada)
+  setVapidDetails(remitenteVapid(process.env.VAPID_CORREO, origen), vapid.publica, vapid.privada)
   const cuerpo = JSON.stringify(mensaje)
   const vencidas: string[] = []
   const usadas: string[] = []

@@ -8,10 +8,15 @@
 --    salen de Supabase Vault (secretos avisos_url y avisos_clave). Mientras no estén, el trigger no hace nada.
 --    Si el aviso falla, el pedido se guarda igual.
 --
--- Después de aplicar (con el sí de Luis), una vez:
+-- 3. Claves solo en la base (Vault), sin copiarlas a mano ni ponerlas en Vercel: avisos_clave_valida, claves_vapid y
+--    guardar_claves_vapid (solo service_role). Las claves VAPID las genera el sistema la primera vez.
+--
+-- Después de aplicar, una vez (hecho en la base real el 17-dic):
 --   select vault.create_secret('https://<sistema>/api/avisos/pedido-web', 'avisos_url');
---   select vault.create_secret('<clave larga al azar>', 'avisos_clave');   -- la misma que AVISOS_CLAVE en Vercel
--- y en Vercel (sistema): VAPID_PUBLIC_KEY / NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_CORREO y AVISOS_CLAVE.
+--   select vault.create_secret(encode(extensions.gen_random_bytes(36), 'hex'), 'avisos_clave');  -- nadie la ve
+-- En Vercel no hace falta nada nuevo: el sistema usa SUPABASE_SECRET_KEY, que ya existe.
+-- Nota: pg_net deja sus funciones (net.http_post, etc.) ejecutables por PUBLIC con permiso de supabase_admin, que
+-- postgres no puede quitar. El esquema net no está expuesto en la API, así que la clave pública no llega a ellas.
 --
 -- Deshacer: ver el bloque comentado al final.
 
@@ -119,6 +124,65 @@ create trigger trg_avisar_pedido_web
   for each row
   execute function public.avisar_pedido_web();
 
+-- 3. Claves guardadas solo en la base (Supabase Vault). Nadie las copia a mano ni pasan por Vercel:
+--    - avisos_clave: la clave compartida entre el trigger y /api/avisos/pedido-web. La crea la base al azar y el
+--      sistema la compara con avisos_clave_valida (sin leerla).
+--    - vapid_publica / vapid_privada: las claves de Web Push. Las genera el sistema la primera vez que hacen falta y
+--      las guarda con guardar_claves_vapid (solo si no existen). Las lee claves_vapid.
+--    Las tres funciones solo las puede llamar el servidor con la clave de servicio (service_role).
+create or replace function public.avisos_clave_valida(p_clave text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path to ''
+as $$
+declare
+  v_clave text;
+begin
+  if p_clave is null or length(p_clave) < 32 then return false; end if;
+  select decrypted_secret into v_clave from vault.decrypted_secrets where name = 'avisos_clave' limit 1;
+  return v_clave is not null and v_clave = p_clave;
+end;
+$$;
+
+create or replace function public.claves_vapid()
+returns table (publica text, privada text)
+language sql
+stable
+security definer
+set search_path to ''
+as $$
+  select (select decrypted_secret from vault.decrypted_secrets where name = 'vapid_publica' limit 1),
+         (select decrypted_secret from vault.decrypted_secrets where name = 'vapid_privada' limit 1);
+$$;
+
+create or replace function public.guardar_claves_vapid(p_publica text, p_privada text)
+returns void
+language plpgsql
+security definer
+set search_path to ''
+as $$
+begin
+  perform pg_advisory_xact_lock(hashtext('claves_vapid'));
+  if exists (select 1 from vault.secrets where name in ('vapid_publica', 'vapid_privada')) then
+    return;  -- ya existen: se usan las primeras (las suscripciones dependen de ellas)
+  end if;
+  if coalesce(p_publica, '') !~ '^[A-Za-z0-9_-]{80,100}$' or coalesce(p_privada, '') !~ '^[A-Za-z0-9_-]{40,50}$' then
+    raise exception 'Las claves VAPID no son válidas';
+  end if;
+  perform vault.create_secret(p_publica, 'vapid_publica', 'Clave pública de Web Push (avisos de pedidos)');
+  perform vault.create_secret(p_privada, 'vapid_privada', 'Clave privada de Web Push (avisos de pedidos)');
+end;
+$$;
+
+revoke all on function public.avisos_clave_valida(text) from public, anon, authenticated;
+revoke all on function public.claves_vapid() from public, anon, authenticated;
+revoke all on function public.guardar_claves_vapid(text, text) from public, anon, authenticated;
+grant execute on function public.avisos_clave_valida(text) to service_role;
+grant execute on function public.claves_vapid() to service_role;
+grant execute on function public.guardar_claves_vapid(text, text) to service_role;
+
 commit;
 
 -- Deshacer:
@@ -127,7 +191,10 @@ commit;
 -- drop function if exists public.avisar_pedido_web();
 -- drop function if exists public.guardar_suscripcion_push(text, text, text, text);
 -- drop function if exists public.quitar_suscripcion_push(text);
+-- drop function if exists public.avisos_clave_valida(text);
+-- drop function if exists public.claves_vapid();
+-- drop function if exists public.guardar_claves_vapid(text, text);
 -- drop table if exists public.suscripciones_push;
--- delete from vault.secrets where name in ('avisos_url', 'avisos_clave');
+-- delete from vault.secrets where name in ('avisos_url', 'avisos_clave', 'vapid_publica', 'vapid_privada');
 -- commit;
 -- (pg_net puede quedarse instalada; para quitarla: drop extension pg_net;)

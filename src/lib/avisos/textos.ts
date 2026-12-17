@@ -62,3 +62,11 @@ export function estadoWhatsApp(env: { WHATSAPP_TOKEN?: string; WHATSAPP_TELEFONO
   if (!env.WHATSAPP_TOKEN || !env.WHATSAPP_TELEFONO_ID) return 'sin_configurar'
   return 'listo'
 }
+
+/** Quién manda los avisos, como lo piden los servicios de Web Push: mailto: o una dirección https */
+export function remitenteVapid(valor: string | undefined, origen: string): string {
+  const v = (valor ?? '').trim()
+  if (v.startsWith('mailto:') || v.startsWith('https://')) return v
+  if (v.includes('@')) return `mailto:${v}`
+  return origen.startsWith('https://') ? origen : 'https://gestion-comercial-alpha.vercel.app'
+}

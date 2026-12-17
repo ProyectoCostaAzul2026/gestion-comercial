@@ -6,16 +6,17 @@ import { Button } from '@/components/ui/button'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from '@/lib/avisos'
 import {
-  claveABytes, CLAVE_PUBLICA_VAPID, navegadorSoportaAvisos, nombreDispositivo, RUTA_SW_AVISOS, type EstadoAvisos,
+  claveABytes, navegadorSoportaAvisos, nombreDispositivo, pedirClavePublica, RUTA_SW_AVISOS, type EstadoAvisos,
 } from '@/lib/avisos/navegador'
 
-async function leerEstado(): Promise<EstadoAvisos> {
-  if (!navegadorSoportaAvisos()) return 'sin_soporte'
-  if (!CLAVE_PUBLICA_VAPID) return 'no_disponible'
-  if (Notification.permission === 'denied') return 'bloqueado'
+async function leerEstado(): Promise<{ estado: EstadoAvisos; clave: string | null }> {
+  if (!navegadorSoportaAvisos()) return { estado: 'sin_soporte', clave: null }
+  const clave = await pedirClavePublica()
+  if (!clave) return { estado: 'no_disponible', clave: null }
+  if (Notification.permission === 'denied') return { estado: 'bloqueado', clave }
   const registro = await navigator.serviceWorker.getRegistration(RUTA_SW_AVISOS)
   const suscripcion = await registro?.pushManager.getSubscription()
-  return suscripcion ? 'activo' : 'inactivo'
+  return { estado: suscripcion ? 'activo' : 'inactivo', clave }
 }
 
 /** Activar o desactivar en este aparato los avisos de pedidos nuevos de la página web (solo administradores) */
@@ -23,21 +24,25 @@ export function AvisosCelular() {
   const supabase = useMemo(() => createClient(), [])
   const [estado, setEstado] = useState<EstadoAvisos>('cargando')
   const [ocupado, setOcupado] = useState(false)
+  const [clave, setClave] = useState<string | null>(null)
 
   useEffect(() => {
     let vivo = true
-    leerEstado().catch((): EstadoAvisos => 'sin_soporte').then(e => { if (vivo) setEstado(e) })
+    leerEstado()
+      .catch(() => ({ estado: 'sin_soporte' as EstadoAvisos, clave: null }))
+      .then(r => { if (vivo) { setEstado(r.estado); setClave(r.clave) } })
     return () => { vivo = false }
   }, [])
 
   async function activar() {
+    if (!clave) { setEstado('no_disponible'); return }
     setOcupado(true)
     try {
       const permiso = await Notification.requestPermission()
       if (permiso !== 'granted') { setEstado(permiso === 'denied' ? 'bloqueado' : 'inactivo'); return }
       const registro = await navigator.serviceWorker.register(RUTA_SW_AVISOS)
       await navigator.serviceWorker.ready
-      const suscripcion = await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveABytes(CLAVE_PUBLICA_VAPID) })
+      const suscripcion = await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveABytes(clave) })
       const datos = suscripcion.toJSON()
       const { error } = await supabase.rpc('guardar_suscripcion_push', {
         p_endpoint: datos.endpoint ?? suscripcion.endpoint,
@@ -84,7 +89,7 @@ export function AvisosCelular() {
   const texto: Record<EstadoAvisos, string> = {
     cargando: 'Revisando este aparato…',
     sin_soporte: 'Este navegador no recibe avisos. En iPhone, agrega el sistema a la pantalla de inicio y ábrelo desde ahí.',
-    no_disponible: 'No disponible todavía: falta configurar las claves de avisos en el servidor.',
+    no_disponible: 'No disponible todavía: el servidor de avisos no está listo.',
     bloqueado: 'Los avisos están bloqueados para este sitio. Permítelos en la configuración del navegador.',
     activo: 'Activos en este aparato. Te llega un aviso con cada pedido nuevo de la página.',
     inactivo: 'Recibe un aviso en este aparato cada vez que entra un pedido de la página.',

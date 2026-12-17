@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { clavesIguales, estadoWhatsApp, mensajePedidoNuevo, suscripcionVencida } from '../src/lib/avisos/textos.ts'
+import { clavesIguales, estadoWhatsApp, mensajePedidoNuevo, remitenteVapid, suscripcionVencida } from '../src/lib/avisos/textos.ts'
 import { nuevosPedidos } from '../src/lib/avisos/vigilancia.ts'
 import { claveABytes, nombreDispositivo } from '../src/lib/avisos/navegador.ts'
 
@@ -50,4 +50,12 @@ test('la clave pública se convierte a bytes y el aparato se nombra', () => {
   assert.deepEqual([...claveABytes('AQID_-8')], [1, 2, 3, 255, 239])
   assert.equal(nombreDispositivo('Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36'), 'Android, Chrome')
   assert.equal(nombreDispositivo('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'), 'iPhone, Safari')
+})
+
+test('el remitente de los avisos es un correo o una dirección https, nunca otra cosa', () => {
+  assert.equal(remitenteVapid(undefined, 'https://sistema.ejemplo'), 'https://sistema.ejemplo')
+  assert.equal(remitenteVapid('', 'http://localhost:3000'), 'https://gestion-comercial-alpha.vercel.app')
+  assert.equal(remitenteVapid('avisos@ejemplo.com', 'https://x'), 'mailto:avisos@ejemplo.com')
+  assert.equal(remitenteVapid('mailto:a@b.co', 'https://x'), 'mailto:a@b.co')
+  assert.equal(remitenteVapid('https://otro.ejemplo', 'https://x'), 'https://otro.ejemplo')
 })

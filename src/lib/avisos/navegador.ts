@@ -1,6 +1,16 @@
-// Suscripción a los avisos en el navegador (Web Push). Sin claves VAPID públicas, los avisos quedan "no disponibles".
+// Suscripción a los avisos en el navegador (Web Push). Sin clave pública VAPID, los avisos quedan "no disponibles".
 
-export const CLAVE_PUBLICA_VAPID = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ''
+/** Clave pública de Web Push que entrega el servidor (la guarda la base); null si los avisos no están listos */
+export async function pedirClavePublica(): Promise<string | null> {
+  try {
+    const r = await fetch('/api/avisos/clave-publica', { cache: 'no-store' })
+    if (!r.ok) return null
+    const { clave } = (await r.json()) as { clave?: unknown }
+    return typeof clave === 'string' && /^[A-Za-z0-9_-]{80,100}$/.test(clave) ? clave : null
+  } catch {
+    return null
+  }
+}
 export const RUTA_SW_AVISOS = '/sw-avisos.js'
 
 export type EstadoAvisos = 'cargando' | 'sin_soporte' | 'no_disponible' | 'bloqueado' | 'activo' | 'inactivo'

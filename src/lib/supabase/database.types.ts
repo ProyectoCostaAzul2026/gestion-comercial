@@ -2612,6 +2612,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      avisos_clave_valida: { Args: { p_clave: string }; Returns: boolean }
       anular_venta: {
         Args: {
           p_medio_devolucion?: string
@@ -2672,6 +2673,13 @@ export type Database = {
           producto_id: string
           rotacion_diaria: number
           unidades_vendidas: number
+        }[]
+      }
+      claves_vapid: {
+        Args: never
+        Returns: {
+          privada: string
+          publica: string
         }[]
       }
       cambiar_estado_pedido_web: {
@@ -2806,6 +2814,10 @@ export type Database = {
           p_operaciones: Json
         }
         Returns: string
+      }
+      guardar_claves_vapid: {
+        Args: { p_privada: string; p_publica: string }
+        Returns: undefined
       }
       guardar_suscripcion_push: {
         Args: {

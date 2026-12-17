@@ -28,12 +28,11 @@ Lista viva de lo que falta. Se actualiza al cerrar cada tarea. Última revisión
 11. **Datos de la web**: poner el horario de atención y las redes en Configuración (columnas nuevas de
     `configuracion_negocio`), cambiar las tarifas de domicilio provisionales del acta por las reales y elegir los
     productos destacados.
-12. **Avisos de pedidos nuevos al celular** (`sql/avisos_pedidos_web.sql`): aplicar la migración (activa `pg_net`),
-    crear en Vault los secretos `avisos_url` (dirección de producción + `/api/avisos/pedido-web`) y `avisos_clave`, y
-    poner en Vercel `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_CORREO` y `AVISOS_CLAVE` (la misma de
-    Vault). Las claves VAPID se generan con `npx web-push generate-vapid-keys`. Sin esto la sección "Avisos en este
-    aparato" dice "No disponible todavía". El aviso por WhatsApp queda armado y detenido: necesita la API de WhatsApp
-    Business (de pago) y además `WHATSAPP_AVISOS_ACTIVO=si`.
+12. **Avisos de pedidos nuevos al celular** (`sql/avisos_pedidos_web.sql`): la migración y los secretos de Vault
+    (`avisos_url`, `avisos_clave`) ya están en la base real (2026-12-17). Falta unir el PR; las claves de Web Push las
+    genera y guarda el sistema solo la primera vez, y en Vercel no hay que poner nada nuevo (usa `SUPABASE_SECRET_KEY`).
+    El aviso por WhatsApp queda armado y detenido: necesita la API de WhatsApp Business (de pago) y además
+    `WHATSAPP_AVISOS_ACTIVO=si`.
 
 ## Técnicos
 
