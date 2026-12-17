@@ -43,8 +43,8 @@ Lista viva de lo que falta. Se actualiza al cerrar cada tarea. Última revisión
   sea inmediato, activar Supabase Realtime en `ventas_en_curso`.
 - Las ventas en curso no apartan stock: se valida al registrar, como siempre.
 - Imágenes: unos 1190 grupos sin foto específica y 458 productos sin imagen; algunas fotos son de productos equivalentes.
-- Recepción de mercancía: adjuntar la foto o el PDF de la factura y repartir fletes y descuentos en el costo de los renglones.
-- Reportes en celular: las secciones de gráficos y tablas de productos son largas; separarlas en vistas propias.
+- Recepción de mercancía: repartir fletes y descuentos en el costo de los renglones. (Adjuntar la foto o el PDF de la factura: hecho el 17-dic, `sql/recepcion_adjuntos_factura.sql`.)
+- Reportes en celular: hecho el 17-dic, en el celular se ve una sección a la vez con botones arriba; "Todo" muestra el reporte completo.
 - La búsqueda del inventario filtra en el navegador (bien con ~3300 productos; pasar al servidor si crece).
 - `pg_trgm` sigue en el esquema `public` (moverla puede romper `buscar_productos`).
 - Lint: unos 300 avisos de `any` heredados; no bloquean el build.

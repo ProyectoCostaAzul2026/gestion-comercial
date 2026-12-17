@@ -1857,6 +1857,7 @@ export type Database = {
       }
       recepciones: {
         Row: {
+          adjuntos: Json
           cerrada_at: string | null
           cerrada_por: string | null
           costos_con_iva: boolean
@@ -1874,6 +1875,7 @@ export type Database = {
           resuelta_at: string | null
         }
         Insert: {
+          adjuntos?: Json
           cerrada_at?: string | null
           cerrada_por?: string | null
           costos_con_iva?: boolean
@@ -1891,6 +1893,7 @@ export type Database = {
           resuelta_at?: string | null
         }
         Update: {
+          adjuntos?: Json
           cerrada_at?: string | null
           cerrada_por?: string | null
           costos_con_iva?: boolean
@@ -2571,6 +2574,16 @@ export type Database = {
         }
         Returns: undefined
       }
+      adjuntar_archivo_recepcion: {
+        Args: {
+          p_nombre: string
+          p_peso: number
+          p_recepcion_id: string
+          p_ruta: string
+          p_tipo: string
+        }
+        Returns: Json
+      }
       anular_venta: {
         Args: {
           p_medio_devolucion?: string
@@ -2814,6 +2827,10 @@ export type Database = {
         Returns: boolean
       }
       purgar_productos_desactivados: { Args: never; Returns: number }
+      quitar_archivo_recepcion: {
+        Args: { p_recepcion_id: string; p_ruta: string }
+        Returns: Json
+      }
       quitar_renglon_recepcion: {
         Args: { p_renglon_id: string }
         Returns: undefined

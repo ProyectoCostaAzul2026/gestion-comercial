@@ -1,5 +1,6 @@
 // Datos de una recepción de mercancía que la página del servidor les pasa a sus componentes
 import type { EstadoRecepcion } from '@/lib/recepcion'
+import type { AdjuntoRecepcion } from '@/lib/adjuntos-factura'
 
 export interface ProductoDelRenglon {
   id: string
@@ -58,6 +59,8 @@ export interface RecepcionVista {
   nota_resolucion: string | null
   cerrada_at: string | null
   resuelta_at: string | null
+  /** Fotos o PDF de la factura del proveedor (recepciones.adjuntos) */
+  adjuntos: AdjuntoRecepcion[]
 }
 
 /** Producto del catálogo del proveedor, para buscarlo por nombre, código o referencia */
