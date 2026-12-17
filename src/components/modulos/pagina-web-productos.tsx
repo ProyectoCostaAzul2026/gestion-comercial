@@ -54,7 +54,7 @@ type Accion = 'publicar' | 'ocultar' | 'destacar' | 'quitar_destacado'
 
 export function PaginaWebProductos({ grupos, filtroInicial = 'todos' }: { grupos: GrupoWeb[]; filtroInicial?: FiltroProductos }) {
   const router = useRouter()
-  const [, iniciar] = useTransition()
+  const [actualizando, iniciar] = useTransition()
   const [buscar, setBuscar] = useState('')
   const [filtro, setFiltro] = useState<FiltroProductos>(filtroInicial)
   const [categoria, setCategoria] = useState('')
@@ -145,7 +145,17 @@ export function PaginaWebProductos({ grupos, filtroInicial = 'todos' }: { grupos
   }
 
   const seleccion = useMemo(() => grupos.filter(g => elegidos.has(g.clave)), [grupos, elegidos])
-  const todosVisiblesElegidos = lista.length > 0 && lista.every(g => elegidos.has(g.clave))
+  const visiblesElegidos = useMemo(() => lista.filter(g => elegidos.has(g.clave)).length, [lista, elegidos])
+  const todosVisiblesElegidos = lista.length > 0 && visiblesElegidos === lista.length
+  const ocultos = seleccion.length - visiblesElegidos
+  const guardando = enLote || ocupado !== null || actualizando
+
+  function limpiarFiltros() {
+    setBuscar('')
+    setFiltro('todos')
+    setCategoria('')
+    reiniciar()
+  }
 
   async function aplicar(accion: Accion) {
     // Solo los que cambian: destacar exige estar publicado; quitar destacado, estar destacado
@@ -168,10 +178,10 @@ export function PaginaWebProductos({ grupos, filtroInicial = 'todos' }: { grupos
       quitar_destacado: { titulo: 'Quitar de destacados', boton: 'Quitar', aviso: 'sin destacar', cambios: { web_destacado: false } },
     }
     const t = textos[accion]
-    if (objetivo.length > 1) {
+    if (objetivo.length > 1 || ocultos > 0) {
       const ok = await confirmar({
-        titulo: `${t.titulo}: ${cifra(objetivo.length)} productos`,
-        mensaje: accion === 'ocultar'
+        titulo: `${t.titulo}: ${cifra(objetivo.length)} ${objetivo.length === 1 ? 'producto' : 'productos'}`,
+        mensaje: ocultos > 0 ? 'La selección incluye productos fuera del filtro actual. El cambio también se aplicará a los que correspondan.' : accion === 'ocultar'
           ? 'Dejan de salir en la página. Se pueden volver a publicar cuando quieras.'
           : 'Se puede deshacer cuando quieras.',
         textoConfirmar: t.boton,
@@ -187,7 +197,7 @@ export function PaginaWebProductos({ grupos, filtroInicial = 'todos' }: { grupos
       iniciar(() => router.refresh())
       return
     }
-    toast.success(`${cifra(objetivo.length)} ${objetivo.length === 1 ? 'producto' : 'productos'} ${t.aviso}`)
+    toast.success(objetivo.length === 1 ? 'Producto actualizado' : `${cifra(objetivo.length)} productos ${t.aviso}`)
     terminarEleccion()
     iniciar(() => router.refresh())
   }
@@ -195,23 +205,30 @@ export function PaginaWebProductos({ grupos, filtroInicial = 'todos' }: { grupos
   return (
     <div className="space-y-3">
       <div className="space-y-2">
-        <div className="flex flex-wrap gap-2">
-          <label className="relative block min-w-56 flex-1">
+        <div className="grid gap-2 md:grid-cols-[3fr_2fr]">
+          <label className="relative block min-w-0">
             <span className="sr-only">Buscar producto</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-suave" aria-hidden />
-            <Input value={buscar} onChange={e => { setBuscar(e.target.value); reiniciar() }}
-              placeholder="Buscar por nombre, marca o código" className="h-10 pl-9" />
+            <Input type="search" value={buscar} onChange={e => { setBuscar(e.target.value); reiniciar() }}
+              placeholder="Nombre, marca o código" className="h-12 pl-9" />
           </label>
-          <label className="block">
+          <label className="block min-w-0">
             <span className="sr-only">Categoría</span>
             <select value={categoria} onChange={e => { setCategoria(e.target.value); reiniciar() }}
-              className="h-10 max-w-full rounded-xl border border-linea bg-superficie-2 px-3 text-sm text-tinta">
+              className="h-11 w-full truncate rounded-xl border border-linea bg-superficie-2 px-3 text-base text-tinta">
               <option value="">Todas las categorías</option>
               {categorias.map(c => <option key={c.id} value={c.id}>{c.nombre} ({cifra(c.cuantos)})</option>)}
             </select>
           </label>
+          <label className="md:hidden">
+            <span className="sr-only">Estado de publicación o foto</span>
+            <select value={filtro} onChange={e => { setFiltro(e.target.value as FiltroProductos); reiniciar() }}
+              className="h-11 w-full rounded-xl border border-linea bg-superficie-2 px-3 text-base text-tinta">
+              {FILTROS.map(f => <option key={f.id} value={f.id}>{f.id === 'todos' ? 'Todos los estados' : f.etiqueta}</option>)}
+            </select>
+          </label>
         </div>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar">
+        <div className="hidden flex-wrap gap-2 md:flex" role="group" aria-label="Filtrar">
           {FILTROS.map(f => {
             const activo = filtro === f.id
             return (
@@ -223,7 +240,14 @@ export function PaginaWebProductos({ grupos, filtroInicial = 'todos' }: { grupos
           })}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-suave">{cifra(lista.length)} productos</p>
+          <p role="status" className="text-sm font-semibold text-tinta">
+            {cifra(lista.length)} {lista.length === 1 ? 'producto' : 'productos'}
+          </p>
+          {(buscar || categoria || filtro !== 'todos') && (
+            <button type="button" className="min-h-11 text-sm font-semibold text-tinta underline underline-offset-4" onClick={limpiarFiltros}>
+              Limpiar filtros
+            </button>
+          )}
           {eligiendo ? (
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" disabled={lista.length === 0}
@@ -233,21 +257,21 @@ export function PaginaWebProductos({ grupos, filtroInicial = 'todos' }: { grupos
                   else lista.forEach(g => s.add(g.clave))
                   return s
                 })}>
-                {todosVisiblesElegidos ? 'Soltar los de la lista' : `Elegir los ${cifra(lista.length)} de la lista`}
+                {lista.length === 0 ? 'Elegir todos' : todosVisiblesElegidos ? 'Soltar los de la lista' : `Elegir los ${cifra(lista.length)} de la lista`}
               </Button>
               <Button variant="ghost" size="sm" onClick={terminarEleccion}>Cancelar</Button>
             </div>
           ) : (
             <Button variant="outline" size="sm" onClick={() => setEligiendo(true)}>
-              <CheckSquare className="h-4 w-4" aria-hidden /> Cambiar varios a la vez
+              <CheckSquare className="h-4 w-4" aria-hidden /> Editar varios
             </Button>
           )}
         </div>
       </div>
 
-      <ul className="space-y-2">
+      <ul className="grid gap-2 xl:grid-cols-2">
         {lista.slice(0, limite).map(g => (
-          <Fila key={g.clave} g={g} ocupado={ocupado === g.clave || enLote}
+          <Fila key={g.clave} g={g} ocupado={guardando}
             eligiendo={eligiendo} elegido={elegidos.has(g.clave)} alElegir={() => alternar(g.clave)}
             alPublicar={v => guardar(g, v ? { web_publicar: true } : { web_publicar: false, web_destacado: false }, v ? 'Ahora sale en la página' : 'Ya no sale en la página')}
             alDestacar={v => guardar(g, { web_destacado: v }, v ? 'Marcado como destacado' : 'Ya no es destacado')}
@@ -265,17 +289,17 @@ export function PaginaWebProductos({ grupos, filtroInicial = 'todos' }: { grupos
         <div className="sticky bottom-[calc(var(--abajo-nav,0px)+0.75rem)] z-20 rounded-2xl border border-linea-fuerte bg-superficie-2 p-3 shadow-lg">
           <div className="mb-2 flex items-center justify-between gap-2">
             <p className="text-sm font-semibold text-tinta">
-              {elegidos.size === 0 ? 'Toca los productos que quieres cambiar' : `${cifra(elegidos.size)} elegidos`}
+              {seleccion.length === 0 ? 'Toca los productos que quieres cambiar' : `${cifra(seleccion.length)} ${seleccion.length === 1 ? 'elegido' : 'elegidos'}${ocultos ? ` · ${cifra(ocultos)} fuera del filtro` : ''}`}
             </p>
             <button type="button" onClick={terminarEleccion} className="rounded-lg p-1 text-suave hover:text-tinta" aria-label="Terminar">
               <X className="h-4 w-4" aria-hidden />
             </button>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Button size="sm" disabled={enLote || elegidos.size === 0} onClick={() => aplicar('publicar')}>Publicar</Button>
-            <Button size="sm" variant="outline" disabled={enLote || elegidos.size === 0} onClick={() => aplicar('ocultar')}>Quitar de la web</Button>
-            <Button size="sm" variant="outline" disabled={enLote || elegidos.size === 0} onClick={() => aplicar('destacar')}>Destacar</Button>
-            <Button size="sm" variant="outline" disabled={enLote || elegidos.size === 0} onClick={() => aplicar('quitar_destacado')}>Quitar destacado</Button>
+            <Button size="sm" className="min-h-11 whitespace-normal px-1" disabled={guardando || seleccion.length === 0} onClick={() => aplicar('publicar')}>Publicar</Button>
+            <Button size="sm" variant="outline" className="min-h-11 whitespace-normal px-1" disabled={guardando || seleccion.length === 0} onClick={() => aplicar('ocultar')}>Quitar de la web</Button>
+            <Button size="sm" variant="outline" className="min-h-11 whitespace-normal px-1" disabled={guardando || seleccion.length === 0} onClick={() => aplicar('destacar')}>Destacar</Button>
+            <Button size="sm" variant="outline" className="min-h-11 whitespace-normal px-1" disabled={guardando || seleccion.length === 0} onClick={() => aplicar('quitar_destacado')}>Quitar destacado</Button>
           </div>
         </div>
       )}
@@ -316,19 +340,19 @@ function Fila({ g, ocupado, eligiendo, elegido, alElegir, alPublicar, alDestacar
   const publicado = g.publicadas > 0
   const titulo = g.nombrePropio ?? g.nombreWeb ?? g.nombreSistema
   return (
-    <li className={`flex items-start gap-3 rounded-2xl border bg-superficie p-3 ${elegido ? 'border-accion' : 'border-linea'}`}>
+    <li className={`flex flex-wrap items-start gap-x-2 gap-y-3 rounded-2xl border bg-superficie p-3 sm:gap-x-3 ${elegido ? 'border-accion' : 'border-linea'}`}>
       {eligiendo && (
         <button type="button" onClick={alElegir} aria-pressed={elegido} aria-label={`Elegir ${titulo}`}
-          className="mt-1 shrink-0 rounded-lg p-0.5 text-suave hover:text-tinta">
+          className="grid size-11 shrink-0 place-items-center rounded-lg text-suave hover:text-tinta">
           {elegido ? <CheckSquare className="h-5 w-5 text-accion" aria-hidden /> : <Square className="h-5 w-5" aria-hidden />}
         </button>
       )}
       <MiniaturaProducto url={g.imagenUrl} nombre={titulo} tam="md" className="rounded-xl" />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 wrap-anywhere">
         <div className="flex items-start gap-1.5">
           <p className="min-w-0 flex-1 text-sm font-semibold text-tinta">{titulo}</p>
           {!eligiendo && (
-            <button type="button" onClick={alEditar} className="shrink-0 rounded-lg p-1 text-suave hover:text-tinta" aria-label={`Cambiar el nombre de ${titulo} en la página`}>
+            <button type="button" onClick={alEditar} className="-mt-1 grid size-10 shrink-0 place-items-center rounded-lg text-suave hover:text-tinta" aria-label={`Cambiar el nombre de ${titulo} en la página`}>
               <Pencil className="h-3.5 w-3.5" aria-hidden />
             </button>
           )}
@@ -345,13 +369,13 @@ function Fila({ g, ocupado, eligiendo, elegido, alElegir, alPublicar, alDestacar
         </div>
       </div>
       {!eligiendo && (
-        <div className="flex shrink-0 flex-col items-end gap-2.5">
-          <label className="flex items-center gap-2 text-xs text-suave">
+        <div className="flex w-full shrink-0 items-center justify-between gap-2 max-sm:border-t max-sm:border-linea max-sm:pt-1 sm:w-auto sm:flex-col sm:items-end">
+          <label className="flex min-h-11 items-center gap-2 text-sm text-suave">
             En la web
             <Switch checked={publicado} disabled={ocupado} onCheckedChange={v => alPublicar(v)} aria-label={`Publicar ${titulo}`} />
           </label>
           <button type="button" disabled={ocupado || !publicado} aria-pressed={g.destacado} onClick={() => alDestacar(!g.destacado)}
-            className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold disabled:opacity-40 ${g.destacado ? 'bg-brand-yellow/20 text-tinta' : 'bg-fondo text-suave hover:text-tinta'}`}>
+            className={`flex min-h-10 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold disabled:opacity-40 ${g.destacado ? 'bg-brand-yellow/20 text-tinta' : 'bg-fondo text-suave hover:text-tinta'}`}>
             <Star className={`h-3.5 w-3.5 ${g.destacado ? 'fill-brand-yellow text-brand-yellow' : ''}`} aria-hidden />
             {g.destacado ? 'Destacado' : 'Destacar'}
           </button>

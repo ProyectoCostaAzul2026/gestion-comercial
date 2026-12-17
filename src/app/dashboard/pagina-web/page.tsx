@@ -1,10 +1,10 @@
 import { createClient } from '@/lib/supabase/server'
 import { traerTodo } from '@/lib/supabase/traer-todo'
 import { redirect } from 'next/navigation'
-import { PaginaWebPanel, PESTANAS, type PestanaWeb } from '@/components/modulos/pagina-web-panel'
+import { PaginaWebPanel } from '@/components/modulos/pagina-web-panel'
 import type { ConfigTiendaWeb } from '@/components/modulos/tienda-web-config'
 import type { ConfigPortada } from '@/components/modulos/pagina-web-portada'
-import { agruparParaWeb, medidasPorCategoria, type FilaCatalogoWeb, type ProductoWeb } from '@/lib/pagina-web'
+import { PESTANAS, type PestanaWeb, agruparParaWeb, medidasPorCategoria, type FilaCatalogoWeb, type ProductoWeb } from '@/lib/pagina-web'
 import { SUPABASE_URL } from '@/lib/supabase/claves'
 
 export default async function PaginaWebPage({ searchParams }: { searchParams: Promise<{ pestana?: string }> }) {
@@ -31,7 +31,7 @@ export default async function PaginaWebPage({ searchParams }: { searchParams: Pr
     supabase.from('categorias_producto').select('id, nombre'),
     // Lo que de verdad sale en la web: el catálogo que arma la base (nombre para el público ya calculado).
     traerTodo<FilaCatalogoWeb>((desde, hasta) =>
-      supabase.schema('web').from('catalogo').select('producto_id, nombre, grupo_slug').order('producto_id').range(desde, hasta)
+      supabase.schema('web').from('catalogo').select('producto_id, nombre').order('producto_id').range(desde, hasta)
     ),
     // Configuración de la tienda (horario, domicilios y dirección). Si las columnas aún no existen, la sección no sale.
     supabase.from('configuracion_negocio').select('id, web_url, web_horario, web_domicilios').limit(1).maybeSingle(),

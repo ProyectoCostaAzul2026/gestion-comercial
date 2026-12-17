@@ -1,10 +1,10 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { Activity, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { CheckCircle2, ChevronRight, CircleAlert, ExternalLink } from 'lucide-react'
+import { CheckCircle2, ChevronRight, CircleAlert, ExternalLink, LayoutDashboard, Package, PanelsTopLeft, Clock3 } from 'lucide-react'
 import { EncabezadoPagina } from '@/components/ui/encabezado-pagina'
-import { resumirWeb, type GrupoWeb } from '@/lib/pagina-web'
+import { PESTANAS, type PestanaWeb, resumirWeb, type GrupoWeb } from '@/lib/pagina-web'
 import { leerHorario, leerPunto, leerZonas } from '@/lib/tienda-web'
 import { leerAviso, leerBanners, leerDiasEspeciales, estadoVigencia, hoyBogota, vigente } from '@/lib/portada-web'
 import { DE_TERCEROS, PaginaWebProductos, noAparece, type FiltroProductos } from '@/components/modulos/pagina-web-productos'
@@ -12,14 +12,7 @@ import { PaginaWebPortada, type CategoriaConProductos, type ConfigPortada } from
 import { TiendaWebConfig, type ConfigTiendaWeb } from '@/components/modulos/tienda-web-config'
 import { DiasEspecialesWeb } from '@/components/modulos/dias-especiales-web'
 
-export type PestanaWeb = 'resumen' | 'productos' | 'portada' | 'tienda'
-
-export const PESTANAS: { id: PestanaWeb; etiqueta: string }[] = [
-  { id: 'resumen', etiqueta: 'Resumen' },
-  { id: 'productos', etiqueta: 'Productos' },
-  { id: 'portada', etiqueta: 'Portada' },
-  { id: 'tienda', etiqueta: 'Horario y domicilios' },
-]
+const iconos = { resumen: LayoutDashboard, productos: Package, portada: PanelsTopLeft, tienda: Clock3 }
 
 const cifra = (n: number) => n.toLocaleString('es-CO')
 
@@ -44,23 +37,24 @@ export function PaginaWebPanel({
 }) {
   const [pestana, setPestana] = useState<PestanaWeb>(pestanaInicial)
   const [filtroProductos, setFiltroProductos] = useState<FiltroProductos>('todos')
-  // Cambia la llave del listado para que tome el filtro que se elige desde el resumen
-  const [llaveProductos, setLlaveProductos] = useState(0)
+
+  // Los formularios se montan al abrirlos por primera vez y conservan lo escrito entre secciones.
+  const [visitas, setVisitas] = useState(() => new Set([pestanaInicial]))
 
   function ir(p: PestanaWeb, filtro?: FiltroProductos) {
-    if (filtro) {
-      setFiltroProductos(filtro)
-      setLlaveProductos(k => k + 1)
-    }
+    if (p === pestana) return
+    setFiltroProductos(filtro ?? 'todos')
+    if (!visitas.has(p)) setVisitas(prev => new Set(prev).add(p))
     setPestana(p)
     // La pestaña queda en la dirección para volver a ella al recargar, sin pedir la página otra vez
     const url = new URL(window.location.href)
     if (p === 'resumen') url.searchParams.delete('pestana')
     else url.searchParams.set('pestana', p)
-    window.history.replaceState(window.history.state, '', url)
+    window.history.replaceState(null, '', url)
     window.scrollTo({ top: 0 })
   }
 
+  const incompleto = !!(error || errorCatalogo)
   const urlTienda = tienda?.web_url ?? ''
 
   return (
@@ -68,22 +62,23 @@ export function PaginaWebPanel({
       <EncabezadoPagina
         titulo="Página web"
         atras="/dashboard"
-        subtitulo="Lo que ve el cliente en la tienda en línea: productos, portada, horario y domicilios."
         acciones={urlTienda ? (
           <a href={urlTienda} target="_blank" rel="noopener noreferrer"
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-accion px-4 font-bold text-sobre-accion hover:brightness-105">
-            Abrir la tienda <ExternalLink className="h-4 w-4" aria-hidden />
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-superficie px-3 text-sm font-bold text-tinta border border-linea hover:brightness-105">
+            <span className="max-[360px]:sr-only">Ver tienda</span> <ExternalLink className="h-4 w-4" aria-hidden />
           </a>
         ) : undefined}
       />
 
-      <nav aria-label="Secciones de la página web" className="-mx-1 overflow-x-auto px-1">
-        <div role="tablist" className="flex min-w-max gap-1 rounded-2xl bg-superficie p-1">
+      <nav aria-label="Secciones de la página web" className="rounded-2xl border border-linea bg-superficie p-1">
+        <div className="grid grid-cols-2 gap-1 md:grid-cols-[1fr_1fr_1fr_1.5fr]">
           {PESTANAS.map(p => {
             const activa = pestana === p.id
+            const Icono = iconos[p.id]
             return (
-              <button key={p.id} type="button" role="tab" aria-selected={activa} onClick={() => ir(p.id)}
-                className={`h-10 flex-1 whitespace-nowrap rounded-xl px-4 text-sm font-semibold ${activa ? 'bg-tinta text-fondo' : 'text-suave hover:text-tinta'}`}>
+              <button key={p.id} type="button" aria-current={activa ? 'page' : undefined} onClick={() => ir(p.id)}
+                className={`flex min-h-12 items-center justify-start gap-2 rounded-xl px-2 text-left text-sm leading-tight font-semibold sm:justify-center ${activa ? 'bg-accion text-sobre-accion' : 'text-suave hover:bg-realce hover:text-tinta'}`}>
+                <Icono className="size-4 shrink-0" aria-hidden />
                 {p.etiqueta}
               </button>
             )
@@ -91,22 +86,35 @@ export function PaginaWebPanel({
         </div>
       </nav>
 
-      {error && <p className="rounded-2xl border border-brand-red/40 bg-brand-red/10 px-3 py-2 text-sm text-sale">No se pudieron leer los productos: {error}</p>}
-      {errorCatalogo && <p className="rounded-2xl border border-aviso/40 bg-aviso/15 px-3 py-2 text-sm text-tinta">No se pudo leer lo que hoy muestra la página, así que los nombres son los del sistema. Detalle: {errorCatalogo}</p>}
-
-      {pestana === 'resumen' && (
-        <Resumen grupos={grupos} tienda={tienda} ubicacion={ubicacion} portada={portada} diasEspeciales={diasEspeciales}
-          pedidosPorAtender={pedidosPorAtender} ir={ir} />
-      )}
-      {pestana === 'productos' && <PaginaWebProductos key={llaveProductos} grupos={grupos} filtroInicial={filtroProductos} />}
-      {pestana === 'portada' && (portada
-        ? <PaginaWebPortada configId={configId} config={portada} categorias={categorias} />
-        : <NoDisponible />)}
-      {pestana === 'tienda' && (
-        <div className="space-y-4">
-          {tienda ? <TiendaWebConfig config={tienda} ubicacion={ubicacion} /> : <NoDisponible />}
-          {diasEspeciales !== undefined && <DiasEspecialesWeb configId={configId} guardado={diasEspeciales} />}
+      {(pestana === 'resumen' || pestana === 'productos') && incompleto ? (
+        <div role="alert" className="space-y-3 rounded-2xl border border-aviso/40 bg-aviso/10 p-4 text-sm text-tinta">
+          <p>Faltan datos del catálogo. Vuelve a cargarlo antes de revisar las cifras o editar productos.</p>
+          <button type="button" className="min-h-11 rounded-xl bg-tinta px-4 font-bold text-fondo"
+            onClick={() => window.location.reload()}>Volver a intentar</button>
         </div>
+      ) : (
+        <>
+          {pestana === 'resumen' && (
+            <Resumen grupos={grupos} tienda={tienda} ubicacion={ubicacion} portada={portada} diasEspeciales={diasEspeciales}
+              pedidosPorAtender={pedidosPorAtender} ir={ir} />
+          )}
+          {pestana === 'productos' && <PaginaWebProductos grupos={grupos} filtroInicial={filtroProductos} />}
+        </>
+      )}
+      {visitas.has('portada') && (
+        <Activity mode={pestana === 'portada' ? 'visible' : 'hidden'}>
+          {portada
+            ? <PaginaWebPortada configId={configId} config={portada} categorias={incompleto ? null : categorias} />
+            : <NoDisponible />}
+        </Activity>
+      )}
+      {visitas.has('tienda') && (
+        <Activity mode={pestana === 'tienda' ? 'visible' : 'hidden'}>
+          <div className="space-y-4">
+            {tienda ? <TiendaWebConfig config={tienda} ubicacion={ubicacion} /> : <NoDisponible />}
+            {diasEspeciales !== undefined && <DiasEspecialesWeb configId={configId} guardado={diasEspeciales} />}
+          </div>
+        </Activity>
       )}
     </div>
   )
@@ -253,12 +261,12 @@ function Resumen({ grupos, tienda, ubicacion, portada, diasEspeciales, pedidosPo
 
 function FilaPendiente({ p, ir }: { p: Pendiente; ir: (pestana: PestanaWeb, filtro?: FiltroProductos) => void }) {
   const Icono = p.listo ? CheckCircle2 : CircleAlert
-  const clasesBoton = 'inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-fondo px-3 text-xs font-semibold text-tinta hover:bg-realce'
+  const clasesBoton = 'inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-fondo px-3 text-xs font-semibold text-tinta hover:bg-realce'
   const destino = p.accion?.ir
   return (
-    <li className="flex items-center gap-3 px-3 py-3">
+    <li className="flex flex-wrap items-center gap-2 px-3 py-3 sm:gap-3">
       <Icono className={`h-5 w-5 shrink-0 ${p.listo ? 'text-entra' : 'text-aviso'}`} aria-hidden />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-32 flex-1 wrap-anywhere">
         <p className="text-sm font-semibold text-tinta">{p.titulo}</p>
         <p className="text-xs text-suave">{p.detalle}</p>
       </div>
@@ -276,9 +284,9 @@ function FilaPendiente({ p, ir }: { p: Pendiente; ir: (pestana: PestanaWeb, filt
 
 function Cifra({ etiqueta, valor, detalle }: { etiqueta: string; valor: string; detalle: string }) {
   return (
-    <div className="rounded-2xl border border-linea bg-superficie px-3 py-2.5">
-      <p className="text-xs text-suave">{etiqueta}</p>
-      <p className="text-2xl font-bold text-tinta">{valor}</p>
+    <div className="rounded-2xl border border-linea bg-superficie p-3 md:p-4">
+      <p className="text-sm font-medium text-tinta">{etiqueta}</p>
+      <p className="my-0.5 text-3xl font-bold tracking-tight text-tinta tabular-nums">{valor}</p>
       <p className="text-xs text-suave">{detalle}</p>
     </div>
   )

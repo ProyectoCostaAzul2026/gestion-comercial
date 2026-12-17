@@ -4,6 +4,15 @@
  * agrupa lo que ya está en productos y en web.catalogo para mostrarlo y cambiarlo.
  */
 
+export type PestanaWeb = 'resumen' | 'productos' | 'portada' | 'tienda'
+
+export const PESTANAS: { id: PestanaWeb; etiqueta: string }[] = [
+  { id: 'resumen', etiqueta: 'Resumen' },
+  { id: 'productos', etiqueta: 'Productos' },
+  { id: 'portada', etiqueta: 'Portada' },
+  { id: 'tienda', etiqueta: 'Horario y domicilios' },
+]
+
 /** De dónde viene la foto del grupo. Antes de abrir la web al público todas deben ser `propia`. */
 export type OrigenFoto = 'propia' | 'libre' | 'proveedor' | 'tienda' | 'otra' | 'sin_foto'
 
@@ -85,18 +94,14 @@ export interface ProductoWeb {
 export interface FilaCatalogoWeb {
   producto_id: string
   nombre: string
-  grupo_slug: string
 }
 
 export interface GrupoWeb {
   clave: string
   ids: string[]
-  familiaId: string
-  familia: string
   /** id de categorias_producto, o null si el producto no tiene */
   categoriaId: string | null
   categoria: string
-  caracteristica: string | null
   marca: string | null
   /** Nombre del sistema (el del primer producto del grupo) */
   nombreSistema: string
@@ -112,7 +117,6 @@ export interface GrupoWeb {
   destacado: boolean
   imagenUrl: string | null
   origen: OrigenFoto
-  slug: string | null
   /** Texto para buscar: nombres, marca, códigos y medidas sin tildes */
   busqueda: string
 }
@@ -146,18 +150,16 @@ export function agruparParaWeb(
     const filasWeb = lista.map(p => enCatalogo.get(p.id)).filter((f): f is FilaCatalogoWeb => !!f)
     const propios = new Set(lista.map(p => p.web_nombre?.trim() || ''))
     const nombrePropio = propios.size === 1 ? [...propios][0] || null : null
-    const busqueda = sinTildes([
-      filasWeb[0]?.nombre, primero.nombre, primero.marca,
+    const busqueda = sinTildes([...new Set([
+      filasWeb[0]?.nombre, nombrePropio, primero.nombre, primero.marca, primero.caracteristica,
+      familias.get(primero.familia_id!),
       ...lista.map(p => p.codigo), ...lista.map(p => p.unidad_medida),
-    ].filter(Boolean).join(' '))
+    ].filter(Boolean))].join(' '))
     return {
       clave,
       ids: lista.map(p => p.id),
-      familiaId: primero.familia_id!,
-      familia: familias.get(primero.familia_id!) ?? '',
       categoriaId: primero.categoria_id,
       categoria: (primero.categoria_id && categorias.get(primero.categoria_id)) || 'Sin categoría',
-      caracteristica: primero.caracteristica,
       marca: primero.marca,
       nombreSistema: primero.nombre,
       nombreWeb: filasWeb[0]?.nombre ?? null,
@@ -168,7 +170,6 @@ export function agruparParaWeb(
       destacado: lista.some(p => p.web_destacado),
       imagenUrl: conFoto.imagen_url,
       origen: origenFoto(conFoto.imagen_url, !!conFoto.imagen_subida, hostPropio),
-      slug: filasWeb[0]?.grupo_slug ?? null,
       busqueda,
     }
   }).sort((a, b) => a.categoria.localeCompare(b.categoria, 'es') || (a.nombreWeb ?? a.nombreSistema).localeCompare(b.nombreWeb ?? b.nombreSistema, 'es'))
