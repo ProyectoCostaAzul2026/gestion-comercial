@@ -1,0 +1,52 @@
+# Pruebas del sistema: corren en cada PR hacia main y en cada cambio que llega a main.
+# Revisan los tipos (tsc), las pruebas de tests/*.test.mjs, que no haya errores de lint nuevos
+# (scripts/lint-sin-nuevos.mjs) y que la app compile (next build).
+# No usan la base de datos ni secretos: el build recibe una dirección de Supabase de mentira, porque no se conecta.
+name: Pruebas del sistema
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-sistema-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Tipos (tsc)
+        run: npx tsc --noEmit -p .
+      - name: Pruebas (node --test)
+        run: |
+          fallas=0
+          for f in tests/*.test.mjs; do
+            echo "::group::$f"
+            node --test "$f" || fallas=1
+            echo "::endgroup::"
+          done
+          exit $fallas
+      - name: Lint sin errores nuevos
+        run: node scripts/lint-sin-nuevos.mjs
+      - name: Compilar (next build)
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://ejemplo.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: clave-de-prueba
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: clave-de-prueba
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: npx next build
