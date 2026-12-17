@@ -68,8 +68,8 @@ Ninguno.
    Propuesta: anular los cupones sin usar de una venta cuando una devolución deja su total por debajo del valor de la
    regla.
 5. **Once claves foráneas sin índice** en las tablas nuevas (aviso de Supabase). Hoy casi todas están vacías, pero
-   `venta_items` crece con cada venta. Propuesta lista en `sql/indices_claves_foraneas_17dic.sql` (solo crea índices;
-   probada con su bloque para deshacer). También espera el sí de Luis.
+   `venta_items` crece con cada venta. Arreglo en `sql/indices_claves_foraneas_17dic.sql` (solo crea índices; probado
+   con su bloque para deshacer), aplicado en la base real el 17-dic con el sí de Luis: el aviso de Supabase ya no sale.
 6. **El piso de costo suma el IVA aunque el producto no tenga IVA.** La cuenta multiplica por 1 + porcentaje de IVA sin
    mirar `tiene_iva`. Hoy no cambia nada: los 715 productos sin IVA tienen el porcentaje en 0. Si algún día uno quedara
    sin IVA y con porcentaje, el piso sería más alto, nunca más bajo, así que no se cobra de menos. Sin arreglo.
@@ -114,6 +114,7 @@ scripts), para trabajar la base con las recomendaciones de Supabase. Ya estaban 
 1. Hecho el 17-dic con el sí de Luis: `sql/cupones_arreglos.sql` aplicado en la base real (migración
    `cupones_arreglos`), con prueba de fugas 100 de 100 y los mismos avisos de Supabase de antes; anotado en
    `DATABASE.md` (los tipos de `database.types.ts` no cambian: son un índice y un trigger). Falta unir el PR #59.
-2. Si Luis quiere, aplicar `sql/indices_claves_foraneas_17dic.sql` (también espera su sí).
+2. Hecho el 17-dic con el sí de Luis: `sql/indices_claves_foraneas_17dic.sql` aplicado (migración
+   `indices_claves_foraneas_17dic`), con prueba de fugas 100 de 100 y el aviso de claves foráneas sin índice resuelto.
 3. Unir en el orden de `docs/pendientes-pagina-web.md`; el #59 va después del #58.
 4. Decidir si se hace el punto 3 (cupón de caja en la misma transacción de la venta) y el 4 (devoluciones).

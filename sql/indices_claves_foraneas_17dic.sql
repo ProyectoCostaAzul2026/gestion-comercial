@@ -4,7 +4,8 @@
 -- venta_items crece con cada venta. Solo crea índices: no cambia datos, permisos ni funciones.
 --
 -- Requiere las migraciones de búsquedas (PR #51), promociones, listas, kits y cupones (PR #53 a #58), todas ya
--- aplicadas en la base real. Deshacer: ver el final.
+-- aplicadas en la base real. Aplicada en la base real el 17-dic con el sí de Luis (migración
+-- indices_claves_foraneas_17dic; prueba de fugas sin fallas, 100 de 100). Deshacer: ver el final.
 
 begin;
 

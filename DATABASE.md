@@ -1216,6 +1216,8 @@ servicios ─────────────────────── 
 | permisos_empleado | permisos_empleado_unico | UNIQUE btree | empleado_id, fecha |
 | permisos_empleado | idx_permisos_empleado_fecha, idx_permisos_empleado_creado_por | btree | fecha; creado_por |
 | (40 tablas) | idx_&lt;tabla&gt;_&lt;columna&gt; | btree | Una por cada clave foránea (agregados el 2026-10-29) |
+| venta_items, pedidos_web, cupones_emitidos, cupones, promociones, listas_precios, cliente_listas, kits, busquedas_sin_resultado | &lt;tabla&gt;_&lt;columna&gt;_idx | btree | Las 11 claves foráneas de las tablas del 2026-12-17 (migración `indices_claves_foraneas_17dic`, SQL en `sql/indices_claves_foraneas_17dic.sql`) |
+| cupones_usos | cupones_usos_cliente_idx | UNIQUE btree parcial (no anulado, emitido_id nulo) | cupon_id, telefono (migración `cupones_arreglos`) |
 
 ---
 

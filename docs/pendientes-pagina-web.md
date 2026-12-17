@@ -189,8 +189,8 @@ que en los archivos.
   registrar_venta. Decide Luis.
 - Baja: el cupón por compra grande no se anula si la venta se devuelve (solo si se anula). Propuesta: anularlo cuando
   la devolución deja la venta por debajo del valor de la regla. Decide Luis.
-- Baja: 11 claves foráneas sin índice en las tablas nuevas. Propuesta en el PR #59
-  (`sql/indices_claves_foraneas_17dic.sql`), espera el sí de Luis.
+- Baja: 11 claves foráneas sin índice en las tablas nuevas. Arreglo en el PR #59
+  (`sql/indices_claves_foraneas_17dic.sql`), aplicado en la base real el 17-dic con el sí de Luis.
 - Skills: quedan en el PR #59 las oficiales de Supabase (`supabase` y `supabase-postgres-best-practices`), traídas de
   GitHub porque skills.sh está bloqueado en la red de la sesión en la nube.
 
@@ -347,8 +347,8 @@ cupones entregados".
 
 `sql/cupones_arreglos.sql` (los dos errores de cupones) ya está aplicado en la base real (17-dic, con el sí de Luis;
 función igual a la probada, prueba de fugas 100 de 100 sin fallas, avisos de Supabase sin cambios; anotado en
-DATABASE.md); falta unir el PR. `sql/indices_claves_foraneas_17dic.sql` (índices; opcional) sigue sin aplicar y espera
-el sí de Luis. Incluye el informe `docs/auditoria-2026-12-17.md`,
+DATABASE.md); falta unir el PR. `sql/indices_claves_foraneas_17dic.sql` (índices) también está aplicado (17-dic, con el sí
+de Luis; prueba de fugas 100 de 100). Incluye el informe `docs/auditoria-2026-12-17.md`,
 este archivo y las skills de Supabase. Prueba de Luis, ya aplicado y unido: 1) en Administración > Cupones, crear o
 usar la regla "Compra desde un valor" (por ejemplo $100.000, 5 %); 2) hacer una venta de más de ese valor a un cliente
 de prueba con celular y anotar el código CA que sale; 3) usar ese código en una venta de caja (Cupón) con el mismo
