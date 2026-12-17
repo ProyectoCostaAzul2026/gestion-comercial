@@ -1608,7 +1608,7 @@ nada en el buzón). Los errores para el cliente salen con código P0001; el cód
     - Un cliente sin lista paga exactamente lo mismo que antes (las mismas funciones dan los mismos precios). La tienda
       web no usa listas: sus pedidos no tienen cliente identificado.
 
-32. **Kits** (SQL en `sql/kits.sql`, prueba en `sql/pruebas_web/08_kits.sql`; pendiente de aplicar en la base real):
+32. **Kits** (SQL en `sql/kits.sql`, prueba en `sql/pruebas_web/08_kits.sql`; aplicado en la base real el 17-dic-2026):
     productos que se venden juntos, como todo lo de instalar una lámpara.
     - Un kit no tiene precio ni descuento. En caja (botón Kit de Nueva venta) cada producto entra como una línea normal
       por unidades, con su promoción, precio por cantidad y lista del cliente, igual que si se agregara uno por uno. Las
