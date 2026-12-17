@@ -9,17 +9,19 @@ import { RecepcionRenglones } from './recepcion-renglones'
 import { RecepcionConteo } from './recepcion-conteo'
 import { RecepcionPrecios } from './recepcion-precios'
 import { RecepcionCierre } from './recepcion-cierre'
+import { RecepcionAdjuntos } from './recepcion-adjuntos'
 import { CLASE_ESTADO_RECEPCION, type DatosAdminRecepcion, type ProductoDelProveedor, type RecepcionVista, type RenglonVista } from './recepcion-tipos'
 
 type Pestana = 'factura' | 'conteo' | 'precios' | 'cierre'
 
 /** Detalle de una recepción: Factura (renglones), Precios (administrador, antes del conteo), Conteo y Cierre (administrador) */
-export function RecepcionPanel({ recepcion, renglones, productosProveedor, esAdmin, datosAdmin }: {
+export function RecepcionPanel({ recepcion, renglones, productosProveedor, esAdmin, datosAdmin, usuarioId }: {
   recepcion: RecepcionVista
   renglones: RenglonVista[]
   productosProveedor: ProductoDelProveedor[]
   esAdmin: boolean
   datosAdmin: DatosAdminRecepcion | null
+  usuarioId: string
 }) {
   const router = useRouter()
   const contados = renglones.filter(r => r.cantidad_contada != null).length
@@ -63,6 +65,9 @@ export function RecepcionPanel({ recepcion, renglones, productosProveedor, esAdm
           <RefreshCw className={`size-5 ${actualizando ? 'animate-spin' : ''}`} strokeWidth={1.75} />
         </button>
       </div>
+
+      <RecepcionAdjuntos recepcionId={recepcion.id} abierta={recepcion.estado === 'abierta'} esAdmin={esAdmin}
+        usuarioId={usuarioId} iniciales={recepcion.adjuntos} />
 
       <div className="flex gap-1 overflow-x-auto rounded-xl border border-linea bg-superficie p-1" role="tablist">
         {pestanas.map(p => (

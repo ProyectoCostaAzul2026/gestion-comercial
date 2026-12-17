@@ -487,6 +487,7 @@ de recepción.
 | cerrada_at | timestamptz | YES | — | |
 | resuelta_at | timestamptz | YES | — | |
 | created_at | timestamptz | NO | now() | |
+| adjuntos | jsonb | NO | '[]' | Fotos o PDF de la factura del proveedor, máximo 10: `[{ruta, nombre, tipo, peso, por, en}]`. Los archivos van en el bucket privado `facturas` (`recepciones/<id>/`). Solo los escriben `adjuntar_archivo_recepcion(p_recepcion_id, p_ruta, p_nombre, p_tipo, p_peso)` y `quitar_archivo_recepcion(p_recepcion_id, p_ruta)`: adjunta cualquiera con sesión activa mientras esté abierta (cerrada, el administrador); quita el administrador o quien subió el archivo con la recepción abierta. Migración `sql/recepcion_adjuntos_factura.sql` |
 
 ---
 

@@ -4,7 +4,7 @@ import { GraficaAmpliable } from '@/components/ui/grafica-ampliable'
 import { ANCHO_MAX_BARRA, CUADRICULA, CURSOR_BARRA, EJE, GLOBO, GLOBO_ETIQUETA, GLOBO_ITEM, ejeMoneda, pesos } from '@/lib/graficas'
 import { LeyendaGrafica } from '@/components/ui/leyenda-grafica'
 import { MedioPagoIcono } from '@/components/ui/medio-pago-icono'
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useSyncExternalStore } from 'react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -19,6 +19,41 @@ import { Download, FileSpreadsheet, TrendingUp, Wallet, PackageX } from 'lucide-
 import { SelectorPeriodo, Variacion } from './selector-periodo'
 import type { Periodo } from '@/lib/periodos'
 import type { ResumenPeriodo } from '@/lib/reportes-servidor'
+
+export type SeccionReporte = 'todas' | 'resumen' | 'comparacion' | 'descuentos' | 'flujo' | 'productos' | 'categorias' | 'inventario' | 'nomina'
+
+const SECCIONES_REPORTE: { valor: SeccionReporte; etiqueta: string }[] = [
+  { valor: 'resumen', etiqueta: 'Resumen' },
+  { valor: 'comparacion', etiqueta: 'Contra el anterior' },
+  { valor: 'descuentos', etiqueta: 'Descuentos' },
+  { valor: 'flujo', etiqueta: 'Flujo y ventas' },
+  { valor: 'productos', etiqueta: 'Productos' },
+  { valor: 'categorias', etiqueta: 'Categorías' },
+  { valor: 'inventario', etiqueta: 'Inventario' },
+  { valor: 'nomina', etiqueta: 'Nómina' },
+  { valor: 'todas', etiqueta: 'Todo' },
+]
+
+const CLAVE_SECCION = 'reportes:seccion'
+
+const CONSULTA_CELULAR = '(max-width: 767px)'
+
+function suscribirAncho(avisar: () => void) {
+  const mq = window.matchMedia(CONSULTA_CELULAR)
+  mq.addEventListener('change', avisar)
+  return () => mq.removeEventListener('change', avisar)
+}
+
+/** Celular: la última sección vista (o el resumen). Computador: todas. */
+function seccionInicial(): SeccionReporte {
+  if (typeof window === 'undefined') return 'todas'
+  if (!window.matchMedia(CONSULTA_CELULAR).matches) return 'todas'
+  try {
+    const guardada = window.sessionStorage.getItem(CLAVE_SECCION)
+    if (guardada && SECCIONES_REPORTE.some(s => s.valor === guardada)) return guardada as SeccionReporte
+  } catch { /* modo privado */ }
+  return 'resumen'
+}
 
 const TOP_OPCIONES = [
   { value: '10', label: 'Top 10' },
@@ -237,6 +272,17 @@ export function ReportesPanel({
   const [topN, setTopN] = useState(10)
   const [modoHoras, setModoHoras] = useState<'valor' | 'ticket' | 'valorTicket'>('valor')
   const [modoDias, setModoDias] = useState<'valor' | 'ticket' | 'valorTicket'>('valor')
+  // En el celular se ve una sección a la vez (el reporte completo es muy largo); en el computador, todas
+  // Mientras la persona no elija, la sección depende del ancho de la pantalla (el servidor no lo sabe: muestra todas)
+  const [elegida, setSeccion] = useState<SeccionReporte | null>(null)
+  const porDefecto = useSyncExternalStore(suscribirAncho, seccionInicial, () => 'todas' as SeccionReporte)
+  const seccion = elegida ?? porDefecto
+  const verSeccion = (id: SeccionReporte) => (seccion === 'todas' || seccion === id ? '' : 'hidden')
+  const secciones = SECCIONES_REPORTE.filter(s => s.valor !== 'nomina' || nominaPeriodo.length > 0)
+  const elegirSeccion = (s: SeccionReporte) => {
+    setSeccion(s)
+    try { window.sessionStorage.setItem(CLAVE_SECCION, s) } catch { /* modo privado */ }
+  }
   const ant = anterior.resumen
 
   const topPorCantidad = useMemo(() =>
@@ -309,8 +355,18 @@ export function ReportesPanel({
         })}
       </nav>
 
+      {/* Secciones: en el celular se ve una a la vez */}
+      <nav aria-label="Secciones del reporte" className="sticky top-14 z-20 -mx-4 flex gap-2 overflow-x-auto bg-fondo/95 px-4 py-2 backdrop-blur md:static md:mx-0 md:px-0">
+        {secciones.map(s => (
+          <button key={s.valor} type="button" onClick={() => elegirSeccion(s.valor)} aria-pressed={seccion === s.valor}
+            className={`min-h-10 shrink-0 rounded-full border px-3 text-sm font-semibold transition-colors ${seccion === s.valor ? 'border-tinta bg-tinta text-fondo' : 'border-linea text-suave hover:text-tinta'}`}>
+            {s.etiqueta}
+          </button>
+        ))}
+      </nav>
+
       {/* ── KPIs PERÍODO ── */}
-      <section className="space-y-4">
+      <section id="reporte-resumen" className={`space-y-4 scroll-mt-20 ${verSeccion('resumen')}`}>
         <h2 className="flex items-center gap-2 text-lg font-bold text-tinta">
           Resumen del periodo
         </h2>
@@ -434,7 +490,7 @@ export function ReportesPanel({
       </section>
 
       {/* ── COMPARACIÓN CON EL PERIODO ANTERIOR ── */}
-      <section className="space-y-3">
+      <section id="reporte-comparacion" className={`space-y-3 scroll-mt-20 ${verSeccion('comparacion')}`}>
         <h2 className="flex items-center gap-2 text-lg font-bold text-tinta">
           Contra el periodo anterior
         </h2>
@@ -514,7 +570,7 @@ export function ReportesPanel({
       </section>
 
       {/* ── DESCUENTOS EN EL TIEMPO ── */}
-      <section className="space-y-3">
+      <section id="reporte-descuentos" className={`space-y-3 scroll-mt-20 ${verSeccion('descuentos')}`}>
         <h2 className="flex items-center gap-2 text-lg font-bold text-tinta">
           Descuentos
         </h2>
@@ -552,7 +608,7 @@ export function ReportesPanel({
       </section>
 
       {/* ── FLUJO DE CAJA ── */}
-      <section className="space-y-4">
+      <section id="reporte-flujo" className={`space-y-4 scroll-mt-20 ${verSeccion('flujo')}`}>
         <h2 className="flex items-center gap-2 text-lg font-bold text-tinta">
           Análisis de ventas
         </h2>
@@ -695,7 +751,7 @@ export function ReportesPanel({
       </section>
 
       {/* ── TOP PRODUCTOS ── */}
-      <section className="space-y-4">
+      <section id="reporte-productos" className={`space-y-4 scroll-mt-20 ${verSeccion('productos')}`}>
         <div className="flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-lg font-bold text-tinta">
             Análisis de productos
@@ -873,7 +929,7 @@ export function ReportesPanel({
       </section>
 
       {/* ── UTILIDAD POR CATEGORÍA Y FAMILIA ── */}
-      <section className="space-y-3">
+      <section id="reporte-categorias" className={`space-y-3 scroll-mt-20 ${verSeccion('categorias')}`}>
         <h2 className="flex items-center gap-2 text-lg font-bold text-tinta">
           Utilidad real
         </h2>
@@ -881,7 +937,7 @@ export function ReportesPanel({
       </section>
 
       {/* ── INVENTARIO Y PROVEEDORES ── */}
-      <section className="space-y-4">
+      <section id="reporte-inventario" className={`space-y-4 scroll-mt-20 ${verSeccion('inventario')}`}>
         <h2 className="flex items-center gap-2 text-lg font-bold text-tinta">
           Inventario y proveedores
         </h2>
@@ -912,7 +968,7 @@ export function ReportesPanel({
 
       {/* ── NÓMINA ── */}
       {nominaPeriodo.length > 0 && (
-        <section className="space-y-3">
+        <section id="reporte-nomina" className={`space-y-3 scroll-mt-20 ${verSeccion('nomina')}`}>
           <h2 className="flex items-center gap-2 text-lg font-bold text-tinta">
             Nómina del período
           </h2>

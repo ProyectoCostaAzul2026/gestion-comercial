@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { traerTodo } from '@/lib/supabase/traer-todo'
 import { esAdmin } from '@/lib/permissions'
 import type { EstadoRecepcion } from '@/lib/recepcion'
+import { leerAdjuntos } from '@/lib/adjuntos-factura'
 import { RecepcionPanel } from '@/components/modulos/recepcion-panel'
 import type { DatosAdminRecepcion, ProductoDelProveedor, RecepcionVista, RenglonVista } from '@/components/modulos/recepcion-tipos'
 
@@ -86,6 +87,7 @@ export default async function RecepcionDetallePage({ params }: { params: Promise
     nota_resolucion: rec.nota_resolucion,
     cerrada_at: rec.cerrada_at,
     resuelta_at: rec.resuelta_at,
+    adjuntos: leerAdjuntos(rec.adjuntos),
   }
 
   const renglones: RenglonVista[] = items.map(i => ({
@@ -129,7 +131,7 @@ export default async function RecepcionDetallePage({ params }: { params: Promise
       <BotonAtras href="/dashboard/recepcion" texto="Recepciones" />
       {errorItems && <p className="text-sm text-sale">No se pudieron cargar los renglones: {errorItems.message}</p>}
       <RecepcionPanel recepcion={recepcion} renglones={renglones} productosProveedor={productosProveedor}
-        esAdmin={administrador} datosAdmin={datosAdmin} />
+        esAdmin={administrador} datosAdmin={datosAdmin} usuarioId={user.id} />
     </div>
   )
 }
