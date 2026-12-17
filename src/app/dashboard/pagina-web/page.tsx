@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { traerTodo } from '@/lib/supabase/traer-todo'
 import { redirect } from 'next/navigation'
+import { PromocionesDatos } from '@/components/modulos/promociones-datos'
 import { PaginaWebPanel } from '@/components/modulos/pagina-web-panel'
 import type { ConfigTiendaWeb } from '@/components/modulos/tienda-web-config'
 import type { ConfigPortada } from '@/components/modulos/pagina-web-portada'
@@ -39,7 +40,7 @@ export default async function PaginaWebPage({ searchParams }: { searchParams: Pr
     // Ubicación del local para calcular el domicilio: aparte, para que la sección salga aunque la columna aún no exista.
     supabase.from('configuracion_negocio').select('web_ubicacion').limit(1).maybeSingle(),
     // Portada (franja, banners, categorías y días especiales): aparte por la misma razón.
-    supabase.from('configuracion_negocio').select('web_aviso, web_banners, web_categorias, web_dias_especiales').limit(1).maybeSingle(),
+    supabase.from('configuracion_negocio').select('web_inicio, web_aviso, web_banners, web_categorias, web_dias_especiales').limit(1).maybeSingle(),
     // Pedidos y cotizaciones de la página que nadie ha revisado
     supabase.from('pedidos_web').select('id', { count: 'exact', head: true }).eq('estado', 'recibido'),
     // Lo que buscan en la tienda sin encontrarlo, y lo agotado que más piden. Si la migración no está, la pestaña lo dice.
@@ -73,6 +74,7 @@ export default async function PaginaWebPage({ searchParams }: { searchParams: Pr
 
   return (
     <PaginaWebPanel
+      ofertas={<PromocionesDatos web />}
       grupos={grupos}
       error={error?.message ?? null}
       errorCatalogo={catalogo.error ? catalogo.error.message : null}
