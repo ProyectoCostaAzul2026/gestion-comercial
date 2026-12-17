@@ -87,14 +87,14 @@ export function PedidosWebPanel({ pedidos, esAdmin, negocio }: Props) {
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="font-bold text-tinta">{p.nombre}</span>
+              <span className="font-bold wrap-anywhere text-tinta">{p.nombre}</span>
               <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${COLOR_ESTADO[p.estado]}`}>{ETIQUETA_ESTADO[p.estado]}</span>
             </span>
             <span className="mt-0.5 block text-sm text-suave">
               {p.tipo === 'cotizacion' ? 'Cotización' : p.entrega === 'domicilio' ? `Domicilio a ${p.barrio ?? 'sin barrio'}` : 'Recoge en la tienda'}
               {' · '}{unidades === 1 ? '1 producto' : `${unidades} productos`} · {p.codigo}
             </span>
-            <span className="mt-0.5 block text-xs text-steel-300">{hora(p.creado_en)}</span>
+            <span className="mt-0.5 block text-xs text-suave">{hora(p.creado_en)}</span>
           </span>
           <span className="shrink-0 text-right font-bold text-tinta">{pesosWeb(p.total)}</span>
         </button>
@@ -104,13 +104,13 @@ export function PedidosWebPanel({ pedidos, esAdmin, negocio }: Props) {
 
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label="Estado de los pedidos" className="flex gap-2 overflow-x-auto pb-1">
+      <div role="tablist" aria-label="Estado de los pedidos" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {grupos.map(g => {
           const n = cuenta(g.valor)
           const activo = grupo === g.valor
           return (
             <button key={g.valor} type="button" role="tab" aria-selected={activo} onClick={() => setGrupo(g.valor)}
-              className={`flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold ${
+              className={`flex min-h-11 items-center justify-center gap-2 rounded-full border px-2 sm:px-4 text-sm font-semibold ${
                 activo ? 'border-brand-yellow bg-brand-yellow text-steel-900' : 'border-linea bg-superficie text-tinta hover:border-linea-fuerte'}`}>
               {g.etiqueta}
               {g.valor !== 'cerrados' && n > 0 && (
@@ -123,7 +123,7 @@ export function PedidosWebPanel({ pedidos, esAdmin, negocio }: Props) {
 
       {lista.length === 0 ? (
         <div className="rounded-2xl bg-superficie p-8 text-center">
-          <Package className="mx-auto h-8 w-8 text-steel-300" aria-hidden />
+          <Package className="mx-auto h-8 w-8 text-suave" aria-hidden />
           <p className="mt-2 font-semibold text-tinta">
             {grupo === 'revisar' ? 'No hay pedidos nuevos' : grupo === 'alistar' ? 'Nada por alistar' : grupo === 'listos' ? 'Nada listo por entregar' : 'Nada cerrado en los últimos 30 días'}
           </p>
@@ -135,7 +135,7 @@ export function PedidosWebPanel({ pedidos, esAdmin, negocio }: Props) {
 
       {abierto && (
         <Sheet open onOpenChange={a => { if (!a && !ocupado) { setAbiertoId(null); setCancelando(false); setMotivo('') } }}>
-          <SheetContent side="right" className="w-full overflow-y-auto p-0 sm:max-w-lg">
+          <SheetContent side="right" className="data-[side=right]:w-full overflow-y-auto p-0 data-[side=right]:sm:max-w-lg">
             <Detalle pedido={abierto} esAdmin={esAdmin} negocio={negocio} ocupado={ocupado} onCambiar={cambiar}
               onCancelar={() => setCancelando(true)} />
           </SheetContent>
@@ -192,7 +192,7 @@ function Detalle({ pedido: p, esAdmin, negocio, ocupado, onCambiar, onCancelar }
 
       <div className="flex-1 space-y-4 p-4">
         <section className="rounded-2xl bg-superficie p-4">
-          <p className="font-bold text-tinta">{p.nombre}</p>
+          <p className="font-bold wrap-anywhere text-tinta">{p.nombre}</p>
           {p.empresa && <p className="text-sm text-suave">{p.empresa}</p>}
           <p className="text-sm text-suave">{p.telefono}{p.correo ? ` · ${p.correo}` : ''}</p>
           <p className="mt-2 text-sm text-tinta">
@@ -214,7 +214,7 @@ function Detalle({ pedido: p, esAdmin, negocio, ocupado, onCambiar, onCancelar }
           {p.notas && <p className="mt-2 rounded-xl bg-velo/5 p-3 text-sm text-tinta">“{p.notas}”</p>}
           {whatsapp && (
             <a href={whatsapp} target="_blank" rel="noopener noreferrer"
-              className="mt-3 inline-flex h-10 items-center gap-2 rounded-xl border border-linea px-3 text-sm font-semibold text-tinta hover:border-linea-fuerte">
+              className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-linea px-3 text-sm font-semibold text-tinta hover:border-linea-fuerte">
               <MessageCircle className="h-4 w-4" aria-hidden />Escribirle por WhatsApp
             </a>
           )}
@@ -291,19 +291,19 @@ function Detalle({ pedido: p, esAdmin, negocio, ocupado, onCambiar, onCancelar }
         <div className="flex flex-wrap gap-2">
           {avance.slice(1).map(e => (
             <button key={e} type="button" disabled={ocupado} onClick={() => onCambiar(p, e)}
-              className="h-10 flex-1 rounded-xl border border-linea px-3 text-sm font-semibold text-tinta hover:border-linea-fuerte disabled:opacity-50">
+              className="min-h-11 flex-1 rounded-xl border border-linea px-3 text-sm font-semibold text-tinta hover:border-linea-fuerte disabled:opacity-50">
               {TEXTO_PASO[e]}
             </button>
           ))}
           {pasos.includes('entregado') && (
             <button type="button" disabled={ocupado} onClick={() => onCambiar(p, 'entregado')}
-              className="h-10 flex-1 rounded-xl border border-linea px-3 text-sm font-semibold text-suave hover:border-linea-fuerte disabled:opacity-50">
+              className="min-h-11 flex-1 rounded-xl border border-linea px-3 text-sm font-semibold text-suave hover:border-linea-fuerte disabled:opacity-50">
               {TEXTO_PASO.entregado}
             </button>
           )}
           {pasos.includes('cancelado') && (
             <button type="button" disabled={ocupado} onClick={onCancelar}
-              className="h-10 flex-1 rounded-xl border border-linea px-3 text-sm font-semibold text-sale hover:border-linea-fuerte disabled:opacity-50">
+              className="min-h-11 flex-1 rounded-xl border border-linea px-3 text-sm font-semibold text-sale hover:border-linea-fuerte disabled:opacity-50">
               {TEXTO_PASO.cancelado}
             </button>
           )}
