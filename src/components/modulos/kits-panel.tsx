@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowDown, ArrowUp, Boxes, Globe, Pause, Pencil, Play, Plus, Search, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Boxes, EyeOff, Globe, Pause, Pencil, Play, Plus, Search, Trash2, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from '@/lib/avisos'
 import { confirmar } from '@/components/ui/confirmar'
@@ -149,8 +149,19 @@ export function KitsPanel({ kits, errorCarga, descuentoDisponible = true }: { ki
   const pctBorrador = borrador && descuentoDisponible ? descuentoKit(borrador.descuento) ?? 0 : 0
   const totalConKit = borrador ? totalKit(borrador.productos.map(p => ({ cantidad: cantidadKit(p.cantidad) ?? 0, precio: precioKit(p.precio_venta, pctBorrador, p.piso) }))) : 0
 
+  const confirmarRetiro = (nombre: string, editando = false) => confirmar({
+    titulo: '¿Retirar el banner del kit?',
+    mensaje: editando
+      ? 'Se guardarán tus cambios y el kit dejará de aparecer en el carrusel de la portada.'
+      : 'Solo se retirará del carrusel de la portada. El kit y su descuento se conservarán.',
+    detalle: [{ etiqueta: 'Kit', valor: nombre }],
+    textoConfirmar: editando ? 'Guardar y retirar' : 'Retirar banner',
+  })
+
   const guardar = async () => {
     if (!borrador || errores.length > 0) return
+    if (!borrador.banner && kits.some(k => k.id === borrador.id && k.banner)
+      && !await confirmarRetiro(borrador.nombre, true)) return
     setGuardando(true)
     const { error } = await supabase.rpc('guardar_kit', argumentos({
       ...borrador,
@@ -167,11 +178,12 @@ export function KitsPanel({ kits, errorCarga, descuentoDisponible = true }: { ki
     router.refresh()
   }
 
-  const cambiar = async (k: KitAdmin, cambio: Partial<Pick<KitAdmin, 'activo' | 'publicado_web'>>, aviso: string) => {
+  const cambiar = async (k: KitAdmin, cambio: Partial<Pick<KitAdmin, 'activo' | 'publicado_web' | 'banner'>>, aviso: string) => {
+    if (cambio.banner === false && !await confirmarRetiro(k.nombre)) return
     const { error } = await supabase.rpc('guardar_kit', argumentos({
       id: k.id, nombre: k.nombre, descripcion: k.descripcion ?? '', imagen: k.imagen_url ?? '', orden: k.orden,
       activo: cambio.activo ?? k.activo, publicado_web: cambio.publicado_web ?? k.publicado_web, productos: k.productos,
-      descuento: k.descuento_pct, banner: k.banner,
+      descuento: k.descuento_pct, banner: cambio.banner ?? k.banner,
     }, descuentoDisponible))
     if (error) { toast.error('No se pudo cambiar', { description: error.message }); return }
     toast.success(aviso)
@@ -383,7 +395,13 @@ export function KitsPanel({ kits, errorCarga, descuentoDisponible = true }: { ki
                 onClick={() => cambiar(k, { publicado_web: !k.publicado_web }, k.publicado_web ? 'Ya no se muestra en la tienda' : 'Se mostrará en la tienda en unos minutos')}>
                 <Globe /> {k.publicado_web ? 'Quitar de la tienda' : 'Mostrar en la tienda'}
               </Button>
-              <Button className="min-h-11" size="sm" variant="destructive" onClick={() => eliminar(k)}><Trash2 /> Eliminar</Button>
+              {descuentoDisponible && k.banner && (
+                <Button className="min-h-11" size="sm" variant="outline"
+                  onClick={() => cambiar(k, { banner: false }, 'Banner del kit retirado')}>
+                  <EyeOff /> Retirar banner
+                </Button>
+              )}
+              <Button className="min-h-11" size="sm" variant="destructive" onClick={() => eliminar(k)}><Trash2 /> Eliminar kit</Button>
             </div>
           </div>
         )

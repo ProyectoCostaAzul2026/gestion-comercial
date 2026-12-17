@@ -5,6 +5,7 @@ import { EditorInicio } from './editor-inicio'
 import { useMemo, useState, useTransition } from 'react'
 import { Campana, Cinta } from '@/campanas/Campana'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { ArrowDown, ArrowUp, ChevronDown, CalendarDays, ImageIcon, Megaphone, Plus, RotateCcw, Shapes, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
@@ -19,7 +20,7 @@ import { imagenVisible, valorImagen, type ValorImagen } from '@/lib/imagenes'
 import type { Database, Json } from '@/lib/supabase/database.types'
 import {
   CATEGORIAS_PORTADA_POR_DEFECTO, LIMITES, TONOS_AVISO, enlaceValido, estadoVigencia, leerAviso, leerBanners, leerCategoriasWeb,
-  ordenarCategorias, semanaDesdeHoy, revisarAviso, revisarBanners, type AvisoWeb, type BannerWeb, type TonoAviso,
+  ordenarCategorias, retirarBanner, semanaDesdeHoy, revisarAviso, revisarBanners, type AvisoWeb, type BannerWeb, type TonoAviso,
 } from '@/lib/portada-web'
 
 export interface ConfigPortada {
@@ -41,20 +42,28 @@ type CambiosConfig = Database['public']['Tables']['configuracion_negocio']['Upda
 function useGuardarConfig(configId: string | null) {
   const router = useRouter()
   const [, iniciar] = useTransition()
-  return async (cambios: CambiosConfig, aviso: string) => {
+  return async (cambios: CambiosConfig, aviso: string, bannersAnteriores?: unknown) => {
     if (!configId) {
       toast.error('Primero guarda los datos del negocio en Configuración')
       return false
     }
-    const { error } = await createClient()
+    const escritura = createClient()
       .from('configuracion_negocio')
       .update({ ...cambios, updated_at: new Date().toISOString() })
       .eq('id', configId)
+    // No sobrescribir una publicación o retirada hecha desde otra sesión.
+    const { data, error } = bannersAnteriores === undefined
+      ? await escritura
+      : await escritura.eq('web_banners', JSON.stringify(bannersAnteriores)).select('id').maybeSingle()
     if (error) {
       toast.error('No se guardó', { description: error.message })
       return false
     }
-    toast.success(aviso, { description: 'La tienda lo muestra en unos minutos.' })
+    if (bannersAnteriores !== undefined && !data) {
+      toast.error('No se guardó la lista de banners', { description: 'La lista pudo cambiar en otra sesión. Recarga la página y vuelve a intentarlo.' })
+      return false
+    }
+    toast.success(aviso, { description: 'La tienda se actualiza en unos minutos.' })
     iniciar(() => router.refresh())
     return true
   }
@@ -128,7 +137,7 @@ export function PaginaWebPortada({ configId, config, categorias }: {
     <div className="space-y-4">
       <nav aria-label="Editar portada" className="mx-auto flex max-w-4xl border-b border-linea">
         {['Diseño', 'Banners', 'Franja', 'Categorías'].map(t =>
-          <button type="button" key={t} onClick={() => ver(t)} aria-pressed={vista === t}
+          <button type="button" key={t} id={t === 'Diseño' ? 'portada-diseno' : undefined} onClick={() => ver(t)} aria-pressed={vista === t}
             className="h-11 flex-1 border-b-2 border-transparent text-xs font-semibold text-suave hover:text-tinta aria-pressed:border-accion aria-pressed:text-tinta sm:text-sm">{t}</button>)}
       </nav>
       <div hidden={vista !== 'Diseño'}>
@@ -138,7 +147,18 @@ export function PaginaWebPortada({ configId, config, categorias }: {
         <FranjaAviso configId={configId} guardado={leerAviso(config.web_aviso)} />
       </div>
       <div hidden={vista !== 'Banners'}>
-        <Banners configId={configId} guardados={leerBanners(config.web_banners)} />
+        <Banners configId={configId} iniciales={config.web_banners} />
+        <div className="mt-4 rounded-2xl border border-linea bg-superficie p-4 text-sm text-suave">
+          <h3 className="font-bold text-tinta">Banners automáticos</h3>
+          <p className="mt-1">En Diseño, usa el ojo junto a «Ofertas del día» y guarda. En Kits, elige «Retirar banner» en el kit correspondiente.</p>
+          <div className="mt-2 flex flex-wrap gap-x-5 font-semibold text-enlace">
+            <button type="button" className="min-h-11" onClick={() => {
+              ver('Diseño')
+              document.getElementById('portada-diseno')?.focus()
+            }}>Ir a Diseño</button>
+            <Link className="inline-flex min-h-11 items-center" href="/dashboard/kits">Ir a Kits</Link>
+          </div>
+        </div>
       </div>
       <div hidden={vista !== 'Categorías'} className="mx-auto max-w-4xl">
       {categorias ? (
@@ -321,8 +341,10 @@ function VistaBanner({ banner }: { banner: BannerWeb }) {
   )
 }
 
-function Banners({ configId, guardados }: { configId: string | null; guardados: BannerWeb[] }) {
+function Banners({ configId, iniciales }: { configId: string | null; iniciales: unknown }) {
   const guardarConfig = useGuardarConfig(configId)
+  const [base, setBase] = useState(iniciales)
+  const guardados = leerBanners(base)
   const [lista, setLista] = useState<BannerEditable[]>(() => guardados.map(aEditable))
   const [guardando, setGuardando] = useState(false)
 
@@ -337,6 +359,43 @@ function Banners({ configId, guardados }: { configId: string | null; guardados: 
       return n
     })
 
+  async function publicar(banners: unknown[], aviso: string) {
+    setGuardando(true)
+    try {
+      if (!await guardarConfig({ web_banners: banners as Json }, aviso, base)) return false
+      setBase(banners)
+      return true
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  async function eliminar(b: BannerEditable, i: number) {
+    const original = guardados.find(g => g.id === b.id)
+    const nombre = original?.titulo || b.titulo.trim() || `Banner ${i + 1}`
+    const ok = await confirmar({
+      titulo: original ? '¿Eliminar este banner?' : '¿Descartar este borrador?',
+      mensaje: original
+        ? 'Se eliminará de la portada sin esperar al vencimiento. Las promociones seguirán vigentes. Esta acción no se puede deshacer.'
+        : 'Se perderán los cambios de este borrador. La tienda seguirá igual.',
+      detalle: [{ etiqueta: `Banner ${i + 1}`, valor: <span className="wrap-anywhere">{nombre}</span> }],
+      tono: 'peligro',
+      textoConfirmar: original ? 'Eliminar banner' : 'Descartar',
+      textoCancelar: 'Cancelar',
+    })
+    if (!ok) return
+    if (original) {
+      // El resto del formulario puede incluir borradores o ediciones aún sin publicar.
+      const otros = retirarBanner(base, b.id)
+      if (!otros) {
+        toast.error('No se pudo identificar un único banner para eliminar.')
+        return
+      }
+      if (!await publicar(otros, 'Banner eliminado')) return
+    }
+    setLista(l => l.filter(item => item.id !== b.id))
+  }
+
   async function guardar() {
     const banners = lista.map(aBanner)
     const problema = revisarBanners(banners)
@@ -348,14 +407,13 @@ function Banners({ configId, guardados }: { configId: string | null; guardados: 
       toast.error('Las imágenes de los banners deben ser fotos subidas o enlaces que empiecen por https://')
       return
     }
-    setGuardando(true)
-    await guardarConfig({ web_banners: banners as unknown as Json }, 'Banners guardados')
-    setGuardando(false)
+    await publicar(banners, 'Banners guardados')
   }
 
   return (
+    <fieldset disabled={guardando} aria-busy={guardando} className="min-w-0">
     <Seccion id="banners-titulo" icono={ImageIcon} titulo="Banners de la portada"
-      ayuda={`Publica hasta ${LIMITES.banners} anuncios. Usa las flechas para ordenarlos y guarda los cambios al final de la sección.`}>
+      ayuda={`Publica hasta ${LIMITES.banners} anuncios. Guarda los cambios al final. Si eliminas un banner, basta con confirmar.`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="w-full text-sm font-bold text-tinta">Crear desde una plantilla</span>
         {[
@@ -400,17 +458,20 @@ function Banners({ configId, guardados }: { configId: string | null; guardados: 
                 <Button type="button" variant="ghost" size="icon-sm" className="size-11" disabled={i === lista.length - 1} onClick={() => mover(i, 1)} aria-label={`Bajar el banner ${i + 1}`}>
                   <ArrowDown className="h-4 w-4" aria-hidden />
                 </Button>
-                <Button type="button" variant="ghost" size="icon-sm" className="size-11" onClick={() => setLista(l => l.filter((_, j) => j !== i))} aria-label={`Quitar el banner ${i + 1}`}>
-                  <Trash2 className="h-4 w-4" aria-hidden />
-                </Button>
               </div>
             </div>
 
             <VistaBanner banner={aBanner(b)} />
-            <button type="button" disabled={lista.length >= LIMITES.banners} onClick={() => {
-              const copia = { ...b, id: idNuevo(), activo: false }
-              setLista(l => [...l.slice(0,i+1), copia, ...l.slice(i+1)])
-            }} className="min-h-11 text-sm font-semibold text-tinta disabled:opacity-40">Duplicar como borrador</button>
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
+              <button type="button" aria-label="Duplicar como borrador" disabled={lista.length >= LIMITES.banners} onClick={() => {
+                const copia = { ...b, id: idNuevo(), activo: false }
+                setLista(l => [...l.slice(0,i+1), copia, ...l.slice(i+1)])
+              }} className="min-h-11 text-sm font-semibold text-tinta disabled:opacity-40">Duplicar<span className="max-[374px]:hidden"> como borrador</span></button>
+              <Button type="button" variant="ghost" className="h-11 px-2 text-sale hover:bg-sale/10 hover:text-sale"
+                onClick={() => eliminar(b, i)} aria-label={`Eliminar banner ${i + 1}`}>
+                <Trash2 aria-hidden /> Eliminar
+              </Button>
+            </div>
             <details className="group space-y-4" open={!guardados.some(g => g.id === b.id)}>
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-xl border border-linea-fuerte bg-superficie px-3 text-sm font-semibold text-tinta">
                 Editar banner {i + 1}
@@ -480,6 +541,7 @@ function Banners({ configId, guardados }: { configId: string | null; guardados: 
         </Button>
       </div>
     </Seccion>
+    </fieldset>
   )
 }
 
