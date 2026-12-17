@@ -26,13 +26,20 @@ nómina).
 - Prisma 7 está instalado pero **la app no lo usa**: `prisma/` solo guarda la migración inicial (2026-06-19);
   el esquema real evolucionó directamente en Supabase.
 - zod, react-hook-form, recharts, jspdf (recibos y cotizaciones en PDF), sonner, lucide-react.
-- Pruebas: `.github/workflows/pruebas-sistema.yml` corre en cada PR tipos, `node --test` de cada `tests/*.test.mjs` (Node 22.18+), lint sin errores nuevos (`node scripts/lint-sin-nuevos.mjs`) y el build. Comandos: `npm run dev`, `npm run build`, `npm run lint`.
+- Pruebas: `.github/workflows/pruebas-sistema.yml` corre en cada PR tipos, `node --test` de cada `tests/*.test.mjs` (Node
+  22.18+), lint sin errores nuevos (`node scripts/lint-sin-nuevos.mjs`) y el build. Además, specs de Karma y Jasmine en
+  `specs/*.spec.ts` (`npm run specs`; tipos con `npm run specs:tipos`; corren en Chromium sin ventana, en la nube con
+  `/opt/pw-browsers/chromium`; flujo `.github/workflows/specs.yml`). Las specs cubren la lógica de cobros y cálculos de
+  `src/lib` con los mismos productos de las pruebas SQL (`specs/datos.ts`) y comparan los redondeos con la cuenta exacta
+  de la base: toda regla de precio nueva lleva su spec. Comandos: `npm run dev`, `npm run build`, `npm run lint`.
 - **Skills del proyecto** (`.claude/skills/`, versiones fijas en `skills-lock.json`): `find-skills` (buscar e instalar
   skills con `npx skills find` / `npx skills add <fuente> --skill <nombre> -a claude-code -y`), `frontend-design` (dirección
   visual) y `web-design-guidelines` (revisión de interfaz contra las Web Interface Guidelines de Vercel), y para los videos
   promocionales `remotion-best-practices` (entrada), `remotion-create`, `remotion-render` y `remotion-captions` (de
-  `remotion-dev/skills`). En la nube, el
-  entorno "ProyectoCostaAzul" permite `skills.sh` (registro de skills); GitHub ya era accesible.
+  `remotion-dev/skills`), y para la base `supabase` y `supabase-postgres-best-practices` (de `supabase/agent-skills`,
+  desde el 2026-12-17: leerlas antes de escribir migraciones, índices, políticas o funciones). En la nube, el
+  entorno "ProyectoCostaAzul" permite `skills.sh` (registro de skills); en otros entornos `npx skills find` falla, pero
+  `npx skills add <dueño/repo>` funciona porque baja de GitHub.
 
 ## Infraestructura y acceso
 
@@ -454,7 +461,9 @@ nómina).
 
 ## Deuda técnica conocida (pendiente)
 
-- Lista completa y al día de lo que falta en `docs/pendientes.md`; plan de las etapas 6 (factura electrónica, mapa,
+- Lista completa y al día de lo que falta en `docs/pendientes.md` (sistema) y `docs/pendientes-pagina-web.md` (página
+  web y mejoras del 17-dic, con el orden para unir los PR y las pruebas de Luis); auditoría del 17-dic en
+  `docs/auditoria-2026-12-17.md`; plan de las etapas 6 (factura electrónica, mapa,
   gráficos ampliables) y 7 (asistente de WhatsApp) en `docs/plan-etapa-6.md`; plan de la etapa 8 (página web pública) en
   `docs/plan-pagina-web.md`.
 
@@ -503,4 +512,5 @@ nómina).
 - Verificación visual sin tocar producción: un servidor local que imita a Supabase (auth y pocas tablas) con
   `NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321` y la cookie `sb-localhost-auth-token`; el host real de Supabase no
   está en la lista de red del entorno de nube.
-- CI: `pruebas-sistema.yml` (cada PR) y `prueba-fuga-web.yml` (main y semanal). No hay pruebas de pantallas ni de SQL todavía.
+- CI: `pruebas-sistema.yml` y `specs.yml` (cada PR) y `prueba-fuga-web.yml` (main y semanal). Las pruebas SQL corren a
+  mano en una base local (`sql/pruebas_web/`).

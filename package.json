@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "specs": "karma start karma.conf.cjs",
+    "specs:tipos": "tsc -p specs/tsconfig.json"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
@@ -36,12 +38,19 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@types/jasmine": "^4.6.6",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.5.2",
+    "karma": "^6.4.4",
+    "karma-chrome-launcher": "^3.2.0",
+    "karma-esbuild": "^2.3.0",
+    "karma-jasmine": "^5.1.0",
+    "karma-spec-reporter": "^0.0.37",
     "tailwindcss": "^4",
     "typescript": "^5"
   },

@@ -1,0 +1,34 @@
+# Specs con Karma y Jasmine (specs/*.spec.ts): la lógica de cobros y cálculos de src/lib, en Chrome sin ventana.
+# Corren en cada PR, en cada cambio que llega a main y a mano desde la pestaña Actions. No usan la base de datos ni
+# secretos: comparan las cuentas del navegador con los ejemplos y redondeos de las pruebas SQL de la base.
+name: Specs (Karma y Jasmine)
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: specs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  specs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Tipos de las specs
+        run: npm run specs:tipos
+      - name: Specs en Chrome
+        run: npm run specs

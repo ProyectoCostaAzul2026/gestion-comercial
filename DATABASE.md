@@ -1273,6 +1273,8 @@ servicios ─────────────────────── 
 | permisos_empleado | permisos_empleado_unico | UNIQUE btree | empleado_id, fecha |
 | permisos_empleado | idx_permisos_empleado_fecha, idx_permisos_empleado_creado_por | btree | fecha; creado_por |
 | (40 tablas) | idx_&lt;tabla&gt;_&lt;columna&gt; | btree | Una por cada clave foránea (agregados el 2026-10-29) |
+| venta_items, pedidos_web, cupones_emitidos, cupones, promociones, listas_precios, cliente_listas, kits, busquedas_sin_resultado | &lt;tabla&gt;_&lt;columna&gt;_idx | btree | Las 11 claves foráneas de las tablas del 2026-12-17 (migración `indices_claves_foraneas_17dic`, SQL en `sql/indices_claves_foraneas_17dic.sql`) |
+| cupones_usos | cupones_usos_cliente_idx | UNIQUE btree parcial (no anulado, emitido_id nulo) | cupon_id, telefono (migración `cupones_arreglos`) |
 
 ---
 
@@ -1731,8 +1733,12 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
       mínima, categorías, fechas, usos máximos y días de vigencia para los automáticos.
     - `cupones_emitidos`: cada cupón automático entregado tiene su propio código `CA-XXXX-XXXX`, atado al celular del
       cliente y de un solo uso (`emitir_cupones_venta` después de cada venta; `anular_cupon_emitido`).
-    - `cupones_usos`: un uso por cliente (celular) y cupón, con índices únicos. Si el pedido se cancela o la venta se
-      anula, el uso se libera (`tg_cupones_pedido`, `tg_cupones_venta`).
+    - `cupones_usos`: un uso por cliente (celular) y cupón con código (`cupones_usos_cliente_idx`, solo filas con
+      `emitido_id` nulo) y un uso por código automático (`cupones_usos_emitido_idx`); así un cliente puede usar un
+      segundo código de la misma regla automática. Si la venta de caja se anula, el uso se libera (`tg_cupones_venta`);
+      el de un pedido web solo se libera al cancelar el pedido (`tg_cupones_pedido`): con la venta anulada el pedido
+      puede volver a aceptarse y venderse con el cupón. Migración `cupones_arreglos` (2026-12-17, auditoría; SQL en
+      `sql/cupones_arreglos.sql`, con el bloque para deshacer).
     - Qué se descuenta: solo las líneas por unidades, fuera de un kit y a precio normal (sin promoción, precio por
       cantidad ni lista), de las categorías del cupón. Cada una se cobra a `precio_kit(producto, pct)`: menos el
       porcentaje, hacia arriba a $50 y nunca bajo el costo con IVA. No se suma con ningún otro descuento. Lo que no

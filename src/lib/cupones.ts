@@ -37,12 +37,16 @@ export function formatoEmitido(codigo: string): string {
 /**
  * Porcentaje de descuento de una línea para que cobre el precio con cupón (o un poco menos, nunca más). Se redondea
  * hacia arriba en la sexta cifra decimal para que el total de la venta no suba $100 por un error de redondeo, y nunca
- * pasa del porcentaje del cupón ni del 10 %. Es la misma cuenta de validar_cupon_caja.
+ * pasa del porcentaje del cupón ni del 10 %. Es la misma cuenta de validar_cupon_caja: ceil((1 − cupón / precio) × 10^8)
+ * / 10^6, hecha en enteros (centavos) como numeric de Postgres. En coma flotante a veces quedaba una millonésima por
+ * debajo (un producto de $11.450 con cupón de 4 %, $11.000, se cobraba $11.000,0000005 y la venta subía a $11.100).
  */
 export function porcentajeLinea(precio: number, precioCupon: number, tope = 10): number {
   if (!(precio > 0) || !(precioCupon < precio)) return 0
-  const exacto = Math.round((1 - precioCupon / precio) * 1e10) // centésimas de millonésima: evita ruido de coma flotante
-  return Math.min(Math.ceil(exacto / 100) / 1e6, tope, 10)
+  const p = BigInt(Math.round(precio * 100))
+  const pc = BigInt(Math.round(Math.max(precioCupon, 0) * 100))
+  const millonesimas = ((p - pc) * BigInt(100_000_000) + p - BigInt(1)) / p
+  return Math.min(Number(millonesimas) / 1e6, tope, 10)
 }
 
 export type EstadoCupon = 'vigente' | 'programado' | 'vencido' | 'pausado' | 'agotado'
