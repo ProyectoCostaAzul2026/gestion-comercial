@@ -109,3 +109,10 @@ export function deHoraLocal(local: string): string | null {
   const fecha = new Date(`${local}:00-05:00`)
   return Number.isNaN(fecha.getTime()) ? null : fecha.toISOString()
 }
+
+/** Solo los renglones nuevos usan el centenar más cercano. El precio manual es exacto. */
+export function precioOferta(venta: number, fijo: number | null, porcentaje: number | null, centenar: boolean) {
+  if (fijo !== null || porcentaje === null) return fijo
+  if (!centenar) return precioConPorcentaje(venta, porcentaje)
+  return Math.round(venta * (100 - porcentaje) / 10000 + 1e-9) * 100
+}

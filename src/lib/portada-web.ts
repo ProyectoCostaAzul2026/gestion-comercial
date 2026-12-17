@@ -134,11 +134,11 @@ export function hoyBogota(ahora = new Date()): string {
   return new Date(ahora.getTime() - 5 * 3600_000).toISOString().slice(0, 10)
 }
 
-/** El día final también cuenta, por eso se suman seis días de calendario. */
-export function semanaDesdeHoy(ahora = new Date()) {
+/** El día final también cuenta, por eso se suma un día menos. */
+export function semanaDesdeHoy(ahora = new Date(), dias = 7) {
   const desde = hoyBogota(ahora)
   const fin = new Date(desde + 'T12:00:00Z')
-  fin.setUTCDate(fin.getUTCDate() + 6)
+  fin.setUTCDate(fin.getUTCDate() + dias - 1)
   return { desde, hasta: fin.toISOString().slice(0, 10) }
 }
 

@@ -1,5 +1,7 @@
 'use client'
 
+import { Vista, VistaCategorias, type DatosVista } from './vista-tienda'
+import { EditorInicio } from './editor-inicio'
 import { useMemo, useState, useTransition } from 'react'
 import { Campana, Cinta } from '@/campanas/Campana'
 import { useRouter } from 'next/navigation'
@@ -21,6 +23,8 @@ import {
 } from '@/lib/portada-web'
 
 export interface ConfigPortada {
+  datosVista: DatosVista
+  web_inicio?: unknown
   web_aviso: unknown
   web_banners: unknown
   web_categorias: unknown
@@ -91,12 +95,12 @@ function Fechas({ id, desde, hasta, alCambiar }: {
   return (
     <div className="grid gap-2 sm:grid-cols-2">
       <div className="flex flex-wrap items-center gap-1 sm:col-span-2">
-        <Button type="button" variant="outline" className="h-11 px-3" onClick={() => {
-          const semana = semanaDesdeHoy()
-          alCambiar(semana.desde, semana.hasta)
+        {[5, 7, 15, 30].map(d => <Button key={d} type="button" variant="outline" className="h-11 px-3" onClick={() => {
+          const rango = semanaDesdeHoy(new Date(), d)
+          alCambiar(rango.desde, rango.hasta)
         }}>
-          <CalendarDays aria-hidden /> 7 días desde hoy
-        </Button>
+          {d === 5 && <CalendarDays aria-hidden />} {d} días
+        </Button>)}
         {(desde || hasta) && (
           <Button type="button" variant="ghost" className="h-11 px-2" onClick={() => alCambiar('', '')}>Borrar fechas</Button>
         )}
@@ -118,10 +122,25 @@ export function PaginaWebPortada({ configId, config, categorias }: {
   config: ConfigPortada
   categorias: CategoriaConProductos[] | null
 }) {
+  const [vista, ver] = useState('Diseño')
+  const guardar = useGuardarConfig(configId)
   return (
     <div className="space-y-4">
-      <FranjaAviso configId={configId} guardado={leerAviso(config.web_aviso)} />
-      <Banners configId={configId} guardados={leerBanners(config.web_banners)} />
+      <nav aria-label="Editar portada" className="mx-auto flex max-w-4xl border-b border-linea">
+        {['Diseño', 'Banners', 'Franja', 'Categorías'].map(t =>
+          <button type="button" key={t} onClick={() => ver(t)} aria-pressed={vista === t}
+            className="h-11 flex-1 border-b-2 border-transparent text-xs font-semibold text-suave hover:text-tinta aria-pressed:border-accion aria-pressed:text-tinta sm:text-sm">{t}</button>)}
+      </nav>
+      <div hidden={vista !== 'Diseño'}>
+        <EditorInicio datos={config.datosVista} valor={config.web_inicio} guardar={web_inicio => guardar({ web_inicio: web_inicio as unknown as Json }, 'Diseño guardado')} />
+      </div>
+      <div hidden={vista !== 'Franja'} className="mx-auto max-w-4xl">
+        <FranjaAviso configId={configId} guardado={leerAviso(config.web_aviso)} />
+      </div>
+      <div hidden={vista !== 'Banners'}>
+        <Banners configId={configId} guardados={leerBanners(config.web_banners)} />
+      </div>
+      <div hidden={vista !== 'Categorías'} className="mx-auto max-w-4xl">
       {categorias ? (
         <CategoriasPortada key={categorias.map(c => c.id + c.productos).join('|')}
           configId={configId} categorias={categorias} guardado={config.web_categorias} />
@@ -130,6 +149,7 @@ export function PaginaWebPortada({ configId, config, categorias }: {
           Faltan datos del catálogo. Guarda tus cambios y recarga la página para ordenar las categorías.
         </p>
       )}
+      </div>
     </div>
   )
 }
@@ -336,12 +356,27 @@ function Banners({ configId, guardados }: { configId: string | null; guardados: 
   return (
     <Seccion id="banners-titulo" icono={ImageIcon} titulo="Banners de la portada"
       ayuda={`Publica hasta ${LIMITES.banners} anuncios. Usa las flechas para ordenarlos y guarda los cambios al final de la sección.`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="w-full text-sm font-bold text-tinta">Crear desde una plantilla</span>
+        {[
+          { titulo: 'Herramientas', enlace: '/catalogo/herramientas-manuales', estilo: 'sol', boton: 'Explorar' },
+          { titulo: 'Kits', enlace: '/kits', estilo: 'azul', boton: 'Ver kits' },
+          { titulo: 'Cómo pedir', enlace: '/como-pedir', estilo: 'noche', boton: 'Ver pasos' },
+          { titulo: 'Visítanos', enlace: '/contacto', estilo: 'azul', boton: 'Ver ubicación' },
+        ].map(t => <Button key={t.titulo} variant="outline" disabled={lista.length >= LIMITES.banners}
+          onClick={() => setLista(l => [{ ...t, estilo: t.estilo as BannerWeb['estilo'], id: idNuevo(), texto: '', ...semanaDesdeHoy(new Date(), 5),
+            activo: true, imagen: { subida: '', enlace: '' } }, ...l])}>
+          <Plus />{t.titulo}
+        </Button>)}
+      </div>
       {lista.length === 0 && (
         <p className="rounded-xl border border-dashed border-linea px-3 py-4 text-center text-sm text-suave">
           Agrega un anuncio para acompañar la portada de la tienda.
         </p>
       )}
       <datalist id="destinos-banner">
+        <option value="/ofertas">Ofertas</option>
+        <option value="/kits">Kits</option>
         <option value="/catalogo">Catálogo</option>
         <option value="/catalogo/herramientas-manuales">Herramientas manuales</option>
         <option value="/catalogo/iluminacion">Iluminación</option>
@@ -372,6 +407,10 @@ function Banners({ configId, guardados }: { configId: string | null; guardados: 
             </div>
 
             <VistaBanner banner={aBanner(b)} />
+            <button type="button" disabled={lista.length >= LIMITES.banners} onClick={() => {
+              const copia = { ...b, id: idNuevo(), activo: false }
+              setLista(l => [...l.slice(0,i+1), copia, ...l.slice(i+1)])
+            }} className="min-h-11 text-sm font-semibold text-tinta disabled:opacity-40">Duplicar como borrador</button>
             <details className="group space-y-4" open={!guardados.some(g => g.id === b.id)}>
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-xl border border-linea-fuerte bg-superficie px-3 text-sm font-semibold text-tinta">
                 Editar banner {i + 1}
@@ -500,6 +539,7 @@ function CategoriasPortada({ configId, categorias, guardado }: {
         {elegidas ? 'Orden elegido a mano.' : `Hoy el orden es automático: de la que tiene más productos a la que tiene menos, con las primeras ${CATEGORIAS_PORTADA_POR_DEFECTO} en la portada.`}
         {' '}{enPortada} en la portada.
       </p>
+      <Vista>{enPortada ? <VistaCategorias items={lista.filter(t => t.portada)} /> : <p className="p-2 text-sm">Sin categorías seleccionadas.</p>}</Vista>
       {lista.length === 0 && <p className="text-sm text-suave">Aún no hay categorías con productos en la web.</p>}
       <ol className="divide-y divide-linea overflow-hidden rounded-xl border border-linea bg-superficie-2">
         {lista.map((c, i) => (

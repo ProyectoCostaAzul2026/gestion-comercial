@@ -12,6 +12,9 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { Aviso } from '@/components/ui/aviso'
+import { Tarjetas, Vista } from './vista-tienda'
+import { Campana } from '@/campanas/Campana'
+import { CabeceraOfertas } from './cabecera-ofertas'
 import { EncabezadoPagina } from '@/components/ui/encabezado-pagina'
 import { MiniaturaProducto } from '@/components/ui/producto-miniatura'
 import { cantidadKit, descuentoKit, kitBajoCosto, maximoDescuentoKit, pisoProducto, erroresKit, precioKit, textoDescuento, totalKit } from '@/lib/kits'
@@ -193,6 +196,14 @@ export function KitsPanel({ kits, errorCarga, descuentoDisponible = true }: { ki
       <div className="mx-auto max-w-3xl space-y-4">
         <EncabezadoPagina titulo={borrador.id ? 'Editar kit' : 'Nuevo kit'}
           subtitulo="Productos que se venden juntos. En caja se agregan de una vez, cada uno en su línea." />
+        <Vista>
+          {borrador.banner && <div className="mb-2 overflow-hidden rounded-xl">
+            <Campana datos={{ titulo:borrador.nombre || 'Tu kit', estilo:'azul', boton:'Ver el kit', enlace:'/kits',
+              imagen:borrador.productos[0]?.imagen_url || null, texto:[borrador.productos.slice(0,2).map(p => p.nombre).join(' y '),pctBorrador ? pctBorrador + ' % menos' : ''].filter(Boolean).join(' · ') }} />
+          </div>}
+          <Tarjetas items={[{ nombre:borrador.nombre || 'Tu kit', imagen:/^https:\/\//.test(borrador.imagen) ? borrador.imagen : borrador.productos[0]?.imagen_url || null, normal:total, precio:totalConKit }]} />
+          <p className="p-2 text-xs wrap-anywhere">{borrador.descripcion}</p>
+        </Vista>
         <div className="space-y-4 rounded-2xl border border-linea bg-superficie p-4">
           <div className="grid gap-3 sm:grid-cols-4">
             <div className="space-y-1.5 sm:col-span-3">
@@ -318,9 +329,9 @@ export function KitsPanel({ kits, errorCarga, descuentoDisponible = true }: { ki
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <EncabezadoPagina titulo="Kits"
-        subtitulo="Productos que se venden juntos, como todo lo de instalar una lámpara. En caja se agregan de una vez."
-        acciones={<Button onClick={() => setBorrador(borradorNuevo())}><Plus /> Nuevo kit</Button>} />
+      <CabeceraOfertas titulo="Kits" detalle="Combina productos, define el ahorro por llevarlos juntos y elige cuáles destacar en la portada.">
+        <Button onClick={() => setBorrador(borradorNuevo())}><Plus /> Nuevo kit</Button>
+      </CabeceraOfertas>
       {errorCarga && <Aviso tono="aviso" icono={Boxes} titulo={errorCarga} />}
       {!errorCarga && kits.length === 0 && (
         <div className="rounded-2xl border border-dashed border-linea p-8 text-center text-suave">
@@ -329,16 +340,15 @@ export function KitsPanel({ kits, errorCarga, descuentoDisponible = true }: { ki
         </div>
       )}
       {kits.map(k => {
+        const normal = totalKit(k.productos.map(p => ({ cantidad: p.cantidad, precio: p.precio_venta })))
+        const completo = totalKit(k.productos.map(p => ({ cantidad: p.cantidad, precio: precioKit(p.precio_venta, k.descuento_pct, p.piso) })))
         const desactivados = k.productos.filter(p => !p.activo)
         return (
           <div key={k.id} className="space-y-2 rounded-2xl border border-linea bg-superficie p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <h2 className="text-lg font-bold text-tinta">{k.nombre}</h2>
-                <p className="text-sm text-suave">
-                  {k.productos.length} productos · hoy suma {pesos(totalKit(k.productos.map(p => ({ cantidad: p.cantidad, precio: p.precio_venta }))))}
-                  {k.descuento_pct > 0 && <> · completo {pesos(totalKit(k.productos.map(p => ({ cantidad: p.cantidad, precio: precioKit(p.precio_venta, k.descuento_pct, p.piso) }))))}</>}
-                </p>
+                <p className="text-sm text-suave">{k.productos.length} productos</p>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${k.activo ? 'bg-[color-mix(in_oklab,var(--entra)_14%,transparent)] text-entra' : 'bg-realce text-suave'}`}>
@@ -348,6 +358,11 @@ export function KitsPanel({ kits, errorCarga, descuentoDisponible = true }: { ki
                 {k.publicado_web && <span className="rounded-full bg-realce px-2.5 py-1 text-xs font-semibold text-tinta">En la tienda</span>}
                 {k.publicado_web && k.banner && <span className="rounded-full bg-realce px-2.5 py-1 text-xs font-semibold text-tinta">Banner</span>}
               </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 rounded-xl bg-superficie-2 p-3 text-sm text-suave">
+              {completo < normal && <s>{pesos(normal)}</s>}
+              <strong className="cifra text-xl text-tinta">{pesos(completo)}</strong>
+              {completo < normal && <span className="font-bold text-entra">Ahorro {pesos(normal - completo)}</span>}
             </div>
             <p className="text-sm text-tinta">
               {k.productos.slice(0, 5).map(p => `${p.cantidad} × ${p.nombre}`).join(', ')}
@@ -359,16 +374,16 @@ export function KitsPanel({ kits, errorCarga, descuentoDisponible = true }: { ki
               </p>
             )}
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" onClick={() => setBorrador(borradorDe(k))}><Pencil /> Editar</Button>
-              <Button size="sm" variant="outline" disabled={!k.activo && desactivados.length > 0}
+              <Button className="min-h-11" size="sm" variant="outline" onClick={() => setBorrador(borradorDe(k))}><Pencil /> Editar</Button>
+              <Button className="min-h-11" size="sm" variant="outline" disabled={!k.activo && desactivados.length > 0}
                 onClick={() => cambiar(k, { activo: !k.activo }, k.activo ? 'Kit pausado' : 'Kit activado')}>
                 {k.activo ? <><Pause /> Pausar</> : <><Play /> Activar</>}
               </Button>
-              <Button size="sm" variant="outline" disabled={k.activo && desactivados.length > 0}
+              <Button className="min-h-11" size="sm" variant="outline" disabled={k.activo && desactivados.length > 0}
                 onClick={() => cambiar(k, { publicado_web: !k.publicado_web }, k.publicado_web ? 'Ya no se muestra en la tienda' : 'Se mostrará en la tienda en unos minutos')}>
                 <Globe /> {k.publicado_web ? 'Quitar de la tienda' : 'Mostrar en la tienda'}
               </Button>
-              <Button size="sm" variant="destructive" onClick={() => eliminar(k)}><Trash2 /> Eliminar</Button>
+              <Button className="min-h-11" size="sm" variant="destructive" onClick={() => eliminar(k)}><Trash2 /> Eliminar</Button>
             </div>
           </div>
         )
