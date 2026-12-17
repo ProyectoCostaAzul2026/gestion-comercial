@@ -38,13 +38,18 @@ async function cargarCotizacionWeb(supabase: Awaited<ReturnType<typeof createCli
   const p = data as unknown as PedidoWeb | null
   if (!p || p.tipo !== 'cotizacion' || !['recibido', 'cotizada'].includes(p.estado)) return null
   const ids = [...new Set(p.items.map(i => i.producto_id))]
-  const { data: productos } = await supabase.from('productos')
-    .select('id, nombre, codigo, precio_venta, stock_almacen, tiene_iva, iva_incluido, porcentaje_iva, imagen_url, precio_por_unidad_medida, precios_cantidad(cantidad_minima, precio_unitario)')
-    .in('id', ids)
+  const [{ data: productos }, { data: promociones }] = await Promise.all([
+    supabase.from('productos')
+      .select('id, nombre, codigo, precio_venta, stock_almacen, tiene_iva, iva_incluido, porcentaje_iva, imagen_url, precio_por_unidad_medida, precios_cantidad(cantidad_minima, precio_unitario)')
+      .in('id', ids),
+    supabase.rpc('promociones_vigentes', { p_productos: ids }),
+  ])
+  const promocionDe = new Map((promociones ?? []).map(f => [f.producto_id, f.promocion]))
   return {
     pedido: p,
     productos: (productos ?? []).map(pr => ({
       ...pr,
+      promocion: promocionDe.get(pr.id) ?? null,
       precios_cantidad: [...((pr as { precios_cantidad?: { cantidad_minima: number; precio_unitario: number }[] }).precios_cantidad ?? [])]
         .sort((a, b) => a.cantidad_minima - b.cantidad_minima),
     })) as unknown as CotizacionDesdeWeb['productos'],

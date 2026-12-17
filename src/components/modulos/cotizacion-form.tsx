@@ -12,6 +12,7 @@ import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Search, Plus, Trash2, Printer, MessageCircle, Package } from 'lucide-react'
 import { precioConCantidad, type TramoPrecio } from '@/lib/precios-cantidad'
+import { leerPromocion, precioBase, textoHasta, type PromocionVigente } from '@/lib/promociones-precio'
 import { AvisoPrecioCantidad } from './precios-cantidad'
 import { enlaceWhatsApp } from '@/lib/whatsapp'
 import { useNavegacion } from '@/lib/navegacion'
@@ -24,6 +25,8 @@ interface ProductoSearch {
   iva_incluido: boolean; porcentaje_iva: number
   /** Precios por cantidad (buscar_productos), de menor a mayor cantidad mínima */
   precios_cantidad?: TramoPrecio[] | null
+  /** Promoción vigente (buscar_productos o promociones_vigentes) */
+  promocion?: PromocionVigente | null
 }
 
 interface ServicioSearch { id: string; nombre: string; descripcion: string | null; precio: number }
@@ -39,16 +42,26 @@ interface ItemCotizacion {
   tramos: TramoPrecio[]
   /** Cantidad mínima del tramo que aplica (null: precio normal). Esa línea no admite descuento */
   tramo_desde: number | null
+  /** Promoción de la que sale precio_base (como en la venta). Esa línea no admite descuento */
+  promocion?: PromocionVigente | null
+  precio_normal?: number
+}
+
+// Una línea que va con el precio de una promoción (no con un precio por cantidad más barato)
+function enPromocion(item: ItemCotizacion): boolean {
+  return item.tramo_desde == null && !!item.promocion && item.precio_unitario === item.precio_base
 }
 
 // Cambia la cantidad de una línea. Si el producto tiene precios por cantidad, el precio pasa al del tramo que alcance
 // (o al normal), con la misma regla de la venta; si no, se conserva el precio escrito. Con tramo no lleva descuento.
 function conCantidad(item: ItemCotizacion, cantidad: number): ItemCotizacion {
-  if (item.tramos.length === 0) return { ...item, cantidad }
+  if (item.tramos.length === 0) {
+    return { ...item, cantidad, ...(item.promocion ? { descuento_habilitado: false, descuento_porcentaje: 0 } : {}) }
+  }
   const { precio, tramo } = precioConCantidad(item.precio_base, item.tramos, cantidad)
   return {
     ...item, cantidad, precio_unitario: precio, tramo_desde: tramo ? tramo.cantidad_minima : null,
-    ...(tramo ? { descuento_habilitado: false, descuento_porcentaje: 0 } : {}),
+    ...(tramo || item.promocion ? { descuento_habilitado: false, descuento_porcentaje: 0 } : {}),
   }
 }
 
@@ -77,11 +90,13 @@ function carritoDesdeWeb({ pedido, productos }: CotizacionDesdeWeb): ItemCotizac
         agotado: (pr?.stock_almacen ?? 0) <= 0, precio_base: total, tramos: [], tramo_desde: null,
       }
     }
-    const precio = pr?.precio_venta ?? Number(i.precio)
+    const promocion = pr ? leerPromocion(pr.promocion) : null
+    const precio = pr ? precioBase(pr.precio_venta, promocion) : Number(i.precio)
     return conCantidad({
       key, producto_id: i.producto_id, nombre: pr?.nombre ?? i.nombre, imagen_url: pr?.imagen_url ?? null,
       precio_unitario: precio, cantidad: 1, descuento_habilitado: false, descuento_porcentaje: 0,
       agotado: (pr?.stock_almacen ?? 0) <= 0, precio_base: precio, tramos: pr?.precios_cantidad ?? [], tramo_desde: null,
+      promocion: pr && precio < pr.precio_venta ? promocion : null, precio_normal: pr?.precio_venta,
     }, Math.max(1, Math.round(Number(i.cantidad))))
   })
 }
@@ -138,12 +153,15 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10, desde
       setCarrito(prev => prev.map((it, i) => i === idx ? conCantidad(it, it.cantidad + 1) : it))
       return
     }
+    const promocion = leerPromocion(p.promocion)
+    const base = precioBase(p.precio_venta, promocion)
     setCarrito(prev => [...prev, {
       key: `${p.id}-${Date.now()}`, producto_id: p.id, nombre: p.nombre, imagen_url: p.imagen_url ?? null,
-      precio_unitario: p.precio_venta, cantidad: 1,
+      precio_unitario: base, cantidad: 1,
       descuento_habilitado: false, descuento_porcentaje: 0,
       agotado: p.stock_almacen <= 0,
-      precio_base: p.precio_venta, tramos: p.precios_cantidad ?? [], tramo_desde: null,
+      precio_base: base, tramos: p.precios_cantidad ?? [], tramo_desde: null,
+      promocion: base < p.precio_venta ? promocion : null, precio_normal: p.precio_venta,
     }])
   }
 
@@ -167,8 +185,8 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10, desde
 
   const subtotalConItemDesc = subtotalBruto - descuentosPorItem
 
-  // Como en la venta: con precios por cantidad no hay descuento sobre el total ni total editado
-  const hayPrecioCantidad = carrito.some(i => i.tramo_desde != null)
+  // Como en la venta: con precios por cantidad o promoción no hay descuento sobre el total ni total editado
+  const hayPrecioCantidad = carrito.some(i => i.tramo_desde != null || enPromocion(i))
   const descuentoTotalVigente = descuentoTotalActivo && !hayPrecioCantidad
   const totalManualVigente = editandoTotalManual && !hayPrecioCantidad
 
@@ -195,8 +213,8 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10, desde
     const lineasItems = carrito.map(i => {
       const subtotal = i.precio_unitario * i.cantidad * (1 - (i.descuento_habilitado ? i.descuento_porcentaje / 100 : 0))
       return formato === 'carta'
-        ? `<tr><td>${i.nombre}${i.agotado ? ' <em>(agotado)</em>' : ''}${i.tramo_desde != null ? ' <em>(precio por cantidad)</em>' : ''}</td><td>${i.cantidad}</td><td>${fmt(i.precio_unitario)}</td><td>${i.descuento_habilitado ? `${i.descuento_porcentaje}%` : '—'}</td><td><strong>${fmt(subtotal)}</strong></td></tr>`
-        : `<div class="item-name b">${i.nombre}${i.agotado ? ' (agotado)' : ''}${i.tramo_desde != null ? ' (precio por cantidad)' : ''}</div><div class="row item-detail"><span>${i.cantidad} × ${fmt(i.precio_unitario)}${i.descuento_habilitado ? ` (-${i.descuento_porcentaje}%)` : ''}</span><span>${fmt(subtotal)}</span></div>`
+        ? `<tr><td>${i.nombre}${i.agotado ? ' <em>(agotado)</em>' : ''}${i.tramo_desde != null ? ' <em>(precio por cantidad)</em>' : ''}${enPromocion(i) && i.promocion ? ` <em>(promoción ${i.promocion.nombre}, ${textoHasta(i.promocion.hasta)})</em>` : ''}</td><td>${i.cantidad}</td><td>${fmt(i.precio_unitario)}</td><td>${i.descuento_habilitado ? `${i.descuento_porcentaje}%` : '—'}</td><td><strong>${fmt(subtotal)}</strong></td></tr>`
+        : `<div class="item-name b">${i.nombre}${i.agotado ? ' (agotado)' : ''}${i.tramo_desde != null ? ' (precio por cantidad)' : ''}${enPromocion(i) && i.promocion ? ` (promoción ${i.promocion.nombre}, ${textoHasta(i.promocion.hasta)})` : ''}</div><div class="row item-detail"><span>${i.cantidad} × ${fmt(i.precio_unitario)}${i.descuento_habilitado ? ` (-${i.descuento_porcentaje}%)` : ''}</span><span>${fmt(subtotal)}</span></div>`
     }).join('')
 
     const lineasServicios = serviciosCarrito.map(s => {
@@ -317,7 +335,7 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10, desde
       `*Productos y servicios:*`,
       ...carrito.map(i => {
         const sub = i.precio_unitario * i.cantidad * (1 - (i.descuento_habilitado ? i.descuento_porcentaje / 100 : 0))
-        return `  • ${i.nombre}${i.agotado ? ' _(agotado)_' : ''}${i.tramo_desde != null ? ' _(precio por cantidad)_' : ''} × ${i.cantidad} = ${fmt(sub)}${i.descuento_habilitado ? ` (-${i.descuento_porcentaje}%)` : ''}`
+        return `  • ${i.nombre}${i.agotado ? ' _(agotado)_' : ''}${i.tramo_desde != null ? ' _(precio por cantidad)_' : ''}${enPromocion(i) && i.promocion ? ` _(promoción ${i.promocion.nombre}, ${textoHasta(i.promocion.hasta)})_` : ''} × ${i.cantidad} = ${fmt(sub)}${i.descuento_habilitado ? ` (-${i.descuento_porcentaje}%)` : ''}`
       }),
       ...serviciosCarrito.map(s => {
         const sub = s.precio_aplicado * (1 - (s.descuento_habilitado ? s.descuento_porcentaje / 100 : 0))
@@ -396,7 +414,9 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10, desde
                     onClick={() => agregarProducto(p)}>
                     <MiniaturaProducto url={p.imagen_url} nombre={p.nombre} tam="xs" />
                     <span className="flex-1 font-medium text-tinta">{p.nombre}{p.unidad_medida && <span className="mt-1 block w-fit rounded-md bg-accion/10 px-2 py-0.5 text-[15px] font-bold text-brand-yellow">{p.unidad_medida}</span>}{p.stock_almacen <= 0 ? <span className="ml-2 text-xs text-brand-yellow">(agotado)</span> : null}</span>
-                    <span className="cifra text-lg font-bold text-tinta">{fmt(p.precio_venta)}</span>
+                    <span className="cifra text-right text-lg font-bold text-tinta">
+                      {(() => { const b = precioBase(p.precio_venta, leerPromocion(p.promocion)); return b < p.precio_venta ? <>{fmt(b)} <s className="block text-xs font-normal text-suave">{fmt(p.precio_venta)}</s></> : fmt(b) })()}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -436,8 +456,14 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10, desde
                   </p>
                 </div>
               </div>
+              {enPromocion(item) && item.promocion && (
+                <p className="text-xs font-semibold text-entra">
+                  Promoción {item.promocion.nombre}, {textoHasta(item.promocion.hasta)}
+                  {item.precio_normal != null && <> (normal <s>{fmt(item.precio_normal)}</s>)</>}. Sin descuento adicional.
+                </p>
+              )}
               <AvisoPrecioCantidad tramos={item.tramos} precioVenta={item.precio_base} cantidad={item.cantidad} />
-              {descuentoHabilitado && item.tramo_desde == null && (
+              {descuentoHabilitado && item.tramo_desde == null && !enPromocion(item) && (
                 <div className="flex items-center gap-2 border-t border-linea pt-2">
                   <Switch aria-label="Descuento del producto" checked={item.descuento_habilitado}
                     onCheckedChange={v => setCarrito(prev => prev.map((it, i) => i === idx ? { ...it, descuento_habilitado: v, descuento_porcentaje: v ? 5 : 0 } : it))} />
@@ -507,7 +533,7 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10, desde
             <div className="space-y-2">
               {hayPrecioCantidad && (
                 <p className="rounded-xl bg-brand-blue/10 p-2 text-xs text-steel-300">
-                  Hay productos con precio por cantidad: no admite descuento sobre el total ni total editado. A los demás
+                  Hay productos con precio por cantidad o en promoción: no admite descuento sobre el total ni total editado. A los demás
                   productos sí les puedes poner descuento en su línea.
                 </p>
               )}

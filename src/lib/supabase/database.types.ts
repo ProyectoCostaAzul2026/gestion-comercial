@@ -1719,6 +1719,83 @@ export type Database = {
         }
         Relationships: []
       }
+      promocion_productos: {
+        Row: {
+          precio: number | null
+          producto_id: string
+          promocion_id: string
+        }
+        Insert: {
+          precio?: number | null
+          producto_id: string
+          promocion_id: string
+        }
+        Update: {
+          precio?: number | null
+          producto_id?: string
+          promocion_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "promocion_productos_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "productos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "promocion_productos_promocion_id_fkey"
+            columns: ["promocion_id"]
+            isOneToOne: false
+            referencedRelation: "promociones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      promociones: {
+        Row: {
+          activa: boolean
+          creado_por: string | null
+          created_at: string
+          descuento_pct: number | null
+          desde: string
+          hasta: string
+          id: string
+          nombre: string
+          updated_at: string
+        }
+        Insert: {
+          activa?: boolean
+          creado_por?: string | null
+          created_at?: string
+          descuento_pct?: number | null
+          desde: string
+          hasta: string
+          id?: string
+          nombre: string
+          updated_at?: string
+        }
+        Update: {
+          activa?: boolean
+          creado_por?: string | null
+          created_at?: string
+          descuento_pct?: number | null
+          desde?: string
+          hasta?: string
+          id?: string
+          nombre?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "promociones_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       proveedores: {
         Row: {
           activo: boolean
@@ -2201,6 +2278,7 @@ export type Database = {
           precio_cantidad_desde: number | null
           precio_unitario: number
           producto_id: string
+          promocion_id: string | null
           subtotal_linea: number
           venta_id: string
         }
@@ -2218,6 +2296,7 @@ export type Database = {
           precio_cantidad_desde?: number | null
           precio_unitario: number
           producto_id: string
+          promocion_id?: string | null
           subtotal_linea: number
           venta_id: string
         }
@@ -2235,6 +2314,7 @@ export type Database = {
           precio_cantidad_desde?: number | null
           precio_unitario?: number
           producto_id?: string
+          promocion_id?: string | null
           subtotal_linea?: number
           venta_id?: string
         }
@@ -2244,6 +2324,13 @@ export type Database = {
             columns: ["producto_id"]
             isOneToOne: false
             referencedRelation: "productos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venta_items_promocion_id_fkey"
+            columns: ["promocion_id"]
+            isOneToOne: false
+            referencedRelation: "promociones"
             referencedColumns: ["id"]
           },
           {
@@ -2614,6 +2701,7 @@ export type Database = {
           precio_por_unidad_medida: number
           precio_venta: number
           precios_cantidad: Json
+          promocion: Json
           remanente_fraccion: number
           similitud: number
           stock_almacen: number
@@ -2742,6 +2830,7 @@ export type Database = {
         Args: { p_producto_id: string }
         Returns: undefined
       }
+      eliminar_promocion: { Args: { p_id: string }; Returns: string }
       fn_bitacora_escribir: {
         Args: {
           p_accion: string
@@ -2770,6 +2859,18 @@ export type Database = {
       guardar_precios_cantidad: {
         Args: { p_origen?: string; p_productos: Json }
         Returns: number
+      }
+      guardar_promocion: {
+        Args: {
+          p_activa: boolean
+          p_descuento_pct: number | null
+          p_desde: string
+          p_hasta: string
+          p_id: string | null
+          p_nombre: string
+          p_productos: Json
+        }
+        Returns: string
       }
       guardar_producto: {
         Args: {
@@ -2812,6 +2913,22 @@ export type Database = {
       producto_tiene_registros: {
         Args: { p_producto_id: string }
         Returns: boolean
+      }
+      precio_promocion: {
+        Args: { p_momento?: string; p_producto_id: string }
+        Returns: {
+          hasta: string
+          nombre: string
+          precio: number
+          promocion_id: string
+        }[]
+      }
+      promociones_vigentes: {
+        Args: { p_productos: string[] }
+        Returns: {
+          producto_id: string
+          promocion: Json
+        }[]
       }
       purgar_productos_desactivados: { Args: never; Returns: number }
       quitar_renglon_recepcion: {
@@ -2998,6 +3115,7 @@ export type Database = {
           precio: number
           precio_por_unidad_medida: number | null
           precios_cantidad: Json
+          promociones: Json
           producto_id: string
           vender_por_fraccion: boolean
         }
@@ -3030,6 +3148,7 @@ export type Database = {
           precio: number
           precio_por_unidad_medida?: number | null
           precios_cantidad?: Json
+          promociones?: Json
           producto_id: string
           vender_por_fraccion?: boolean
         }
@@ -3062,6 +3181,7 @@ export type Database = {
           precio?: number
           precio_por_unidad_medida?: number | null
           precios_cantidad?: Json
+          promociones?: Json
           producto_id?: string
           vender_por_fraccion?: boolean
         }

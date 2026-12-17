@@ -4,6 +4,7 @@ import { useState, useMemo, useSyncExternalStore, useEffect, useRef } from 'reac
 import { createClient } from '@/lib/supabase/client'
 import { calcularIvaUnitario } from '@/lib/precio-utils'
 import { precioConCantidad, type TramoPrecio } from '@/lib/precios-cantidad'
+import { leerPromocion, precioBase, textoHasta, type PromocionVigente } from '@/lib/promociones-precio'
 import { AvisoPrecioCantidad } from './precios-cantidad'
 import { toast } from '@/lib/avisos'
 import { Button } from '@/components/ui/button'
@@ -54,6 +55,8 @@ interface ProductoSearch {
   peso_unitario_g?: number | null
   /** Precios por cantidad (buscar_productos), de menor a mayor cantidad mínima */
   precios_cantidad?: TramoPrecio[] | null
+  /** Promoción vigente (buscar_productos o promociones_vigentes): su precio es la base de la venta por unidades */
+  promocion?: PromocionVigente | null
 }
 
 interface ServicioSearch {
@@ -84,8 +87,13 @@ interface ItemCarrito {
   imagen_url: string | null
   /** Peso de una unidad en gramos: la venta muestra cuánto pesar (solo en unidades completas) */
   peso_unitario_g: number | null
-  /** Precio normal por unidad; precio_unitario es este o el del tramo de precio por cantidad que aplique */
+  /** Precio base por unidad (el de la promoción vigente o el normal); precio_unitario es este o el del tramo de precio
+   * por cantidad que aplique */
   precio_base: number
+  /** Precio normal, para mostrarlo tachado cuando la línea va en promoción */
+  precio_normal?: number
+  /** Promoción de la que sale precio_base (null: sin promoción). Esa línea no admite descuento */
+  promocion?: PromocionVigente | null
   /** IVA del producto en % (0 si no tiene), para el IVA contenido en el precio que se cobre */
   porcentaje_iva: number
   /** Precios por cantidad del producto (vacío si no tiene o es una fracción) */
@@ -195,9 +203,15 @@ function redondear100(valor: number): number {
   return Math.ceil(centavos / 100) * 100
 }
 
-// Cambia la cantidad de una línea por unidades y le pone su precio: el del tramo de precio por cantidad que alcance o el
-// normal, con el IVA contenido en ese precio. Una línea con precio por cantidad no lleva descuento. Es la misma regla de
-// registrar_venta y registrar_venta_credito (src/lib/precios-cantidad.ts).
+// Una línea por unidades que se cobra con el precio de una promoción (no con un precio por cantidad más barato)
+function enPromocion(item: ItemCarrito): boolean {
+  return !item.es_fraccionado && item.tramo_desde == null && !!item.promocion
+}
+
+// Cambia la cantidad de una línea por unidades y le pone su precio: el del tramo de precio por cantidad que alcance o la
+// base (promoción vigente o precio normal), con el IVA contenido en ese precio. Una línea con precio por cantidad o en
+// promoción no lleva descuento. Es la misma regla de registrar_venta y registrar_venta_credito
+// (src/lib/precios-cantidad.ts y src/lib/promociones-precio.ts).
 function conCantidad(item: ItemCarrito, cantidad: number): ItemCarrito {
   if (item.es_fraccionado) return { ...item, cantidad }
   const { precio, tramo } = precioConCantidad(item.precio_base, item.tramos, cantidad)
@@ -207,7 +221,7 @@ function conCantidad(item: ItemCarrito, cantidad: number): ItemCarrito {
     precio_unitario: precio,
     iva_unitario: item.porcentaje_iva > 0 ? calcularIvaUnitario(precio, item.porcentaje_iva) : 0,
     tramo_desde: tramo ? tramo.cantidad_minima : null,
-    ...(tramo ? { descuento_habilitado: false, descuento_porcentaje: 0 } : {}),
+    ...(tramo || item.promocion ? { descuento_habilitado: false, descuento_porcentaje: 0 } : {}),
   }
 }
 
@@ -262,17 +276,20 @@ export type ProductoVenta = ProductoSearch
 /** Línea nueva del carrito para un producto: una unidad completa, o la fracción mínima (metros, kilos) */
 function nuevaLinea(p: ProductoSearch, modo: 'completo' | 'fraccion'): ItemCarrito {
   if (modo === 'completo') {
+    const promocion = leerPromocion(p.promocion)
+    const base = precioBase(p.precio_venta, promocion)
     return {
       key: `${p.id}-completo-${Date.now()}`,
       producto_id: p.id, nombre: p.nombre,
-      precio_unitario: p.precio_venta, iva_unitario: calcularIva(p),
+      precio_unitario: base, iva_unitario: calcularIva({ ...p, precio_venta: base }),
       cantidad: 1, stock_almacen: p.stock_almacen, stock_bodega: p.stock_bodega, ubicacion: p.ubicacion,
       descuento_habilitado: false, descuento_porcentaje: 0,
       es_fraccionado: false, cantidad_fraccion: 0,
       medida_venta: null, cantidad_minima_venta: null,
       remanente_fraccion: p.remanente_fraccion, cantidad_total_unidad: p.cantidad_total_unidad,
       imagen_url: p.imagen_url, peso_unitario_g: p.peso_unitario_g ?? null,
-      precio_base: p.precio_venta, porcentaje_iva: p.tiene_iva ? p.porcentaje_iva : 0,
+      precio_base: base, precio_normal: p.precio_venta,
+      promocion: base < p.precio_venta ? promocion : null, porcentaje_iva: p.tiene_iva ? p.porcentaje_iva : 0,
       tramos: p.precios_cantidad ?? [], tramo_desde: null,
     }
   }
@@ -386,9 +403,9 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
     subtotalProductosBruto - descuentosPorProducto + subtotalServicios - descuentosPorServicio,
     [subtotalProductosBruto, descuentosPorProducto, subtotalServicios, descuentosPorServicio])
 
-  // Una venta con precio por cantidad no admite descuento global ni total editado (la BD también lo exige): mientras
+  // Una venta con precio por cantidad o promoción no admite descuento global ni total editado (la BD también lo exige):
   // haya una línea así, esas dos opciones quedan apagadas
-  const hayPrecioCantidad = carrito.some(i => !i.es_fraccionado && i.tramo_desde != null)
+  const hayPrecioCantidad = carrito.some(i => !i.es_fraccionado && (i.tramo_desde != null || enPromocion(i)))
   const descuentoTotalVigente = descuentoTotalActivo && !hayPrecioCantidad
   const totalManualVigente = editandoTotalManual && !hayPrecioCantidad
 
@@ -949,7 +966,9 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                     <ul className="absolute z-20 mt-2 max-h-[min(54dvh,440px)] w-[calc(100%+60px)] overflow-y-auto overscroll-contain rounded-2xl border border-linea-fuerte bg-superficie shadow-2xl">
                       {busquedaProducto.filas.map(p => {
                         const sinStock = p.stock_almacen <= 0 && p.stock_bodega <= 0
-                        const primero = (p.precios_cantidad ?? []).find(t => t.precio_unitario < p.precio_venta)
+                        const promo = leerPromocion(p.promocion)
+                        const base = precioBase(p.precio_venta, promo)
+                        const primero = (p.precios_cantidad ?? []).find(t => t.precio_unitario < base)
                         return (
                           <li key={p.id} className="border-b border-linea last:border-0">
                             {p.vender_por_fraccion ? (
@@ -958,7 +977,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                                 <div className="grid grid-cols-2 gap-2">
                                   <button type="button" className="min-h-14 rounded-xl border border-linea px-3 py-2 text-left hover:bg-velo/5" onClick={() => agregarProducto(p, 'completo')}>
                                     <span className="block text-[15px] font-semibold text-tinta">Unidad completa</span>
-                                    <span className="text-sm text-suave">{pesos(p.precio_venta)}, almacén {p.stock_almacen}</span>
+                                    <span className="text-sm text-suave">{pesos(base)}{base < p.precio_venta && <> <s>{pesos(p.precio_venta)}</s></>}, almacén {p.stock_almacen}</span>
                                   </button>
                                   <button type="button" className="min-h-14 rounded-xl border border-linea px-3 py-2 text-left hover:bg-velo/5" onClick={() => agregarProducto(p, 'fraccion')}>
                                     <span className="block text-[15px] font-semibold text-tinta">Por {p.medida_venta}</span>
@@ -979,7 +998,10 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                                   </span>
                                 </span>
                                 <span className="shrink-0 text-right">
-                                  <span className="cifra block text-xl font-bold text-tinta">{pesos(p.precio_venta)}</span>
+                                  {base < p.precio_venta && promo && (
+                                    <span className="block text-xs font-semibold text-entra">{promo.nombre} <s className="font-normal text-suave">{pesos(p.precio_venta)}</s></span>
+                                  )}
+                                  <span className="cifra block text-xl font-bold text-tinta">{pesos(base)}</span>
                                   {primero && <span className="block text-xs font-semibold text-entra">Desde {primero.cantidad_minima}: {pesos(primero.precio_unitario)}</span>}
                                   <span className={`block text-sm ${p.stock_almacen <= 0 ? 'font-semibold text-sale' : 'text-suave'}`}>
                                     {p.stock_almacen <= 0 ? (p.stock_bodega > 0 ? `Solo en bodega: ${p.stock_bodega}` : 'Agotado') : `${p.stock_almacen} en almacén`}
@@ -1124,6 +1146,12 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                           {item.es_fraccionado && item.cantidad_minima_venta && item.cantidad_fraccion > 0 && !esMultiplo(item.cantidad_fraccion, item.cantidad_minima_venta) && (
                             <p className="text-sm font-semibold text-sale">Debe ser múltiplo de {item.cantidad_minima_venta}</p>
                           )}
+                          {enPromocion(item) && item.promocion && (
+                            <p className="text-xs font-semibold text-entra">
+                              Promoción {item.promocion.nombre}, {textoHasta(item.promocion.hasta)}
+                              {item.precio_normal != null && <> (normal <s>{pesos(item.precio_normal)}</s>)</>}. Sin descuento adicional.
+                            </p>
+                          )}
                           {!item.es_fraccionado && (
                             <AvisoPrecioCantidad tramos={item.tramos} precioVenta={item.precio_base} cantidad={item.cantidad} />
                           )}
@@ -1131,7 +1159,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                             <AyudaPesoVenta id={`peso-${item.key}`} pesoUnitario={item.peso_unitario_g} cantidad={item.cantidad}
                               onCantidad={n => cambiarCantidad(idx, item, n)} />
                           )}
-                          {descuentoHabilitado && !item.es_fraccionado && item.tramo_desde == null && (
+                          {descuentoHabilitado && !item.es_fraccionado && item.tramo_desde == null && !enPromocion(item) && (
                             <div className="flex items-center gap-2 border-t border-linea pt-2">
                               <Switch checked={item.descuento_habilitado} aria-label="Descuento en este producto"
                                 onCheckedChange={v => setCarrito(prev => prev.map((it, i) => i === idx ? { ...it, descuento_habilitado: v, descuento_porcentaje: v ? 5 : 0 } : it))} />
@@ -1249,7 +1277,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                   <h2 className="text-lg font-bold text-tinta">Descuento</h2>
                   {hayPrecioCantidad && (
                     <p className="rounded-xl bg-superficie-2 p-3 text-sm text-suave">
-                      Hay productos con precio por cantidad: la venta no admite descuento al total ni total escrito a mano. A los demás
+                      Hay productos con precio por cantidad o en promoción: la venta no admite descuento al total ni total escrito a mano. A los demás
                       productos sí les puedes poner descuento en su línea.
                     </p>
                   )}
