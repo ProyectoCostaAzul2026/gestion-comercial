@@ -1,3 +1,4 @@
+import { traerParaTotal } from '@/lib/supabase/traer-todo'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { DashboardAdmin } from '@/components/modulos/dashboard-admin'
@@ -26,16 +27,12 @@ export default async function DashboardPage({
     .from('profiles')
     .select('id, nombre_completo, rol, telefono, salario_base, activo, foto_url, email')
     .eq('id', user.id)
-    .single()
+    .maybeSingle()
 
-  if (profileError || !profile) {
-    // El usuario está autenticado pero no tiene un perfil válido en la base de datos
-    // (por ejemplo, una invitación de empleado que no terminó de crear su registro).
-    // Se cierra la sesión y se manda a login con un aviso, en vez de intentar renderizar con datos incompletos.
-    redirect('/login?error=perfil_no_encontrado')
-  }
+  if (profileError) redirect('/acceso?motivo=consulta')
+  if (!profile) redirect('/acceso?motivo=perfil')
 
-  const esAdmin = (profile as any)?.rol === 'administrador'
+  const esAdmin = profile.rol === 'administrador'
   const hoy = hoyBogota()
 
   // Tareas pendientes que le tocan a quien entra (si la tabla aún no existe, no se muestra el número)
@@ -63,10 +60,16 @@ export default async function DashboardPage({
       { data: porCompletar },
     ] = await Promise.all([
       // Ventas de hoy como en Reportes: todas menos las anuladas (también las de crédito) y sin lo devuelto
-      supabase.from('ventas').select('id, total, monto_devolucion, estado')
-        .eq('fecha', hoy).in('estado', ['completada', 'modificada', 'credito']),
-      supabase.from('venta_pagos').select('metodo, monto, ventas!inner(fecha, estado)')
-        .eq('ventas.fecha', hoy).neq('ventas.estado', 'anulada'),
+      traerParaTotal((desde, hasta) =>
+        supabase.from('ventas').select('id, total, monto_devolucion, estado')
+          .eq('fecha', hoy).in('estado', ['completada', 'modificada', 'credito'])
+          .order('id').range(desde, hasta)
+      ),
+      traerParaTotal((desde, hasta) =>
+        supabase.from('venta_pagos').select('metodo, monto, ventas!inner(fecha, estado)')
+          .eq('ventas.fecha', hoy).neq('ventas.estado', 'anulada')
+          .order('id').range(desde, hasta)
+      ),
       supabase.from('nominas').select('id, empleado_id')
         .eq('periodo_inicio', hoy).eq('estado', 'pagada'),
       empleadosEnTurno(supabase, hoy).then(ids => ({ data: ids })),
@@ -147,13 +150,16 @@ export default async function DashboardPage({
     { data: nominasEmpleado },
     { data: turnosEmpleado },
   ] = await Promise.all([
-    supabase.from('ventas')
-      .select('id, numero_ticket, fecha, hora, total, monto_devolucion, tipo_pago, estado, clientes(nombre)')
-      .eq('empleado_id', user.id)
-      .gte('fecha', ventaDesde)
-      .lte('fecha', ventaHasta)
-      .in('estado', ['completada', 'modificada', 'credito'])
-      .order('fecha', { ascending: false }),
+    traerParaTotal((desde, hasta) =>
+      supabase.from('ventas')
+        .select('id, numero_ticket, fecha, hora, total, monto_devolucion, tipo_pago, estado, clientes(nombre)')
+        .eq('empleado_id', user.id)
+        .gte('fecha', ventaDesde)
+        .lte('fecha', ventaHasta)
+        .in('estado', ['completada', 'modificada', 'credito'])
+        .order('fecha', { ascending: false })
+        .order('id').range(desde, hasta)
+    ),
     supabase.from('nominas')
       .select('id, periodo_inicio, total_pago, horas_trabajadas, salario_base, bonificaciones, deducciones, estado')
       .eq('empleado_id', user.id)

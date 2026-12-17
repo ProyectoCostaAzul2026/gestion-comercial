@@ -682,7 +682,7 @@ export function FamiliaMedidasPanel({ empleadoId, productoActualId, nombreBase, 
               <Label className={LABEL_CLS}>Categoría</Label>
               <Select value={datosCompartidos.categoria_id} onValueChange={v => v && setDatosCompartidos(prev => ({ ...prev, categoria_id: v }))}
                 items={categorias.map(c => ({ value: c.id, label: c.nombre }))}>
-                <SelectTrigger className="w-full border-linea bg-superficie-2 text-tinta">
+                <SelectTrigger aria-label="Categoría" className="w-full border-linea bg-superficie-2 text-tinta">
                   <SelectValue placeholder="Sin cambiar" />
                 </SelectTrigger>
                 <SelectContent>
@@ -707,7 +707,7 @@ export function FamiliaMedidasPanel({ empleadoId, productoActualId, nombreBase, 
               <Label className={LABEL_CLS}>IVA incluido en el costo</Label>
               <Select value={datosCompartidos.ivaIncluido} onValueChange={v => v && setDatosCompartidos(prev => ({ ...prev, ivaIncluido: v as any }))}
                 items={OPCIONES_CAMBIO}>
-                <SelectTrigger className="w-full border-linea bg-superficie-2 text-tinta">
+                <SelectTrigger aria-label="IVA incluido" className="w-full border-linea bg-superficie-2 text-tinta">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -722,7 +722,7 @@ export function FamiliaMedidasPanel({ empleadoId, productoActualId, nombreBase, 
               <Label className={LABEL_CLS}>Vender por fracción</Label>
               <Select value={datosCompartidos.venderPorFraccion} onValueChange={v => v && setDatosCompartidos(prev => ({ ...prev, venderPorFraccion: v as any }))}
                 items={OPCIONES_CAMBIO}>
-                <SelectTrigger className="w-full border-linea bg-superficie-2 text-tinta">
+                <SelectTrigger aria-label="Vender por fracción" className="w-full border-linea bg-superficie-2 text-tinta">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -765,7 +765,7 @@ export function FamiliaMedidasPanel({ empleadoId, productoActualId, nombreBase, 
                   <div className="flex-1 space-y-1">
                     <Select value={p.proveedor_id} onValueChange={v => v && actualizarProveedorAAsignar(p.key, 'proveedor_id', v)}
                       items={proveedoresDisponibles.map(pr => ({ value: pr.id, label: pr.nombre }))}>
-                      <SelectTrigger className="w-full border-linea bg-superficie text-tinta">
+                      <SelectTrigger aria-label="Proveedor" className="w-full border-linea bg-superficie text-tinta">
                         <SelectValue placeholder="Selecciona proveedor…" />
                       </SelectTrigger>
                       <SelectContent>
@@ -846,7 +846,7 @@ export function FamiliaMedidasPanel({ empleadoId, productoActualId, nombreBase, 
                   <div className="w-full space-y-1">
                     <Label className={LABEL_CLS}>Unidad</Label>
                     <Select value={med.unidad} onValueChange={v => v && actualizarMedida(car.key, med.key, 'unidad', v)}>
-                      <SelectTrigger className="h-11 w-full border-linea bg-superficie-2 text-tinta">
+                      <SelectTrigger aria-label="Unidad" className="h-11 w-full border-linea bg-superficie-2 text-tinta">
                         <SelectValue placeholder="Selecciona…" />
                       </SelectTrigger>
                       <SelectContent>

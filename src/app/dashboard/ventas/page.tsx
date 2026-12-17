@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { FileText, Plus } from 'lucide-react'
 import { MedioPagoIcono } from '@/components/ui/medio-pago-icono'
-import { traerTodo } from '@/lib/supabase/traer-todo'
+import { traerTodo, traerParaTotal } from '@/lib/supabase/traer-todo'
 import { VentasFiltros } from '@/components/modulos/ventas-filtros'
 import { VentasTable } from '@/components/modulos/ventas-table'
 
@@ -37,20 +37,24 @@ export default async function VentasPage({
   const fechaFin = sp.fecha_fin || hoy
 
   // KPIs — pagos reales del día por fuente
-  let pagosQuery = supabase
-    .from('venta_pagos')
-    .select('metodo, monto, ventas!inner(id, fecha, estado, empleado_id)')
-    .eq('ventas.fecha', hoy)
-    .neq('ventas.estado', 'anulada')
-  if (!esAdmin) pagosQuery = pagosQuery.eq('ventas.empleado_id', user.id)
-  const { data: pagosHoy } = await pagosQuery
-
-  // Créditos del día
-  const { data: creditosHoy } = await supabase
-    .from('ventas_credito')
-    .select('monto_original, ventas!inner(id, fecha, estado, empleado_id)')
-    .eq('ventas.fecha', hoy)
-    .neq('ventas.estado', 'anulada')
+  const [{ data: pagosHoy }, { data: creditosHoy }] = await Promise.all([
+    traerParaTotal((desde, hasta) => {
+      let query = supabase.from('venta_pagos')
+        .select('metodo, monto, ventas!inner(id, fecha, estado, empleado_id)')
+        .eq('ventas.fecha', hoy)
+        .neq('ventas.estado', 'anulada')
+      if (!esAdmin) query = query.eq('ventas.empleado_id', user.id)
+      return query.order('id').range(desde, hasta)
+    }),
+    traerParaTotal((desde, hasta) => {
+      let query = supabase.from('ventas_credito')
+        .select('monto_original, ventas!inner(id, fecha, estado, empleado_id)')
+        .eq('ventas.fecha', hoy)
+        .neq('ventas.estado', 'anulada')
+      if (!esAdmin) query = query.eq('ventas.empleado_id', user.id)
+      return query.order('id').range(desde, hasta)
+    }),
+  ])
 
   // Un empleado solo ve lo suyo, igual que en los pagos
   const creditosPropios = (creditosHoy ?? []).filter((c: any) => esAdmin || c.ventas?.empleado_id === user.id)
@@ -119,7 +123,7 @@ export default async function VentasPage({
       </div>
 
       {/* Lo vendido hoy */}
-      <section className="rounded-[18px] bg-superficie p-5">
+      <section className="resumen-ventas resumen-ventas-ancho">
         <p className="text-[15px] font-semibold text-suave">Vendido hoy</p>
         <p className="cifra text-[48px] font-bold leading-none text-tinta">${Math.round(totalVentasHoy).toLocaleString('es-CO')}</p>
         <p className="mt-1 text-[15px] text-suave">

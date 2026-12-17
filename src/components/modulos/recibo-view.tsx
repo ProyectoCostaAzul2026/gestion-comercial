@@ -301,8 +301,8 @@ export function ReciboView({ venta, items, servicios, pagos, config }: ReciboVie
 
         <div className="mb-2 space-y-0.5">
           <p className="text-slate-900">Cliente: <span className="font-medium">{cliente?.nombre ?? 'Cliente General'}</span></p>
-          {cliente?.nit_cc && <p className="text-slate-400">CC/NIT: {cliente.nit_cc}</p>}
-          <p className="text-slate-400">Atendió: {venta.empleado?.nombre_completo ?? '—'}</p>
+          {cliente?.nit_cc && <p className="text-slate-600">CC/NIT: {cliente.nit_cc}</p>}
+          <p className="text-slate-600">Atendió: {venta.empleado?.nombre_completo ?? '—'}</p>
         </div>
 
         <div className="my-2 border-t border-dashed border-slate-300" />

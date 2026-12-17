@@ -69,7 +69,7 @@ export function RecepcionNuevaForm({ proveedores, hoy }: { proveedores: { id: st
       <div className="space-y-1">
         <Label className={LABEL_CLS}>Proveedor</Label>
         <Select value={proveedorId} onValueChange={v => v && setProveedorId(v)} items={proveedores.map(p => ({ value: p.id, label: p.nombre }))}>
-          <SelectTrigger className="h-11 w-full border-linea bg-superficie-2 text-tinta"><SelectValue placeholder="Elige el proveedor…" /></SelectTrigger>
+          <SelectTrigger aria-label="Proveedor" className="h-11 w-full border-linea bg-superficie-2 text-tinta"><SelectValue placeholder="Elige el proveedor…" /></SelectTrigger>
           <SelectContent>{proveedores.map(p => <SelectItem key={p.id} value={p.id}>{p.nombre}</SelectItem>)}</SelectContent>
         </Select>
       </div>

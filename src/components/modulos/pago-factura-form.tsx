@@ -131,7 +131,7 @@ export function PagoFacturaForm({ facturaId, saldoPendiente, proveedorId, saldos
           onValueChange={v => v && setMetodoPago(v)}
           value={metodoPago}
         >
-          <SelectTrigger className={triggerCls}><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Método de pago" className={triggerCls}><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="efectivo">Efectivo</SelectItem>
             <SelectItem value="nequi">Nequi</SelectItem>
@@ -156,7 +156,7 @@ export function PagoFacturaForm({ facturaId, saldoPendiente, proveedorId, saldos
             onValueChange={v => v && setOrigenCaja(v)}
             value={origenCaja}
           >
-            <SelectTrigger className={triggerCls}><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Origen de los fondos" className={triggerCls}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="caja_menor">Caja menor</SelectItem>
               <SelectItem value="caja_mayor">Caja mayor</SelectItem>

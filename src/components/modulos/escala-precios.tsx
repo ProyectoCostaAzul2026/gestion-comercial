@@ -167,7 +167,7 @@ export function EscalaPrecios({ miembros, margenDefault, onGuardado, paginaCompl
           <Label className={LABEL_CLS}>Redondeo</Label>
           <Select value={modo} onValueChange={v => v && setModo(v as ModoRedondeo)}
             items={MODOS_REDONDEO.map(o => ({ value: o.valor, label: o.etiqueta }))}>
-            <SelectTrigger className="h-11 w-full border-linea bg-superficie-2 text-tinta">
+            <SelectTrigger aria-label="Redondeo" className="h-11 w-full border-linea bg-superficie-2 text-tinta">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

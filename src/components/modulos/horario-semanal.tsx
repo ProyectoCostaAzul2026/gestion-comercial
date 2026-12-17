@@ -269,7 +269,7 @@ export function HorarioSemanal({ turnos, empleados, esAdmin, fechaHoy, permisos 
                     <Select items={empleados.map(e => ({ value: e.id, label: e.nombre_completo }))}
                       onValueChange={v => v && setNuevoTurno(p => ({ ...p, empleado_id: v }))}
                       value={nuevoTurno.empleado_id}>
-                      <SelectTrigger className="h-10 w-full border-linea bg-superficie text-sm text-tinta"><SelectValue placeholder="Empleado" /></SelectTrigger>
+                      <SelectTrigger aria-label="Empleado del turno" className="h-10 w-full border-linea bg-superficie text-sm text-tinta"><SelectValue placeholder="Empleado" /></SelectTrigger>
                       <SelectContent>
                         {empleados.map(e => <SelectItem key={e.id} value={e.id}>{e.nombre_completo}</SelectItem>)}
                       </SelectContent>

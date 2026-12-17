@@ -1,18 +1,19 @@
 'use client'
 
-import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
+import { useState, useMemo, useSyncExternalStore, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { calcularIvaUnitario } from '@/lib/precio-utils'
 import { precioConCantidad, type TramoPrecio } from '@/lib/precios-cantidad'
 import { AvisoPrecioCantidad } from './precios-cantidad'
 import { toast } from '@/lib/avisos'
 import { Button } from '@/components/ui/button'
+import { MiniaturaProducto } from '@/components/ui/producto-miniatura'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import {
-  Search, Plus, Minus, Trash2, AlertTriangle, ArrowRightLeft, MapPin, Package, Wrench, Check, ChevronDown, ChevronLeft,
+  Search, Plus, Minus, Trash2, AlertTriangle, ArrowRightLeft, MapPin, Wrench, Check, ChevronDown, ChevronLeft,
   ChevronRight, Percent, PackagePlus, ShoppingBasket, UserRound,
 } from 'lucide-react'
 import { MedioPagoIcono } from '@/components/ui/medio-pago-icono'
@@ -31,6 +32,7 @@ interface ClienteSearch {
 }
 
 interface ProductoSearch {
+  unidad_medida: string | null
   id: string
   nombre: string
   codigo: string | null
@@ -213,14 +215,54 @@ function esMultiplo(cantidad: number, minimo: number): boolean {
   return Math.abs(veces * minimo - cantidad) < 1e-6
 }
 
+// Hasta que React conecte los eventos no debe parecer que la caja acepta búsquedas.
+const sinCambios = () => () => {}
+const listo = () => true
+const esperando = () => false
+
+function useBusquedaVenta<T>(operacion: 'buscar_clientes' | 'buscar_productos') {
+  const [texto, setTexto] = useState('')
+  const [respuesta, setRespuesta] = useState<{ consulta: string; filas: T[]; error: boolean }>()
+  const consulta = texto.trim()
+
+  useEffect(() => {
+    if (!consulta) return
+    const controlador = new AbortController()
+    const espera = setTimeout(async () => {
+      const { data, error } = await createClient().rpc(operacion, { p_query: consulta })
+        .abortSignal(controlador.signal)
+      if (!controlador.signal.aborted) {
+        setRespuesta({ consulta, filas: (data ?? []) as T[], error: !!error })
+      }
+    }, 180)
+    return () => {
+      clearTimeout(espera)
+      controlador.abort()
+    }
+  }, [consulta, operacion])
+
+  function cambiar(valor: string) {
+    if (valor.trim() !== consulta) setRespuesta(undefined)
+    setTexto(valor)
+  }
+
+  const actual = respuesta?.consulta === consulta ? respuesta : undefined
+  const filas = actual?.filas ?? []
+  let aviso = ''
+  if (consulta && !actual) aviso = 'Buscando…'
+  else if (actual?.error) aviso = 'No pudimos buscar. Comprueba la conexión e intenta de nuevo.'
+  else if (consulta && !filas.length) aviso = 'Sin resultados. Prueba con otro término.'
+  return { texto, cambiar, filas, aviso }
+}
+
 export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.10, whatsappNegocio, inicial, onCambio, onRegistrada, onSalir, pestanas, accionesCabecera, prefijoId = '' }: NuevaVentaFormProps) {
   const { volver, reemplazar } = useNavegacion()
   const supabase = createClient()
 
   // ── Cliente ──
   const [cliente, setCliente] = useState<ClienteSearch>(inicial?.cliente ?? clienteGeneral)
-  const [queryCliente, setQueryCliente] = useState('')
-  const [resultadosCliente, setResultadosCliente] = useState<ClienteSearch[]>([])
+  const interactivo = useSyncExternalStore(sinCambios, listo, esperando)
+  const busquedaCliente = useBusquedaVenta<ClienteSearch>('buscar_clientes')
   const [mostrarNuevoCliente, setMostrarNuevoCliente] = useState(false)
   const [nuevoCliente, setNuevoCliente] = useState({ nombre: '', telefono: '', nit_cc: '', email: '' })
   const [guardandoCliente, setGuardandoCliente] = useState(false)
@@ -231,8 +273,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
   const [paso, setPaso] = useState<'venta' | 'cobro'>(inicial?.paso ?? 'venta')
   const [mostrarCliente, setMostrarCliente] = useState(false)
   const [mostrarServicios, setMostrarServicios] = useState(false)
-  const [queryProducto, setQueryProducto] = useState('')
-  const [resultadosProducto, setResultadosProducto] = useState<ProductoSearch[]>([])
+  const busquedaProducto = useBusquedaVenta<ProductoSearch>('buscar_productos')
   const [mostrarAltaRapida, setMostrarAltaRapida] = useState(false)
   const [altaRapida, setAltaRapida] = useState({ nombre: '', precio: 0, margen: 30 })
   const [guardandoAltaRapida, setGuardandoAltaRapida] = useState(false)
@@ -331,20 +372,6 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
   const pagoEfectivo = pagos.find(p => p.metodo === 'efectivo')
   const hayEfectivo = !!pagoEfectivo && !esCredito
 
-  // ─── Búsquedas ───────────────────────────────────────────────────────────
-
-  const buscarClientes = useCallback(async (q: string) => {
-    if (!q.trim()) { setResultadosCliente([]); return }
-    const { data } = await supabase.rpc('buscar_clientes', { p_query: q.trim() })
-    setResultadosCliente((data as any) ?? [])
-  }, [supabase])
-
-  const buscarProductos = useCallback(async (q: string) => {
-    if (!q.trim()) { setResultadosProducto([]); return }
-    const { data } = await supabase.rpc('buscar_productos', { p_query: q.trim() })
-    setResultadosProducto((data as any) ?? [])
-  }, [supabase])
-
   // ─── Acciones ────────────────────────────────────────────────────────────
 
   const guardarNuevoCliente = async () => {
@@ -367,8 +394,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
   }
 
   const agregarProducto = (p: ProductoSearch, modo: 'completo' | 'fraccion' = 'completo') => {
-    setResultadosProducto([])
-    setQueryProducto('')
+    busquedaProducto.cambiar('')
 
     if (modo === 'completo') {
       const idx = carrito.findIndex(i => i.producto_id === p.id && !i.es_fraccionado)
@@ -749,7 +775,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
   }
   const CAMPO = 'h-12 border-linea bg-superficie text-tinta placeholder:text-tenue'
   const ETIQUETA = 'text-sm font-semibold text-suave'
-  const BOTON_LINEA = 'flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-linea-fuerte text-[15px] font-semibold text-tinta transition-colors hover:bg-velo/5'
+  const BOTON_LINEA = 'flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-linea-fuerte bg-superficie text-[15px] font-semibold text-tinta transition-colors hover:bg-velo/5'
 
   const resumen = (
     <dl className="space-y-1.5 text-[15px]">
@@ -795,13 +821,13 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
       <header className="sticky top-[env(safe-area-inset-top)] z-20 flex items-center gap-1 bg-fondo/95 px-2 pb-2 pt-3 backdrop-blur md:px-4 lg:top-0 lg:pt-4">
         <button type="button" aria-label={paso === 'cobro' ? 'Volver a la venta' : 'Salir de la venta'}
           onClick={() => (paso === 'cobro' ? setPaso('venta') : onSalir ? onSalir() : volver('/dashboard/ventas'))}
-          className="flex size-12 items-center justify-center rounded-xl text-tinta hover:bg-velo/5">
+          className="flex size-11 items-center justify-center rounded-xl text-tinta hover:bg-velo/5">
           <ChevronLeft className="size-6" strokeWidth={2} aria-hidden />
         </button>
         <h1 className="min-w-0 flex-1 truncate whitespace-nowrap text-[20px] font-bold text-tinta sm:text-[22px]">{paso === 'cobro' ? 'Cobrar' : 'Nueva venta'}</h1>
         {paso === 'venta' && (
           <button type="button" onClick={() => setMostrarCliente(v => !v)} aria-expanded={mostrarCliente}
-            className="mr-1 flex h-10 max-w-[40%] shrink-0 items-center gap-1.5 rounded-full border border-linea bg-superficie pl-2.5 pr-3 text-[15px] font-semibold text-tinta">
+            className="mr-1 flex h-11 max-w-[30%] sm:max-w-[40%] shrink-0 items-center gap-1.5 rounded-full border border-linea bg-superficie pl-2.5 pr-3 text-[15px] font-semibold text-tinta">
             <UserRound className="size-[18px] shrink-0" strokeWidth={1.75} aria-hidden />
             <span className="truncate">{cliente.es_cliente_generico ? 'Mostrador' : cliente.nombre}</span>
           </button>
@@ -829,21 +855,24 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                     <div className="relative flex-1">
                       <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-tenue" aria-hidden />
                       <Input
-                        value={queryCliente}
+                        disabled={!interactivo}
+                        value={busquedaCliente.texto}
                         aria-label="Buscar cliente"
-                        onChange={async (e) => { setQueryCliente(e.target.value); await buscarClientes(e.target.value) }}
+                        onChange={e => busquedaCliente.cambiar(e.target.value)}
                         placeholder="Nombre, teléfono o documento"
                         className={`${CAMPO} pl-10 text-base`}
                       />
-                      {resultadosCliente.length > 0 && (
+                      {busquedaCliente.aviso && (
+                        <p role="status" className="absolute z-20 mt-1 w-full rounded-xl border border-linea bg-superficie p-3 text-sm text-tinta shadow-lg">{busquedaCliente.aviso}</p>
+                      )}
+                      {busquedaCliente.filas.length > 0 && (
                         <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-linea bg-superficie shadow-xl">
-                          {resultadosCliente.map(c => (
+                          {busquedaCliente.filas.map(c => (
                             <button key={c.id} type="button"
                               className="flex min-h-12 w-full items-center justify-between gap-2 border-b border-linea px-3 text-left last:border-0 hover:bg-velo/5"
                               onClick={() => {
                                 setCliente(c)
-                                setQueryCliente('')
-                                setResultadosCliente([])
+                                busquedaCliente.cambiar('')
                                 setMostrarCliente(false)
                                 if (facturaElectronica && (c as any).email) setEmailFactura((c as any).email)
                               }}
@@ -884,22 +913,26 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                 <div className="relative flex-1">
                   <Search className="pointer-events-none absolute left-3.5 top-1/2 size-[22px] -translate-y-1/2 text-tenue" strokeWidth={1.75} aria-hidden />
                   <Input
-                    value={queryProducto}
+                    disabled={!interactivo}
+                    value={busquedaProducto.texto}
                     aria-label="Buscar producto"
-                    onChange={async e => { setQueryProducto(e.target.value); await buscarProductos(e.target.value) }}
+                    onChange={e => busquedaProducto.cambiar(e.target.value)}
                     placeholder="Producto, medida o código"
                     className="h-[52px] rounded-xl border-linea bg-superficie pl-11 text-[17px] text-tinta placeholder:text-tenue"
                   />
-                  {resultadosProducto.length > 0 && (
-                    <ul className="absolute z-20 mt-1 max-h-[60vh] w-full overflow-y-auto rounded-2xl bg-superficie shadow-2xl">
-                      {resultadosProducto.map(p => {
+                  {busquedaProducto.aviso && (
+                    <p role="status" className="absolute z-20 mt-1 w-full rounded-xl border border-linea bg-superficie p-3 text-sm text-tinta shadow-lg">{busquedaProducto.aviso}</p>
+                  )}
+                  {busquedaProducto.filas.length > 0 && (
+                    <ul className="absolute z-20 mt-2 max-h-[min(54dvh,440px)] w-[calc(100%+60px)] overflow-y-auto overscroll-contain rounded-2xl border border-linea-fuerte bg-superficie shadow-2xl">
+                      {busquedaProducto.filas.map(p => {
                         const sinStock = p.stock_almacen <= 0 && p.stock_bodega <= 0
                         const primero = (p.precios_cantidad ?? []).find(t => t.precio_unitario < p.precio_venta)
                         return (
                           <li key={p.id} className="border-b border-linea last:border-0">
                             {p.vender_por_fraccion ? (
                               <div className="space-y-2 p-3">
-                                <p className="font-semibold text-tinta">{p.nombre}</p>
+                                <p className="font-semibold text-tinta">{p.nombre}{p.unidad_medida && <span className="mt-1 block w-fit rounded-md bg-accion/10 px-2 py-0.5 text-[15px] font-bold text-brand-yellow">{p.unidad_medida}</span>}</p>
                                 <div className="grid grid-cols-2 gap-2">
                                   <button type="button" className="min-h-14 rounded-xl border border-linea px-3 py-2 text-left hover:bg-velo/5" onClick={() => agregarProducto(p, 'completo')}>
                                     <span className="block text-[15px] font-semibold text-tinta">Unidad completa</span>
@@ -914,9 +947,10 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                             ) : (
                               <button type="button" disabled={sinStock} onClick={() => agregarProducto(p, 'completo')}
                                 className="flex min-h-16 w-full items-center gap-3 px-3 py-2 text-left hover:bg-velo/5 disabled:opacity-50">
-                                <MiniaturaProducto url={p.imagen_url} nombre={p.nombre} />
-                                <span className="min-w-0 flex-1">
+                                <MiniaturaProducto url={p.imagen_url} className="size-12" />
+                                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                                   <span className="block font-semibold leading-tight text-tinta">{p.nombre}</span>
+                                  {p.unidad_medida && <span className="mt-1 block w-fit rounded-md bg-accion/10 px-2 py-0.5 text-[15px] font-bold text-brand-yellow">{p.unidad_medida}</span>}
                                   <span className="mt-0.5 flex flex-wrap gap-x-2 text-sm text-suave">
                                     {p.codigo && <span>{p.codigo}</span>}
                                     {p.ubicacion && <span className="inline-flex items-center gap-0.5"><MapPin className="size-3.5" aria-hidden />{p.ubicacion}</span>}
@@ -1017,7 +1051,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                       return (
                         <li key={item.key} className="space-y-2.5 border-b border-linea p-3.5 last:border-0">
                           <div className="flex items-start gap-3">
-                            <MiniaturaProducto url={item.imagen_url} nombre={item.nombre} grande />
+                            <MiniaturaProducto url={item.imagen_url} tam="md" />
                             <div className="min-w-0 flex-1">
                               <p className="text-[17px] font-semibold leading-tight text-tinta">{item.nombre}</p>
                               <p className="mt-0.5 text-sm text-suave">
@@ -1127,9 +1161,9 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                   </ul>
                 </section>
               ) : !mostrarAltaRapida && (
-                <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-linea-fuerte px-6 py-10 text-center">
-                  <ShoppingBasket className="size-12 text-tenue" strokeWidth={1.5} aria-hidden />
-                  <p className="text-[17px] font-semibold text-tinta">Busca el primer producto</p>
+                <div className="flex flex-col items-center gap-2 rounded-2xl bg-superficie px-6 py-8 text-center">
+                  <ShoppingBasket className="mb-2 size-14 rounded-2xl bg-accion/10 p-3 text-accion" strokeWidth={1.5} aria-hidden />
+                  <p className="text-xl font-bold text-tinta">Busca el primer producto</p>
                   <p className="text-[15px] text-suave">Escribe el nombre, la medida o el código. También puedes agregar un servicio.</p>
                 </div>
               )}
@@ -1413,14 +1447,3 @@ const MEDIOS_VENTA: { valor: MedioVenta; nombre: string }[] = [
   { valor: 'credito', nombre: 'Crédito' },
   { valor: 'varios', nombre: 'Varios medios' },
 ]
-
-/** Foto del producto sobre baldosa blanca (en los dos modos), entera y sin recortar */
-function MiniaturaProducto({ url, nombre, grande = false }: { url: string | null; nombre: string; grande?: boolean }) {
-  return (
-    <span className={`flex shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-white ring-1 ring-inset ring-[#12263a]/10 ${grande ? 'size-14' : 'size-12'}`}>
-      {url
-        ? <img src={url} alt="" loading="lazy" className="h-full w-full object-contain p-1" />
-        : <Package className={`${grande ? 'size-7' : 'size-6'} text-brand-blue`} strokeWidth={1.5} aria-label={nombre} />}
-    </span>
-  )
-}

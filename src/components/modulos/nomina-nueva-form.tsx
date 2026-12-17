@@ -123,7 +123,7 @@ export function NominaNuevaForm({ empleados, inicial }: NominaNuevaFormProps) {
           onValueChange={v => v && setEmpleadoId(v)}
           value={empleadoId}
         >
-          <SelectTrigger className="h-12 w-full border-linea-fuerte bg-superficie text-[16px] text-tinta"><SelectValue placeholder="Selecciona empleado" /></SelectTrigger>
+          <SelectTrigger aria-label="Empleado" className="h-12 w-full border-linea-fuerte bg-superficie text-[16px] text-tinta"><SelectValue placeholder="Selecciona empleado" /></SelectTrigger>
           <SelectContent>
             {empleados.map(e => (
               <SelectItem key={e.id} value={e.id}>{e.nombre_completo}</SelectItem>
@@ -262,7 +262,7 @@ export function NominaNuevaForm({ empleados, inicial }: NominaNuevaFormProps) {
           onValueChange={v => v && setMetodoPago(v)}
           value={metodoPago}
         >
-          <SelectTrigger className="h-12 w-full border-linea-fuerte bg-superficie text-[16px] text-tinta"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Método de pago" className="h-12 w-full border-linea-fuerte bg-superficie text-[16px] text-tinta"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="efectivo">Efectivo (caja menor)</SelectItem>
             <SelectItem value="nequi">Nequi</SelectItem>

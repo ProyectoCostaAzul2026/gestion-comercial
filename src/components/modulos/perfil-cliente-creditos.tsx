@@ -237,7 +237,7 @@ function CreditoCard({ credito }: { credito: Credito }) {
                       onValueChange={v => v && setFuentes(prev => prev.map((it, i) => i === idx ? { ...it, fuente: v } : it))}
                       value={f.fuente}
                     >
-                      <SelectTrigger className="h-8 w-32 border-linea bg-superficie text-xs text-tinta"><SelectValue /></SelectTrigger>
+                      <SelectTrigger aria-label="Fuente de pago" className="h-8 w-32 border-linea bg-superficie text-xs text-tinta"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {FUENTES.map(fd => <SelectItem key={fd.value} value={fd.value}>{fd.label}</SelectItem>)}
                       </SelectContent>
@@ -310,7 +310,7 @@ export function PerfilClienteCreditos({ creditos, cliente, negocio }: {
   const recordar = () => {
     if (!cliente) return
     const texto = textoRecordatorioCredito(
-      negocio || 'Ferreléctricos Costa Azul',
+      negocio || 'Ferroeléctricos Costa Azul',
       cliente.nombre,
       activos.map(c => ({ ticket: c.ventas?.numero_ticket ?? null, saldo: Number(c.saldo_pendiente), vence: c.fecha_pago_programada })),
       hoyBogota(),

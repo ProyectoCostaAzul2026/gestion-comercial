@@ -423,7 +423,7 @@ export function GrupoMedidasPanel({
               <Label className={LABEL_CLS}>Categoría</Label>
               <Select value={datos.categoria_id} onValueChange={v => v && setDatos(prev => ({ ...prev, categoria_id: v }))}
                 items={categorias.map(c => ({ value: c.id, label: c.nombre }))}>
-                <SelectTrigger className="w-full border-linea bg-superficie-2 text-tinta">
+                <SelectTrigger aria-label="Categoría" className="w-full border-linea bg-superficie-2 text-tinta">
                   <SelectValue placeholder="Sin cambiar" />
                 </SelectTrigger>
                 <SelectContent>
@@ -460,7 +460,7 @@ export function GrupoMedidasPanel({
               <Label className={LABEL_CLS}>IVA incluido en el costo</Label>
               <Select value={datos.ivaIncluido} onValueChange={v => v && setDatos(prev => ({ ...prev, ivaIncluido: v as typeof prev.ivaIncluido }))}
                 items={OPCIONES_CAMBIO}>
-                <SelectTrigger className="w-full border-linea bg-superficie-2 text-tinta">
+                <SelectTrigger aria-label="IVA incluido" className="w-full border-linea bg-superficie-2 text-tinta">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -479,7 +479,7 @@ export function GrupoMedidasPanel({
                     <Select value={p.proveedor_id}
                       onValueChange={v => v && setProveedoresAAsignar(prev => prev.map(x => x.key === p.key ? { ...x, proveedor_id: v } : x))}
                       items={proveedoresDisponibles.map(pr => ({ value: pr.id, label: pr.nombre }))}>
-                      <SelectTrigger className="w-full border-linea bg-superficie text-tinta">
+                      <SelectTrigger aria-label="Proveedor" className="w-full border-linea bg-superficie text-tinta">
                         <SelectValue placeholder="Selecciona proveedor…" />
                       </SelectTrigger>
                       <SelectContent>

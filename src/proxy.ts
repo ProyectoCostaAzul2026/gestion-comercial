@@ -34,42 +34,39 @@ export async function proxy(request: NextRequest) {
     }
   )
 
+  // Las redirecciones también deben entregar las cookies renovadas o eliminadas.
+  function redirigir(destino: string) {
+    const respuesta = NextResponse.redirect(new URL(destino, request.url))
+    for (const cookie of supabaseResponse.cookies.getAll()) respuesta.cookies.set(cookie)
+    respuesta.headers.set('Cache-Control', 'private, no-store')
+    return respuesta
+  }
+
   const { data: { user } } = await supabase.auth.getUser()
   const { pathname } = request.nextUrl
 
-  if (!user && pathname.startsWith('/dashboard')) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/login'
-    return NextResponse.redirect(url)
-  }
-
-  if (user && pathname === '/login') {
-    const url = request.nextUrl.clone()
-    url.pathname = '/dashboard'
-    return NextResponse.redirect(url)
-  }
+  if (!user && pathname.startsWith('/dashboard')) return redirigir('/login')
+  if (user && pathname === '/login') return redirigir('/dashboard')
 
   if (user && pathname.startsWith('/dashboard')) {
-    const { data: profile } = await supabase
+    const { data: profile, error } = await supabase
       .from('profiles')
       .select('rol, activo')
       .eq('id', user.id)
-      .single()
+      .maybeSingle()
 
-    // Cuenta desactivada: invalidar sesión (spec 4.1.6)
-    if (profile && !profile.activo) {
-      await supabase.auth.signOut()
-      const url = request.nextUrl.clone()
-      url.pathname = '/login'
-      url.searchParams.set('motivo', 'cuenta_desactivada')
-      return NextResponse.redirect(url)
+    // No conceder acceso si falta el perfil o no pudo comprobarse el rol.
+    if (error) return redirigir('/acceso?motivo=consulta')
+    if (!profile) return redirigir('/acceso?motivo=perfil')
+    if (!profile.activo) {
+      const { error: falloSalida } = await supabase.auth.signOut()
+      return redirigir(falloSalida ? '/acceso?motivo=desactivada' : '/login?motivo=cuenta_desactivada')
     }
-
-    // Ruta exclusiva de Admin pero el usuario es empleado (spec 4.2)
-    if (esRutaSoloAdmin(pathname) && profile?.rol !== 'administrador') {
-      const url = request.nextUrl.clone()
-      url.pathname = '/dashboard/ventas'
-      return NextResponse.redirect(url)
+    if (profile.rol !== 'administrador' && profile.rol !== 'empleado') {
+      return redirigir('/acceso?motivo=perfil')
+    }
+    if (esRutaSoloAdmin(pathname) && profile.rol !== 'administrador') {
+      return redirigir('/dashboard/ventas')
     }
   }
 

@@ -26,3 +26,10 @@ export async function traerTodo<T>(
     if ((data?.length ?? 0) < FILAS_POR_PAGINA) return { data: filas, error: null }
   }
 }
+
+/** Un total incompleto puede confundirse con un resultado válido. Delegar el fallo a la pantalla de reintento. */
+export async function traerParaTotal<T>(consulta: Parameters<typeof traerTodo<T>>[0]) {
+  const { data, error } = await traerTodo(consulta)
+  if (error) throw new Error('No fue posible consultar todas las filas para calcular el total.', { cause: error })
+  return { data }
+}

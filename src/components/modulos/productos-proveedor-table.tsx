@@ -156,7 +156,7 @@ export function ProductosProveedorTable({
 
   const enviarWhatsApp = () => {
     if (!pedido.some(p => p.cantidad_pedir > 0)) { toast.error('No hay cantidades por pedir'); return }
-    const texto = textoPedido('Ferreléctricos Costa Azul', pedido.map(p => ({
+    const texto = textoPedido('Ferroeléctricos Costa Azul', pedido.map(p => ({
       codigo: p.referencia_proveedor ?? '', nombre: p.nombre, medida: p.unidad_medida, marca: p.marca, cantidad: p.cantidad_pedir,
     })))
     const enlace = enlaceWhatsApp(proveedorTelefono, texto)

@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import {
   AlertTriangle, Package, Wallet, BarChart3, Truck, BookOpen, Users, PackageX, CalendarClock,
-  AlertCircle, CalendarOff, ClipboardList, ClipboardCheck, DollarSign, ListChecks, ShieldCheck,
+  Receipt, AlertCircle, CalendarOff, ClipboardList, ClipboardCheck, DollarSign, ListChecks, ShieldCheck,
 } from 'lucide-react'
 import { Aviso } from '@/components/ui/aviso'
 import { EnlaceA, ProductoConFoto } from '@/components/ui/producto-miniatura'
@@ -50,14 +50,14 @@ export function DashboardAdmin({ profile, config, fechaHoy, kpisHoy, ultimasVent
   const nominaAlDia = kpisHoy.nominasPagadas >= kpisHoy.empleadosActivos
   const primerNombre = profile.nombre_completo.split(' ')[0]
   const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
-  const TITULO = 'text-lg font-bold text-tinta'
+  const TITULO = 'text-[21px] font-bold leading-tight text-tinta'
   const medios = ['efectivo', 'nequi', 'daviplata', 'tarjeta', 'mixto'].filter(m => (kpisHoy.desglosePago[m] ?? 0) > 0)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-bold leading-tight text-tinta">Hola, {primerNombre}</h1>
+          <h1 className="text-[32px] font-bold leading-tight text-tinta">Hola, {primerNombre}</h1>
           <p className="truncate text-[15px] text-suave first-letter:uppercase">{/^\d{4}-\d{2}-\d{2}$/.test(fechaHoy) ? fechaLarga(fechaHoy) : fechaHoy}</p>
         </div>
         {profile.foto_url && (
@@ -66,10 +66,10 @@ export function DashboardAdmin({ profile, config, fechaHoy, kpisHoy, ultimasVent
         )}
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div className="space-y-5">
           {/* Lo vendido hoy */}
-          <section className="rounded-[18px] bg-superficie p-5">
+          <section className="resumen-ventas">
             <p className="text-[15px] font-semibold text-suave">Vendido hoy</p>
             <p className="cifra text-[52px] font-bold leading-none text-tinta">{fmt(kpisHoy.totalVentas)}</p>
             <p className="mt-1 text-[15px] text-suave">
@@ -88,24 +88,24 @@ export function DashboardAdmin({ profile, config, fechaHoy, kpisHoy, ultimasVent
             )}
           </section>
 
-          <div className="grid grid-cols-2 gap-3">
-            <Link href="/dashboard/empleados/nomina" className="rounded-[14px] bg-superficie p-4 hover:bg-superficie-2">
+          <div className="saldos grid grid-cols-2 gap-3">
+            <Link href="/dashboard/empleados/nomina" className="rounded-[14px] bg-superficie px-3.5 py-3 hover:bg-superficie-2">
               <p className="text-sm text-suave">Nómina de hoy</p>
-              <p className={`cifra text-[28px] font-bold leading-tight ${nominaAlDia ? 'text-entra' : 'text-tinta'}`}>
+              <p className={`cifra text-[32px] font-bold leading-tight ${nominaAlDia ? 'text-entra' : 'text-tinta'}`}>
                 {kpisHoy.nominasPagadas} de {kpisHoy.empleadosActivos}
               </p>
               <p className="text-sm text-suave">{nominaAlDia ? 'Pagada' : 'Falta pagar'}</p>
             </Link>
-            <Link href="/dashboard/caja" className="rounded-[14px] bg-superficie p-4 hover:bg-superficie-2">
+            <Link href="/dashboard/caja" className="rounded-[14px] bg-superficie px-3.5 py-3 hover:bg-superficie-2">
               <p className="text-sm text-suave">Caja mayor</p>
-              <p className="cifra text-[28px] font-bold leading-tight text-tinta">{fmt(kpisHoy.cajaMayor)}</p>
+              <p className="cifra text-[32px] font-bold leading-tight text-tinta">{fmt(kpisHoy.cajaMayor)}</p>
               <p className="text-sm text-suave">Saldo actual</p>
             </Link>
           </div>
 
           {/* Accesos */}
           <section className="space-y-2.5">
-            <h2 className={TITULO}>Ir a</h2>
+            <h2 className={TITULO}>Accesos rápidos</h2>
             <div className="rejilla-3 sm:grid-cols-5">
               {[
                 { href: '/dashboard/caja', icon: Wallet, label: 'Caja' },
@@ -120,8 +120,8 @@ export function DashboardAdmin({ profile, config, fechaHoy, kpisHoy, ultimasVent
                 { href: '/dashboard/bitacora', icon: ShieldCheck, label: 'Bitácora' },
               ].map(({ href, icon: Icon, label }) => (
                 <Link key={href} href={href}
-                  className="flex h-20 flex-col items-center justify-center gap-1.5 rounded-[14px] bg-superficie px-1 text-center text-sm font-semibold leading-tight text-tinta hover:bg-superficie-2">
-                  <Icon className="size-6 text-enlace" strokeWidth={1.75} aria-hidden />
+                  className="acceso-modulo">
+                  <Icon className="size-6" strokeWidth={1.75} aria-hidden />
                   {label}
                 </Link>
               ))}
@@ -129,7 +129,7 @@ export function DashboardAdmin({ profile, config, fechaHoy, kpisHoy, ultimasVent
           </section>
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-5">
           {/* Avisos */}
           {(alertas.permisos.length + alertas.porCompletar.length + alertas.productosAgotados.length
             + alertas.facturasPendientes.length + alertas.pagosProgramados.length) > 0 && (
@@ -172,7 +172,7 @@ export function DashboardAdmin({ profile, config, fechaHoy, kpisHoy, ultimasVent
                   titulo={`${plural(alertas.facturasPendientes.length, 'factura vence pronto', 'facturas vencen pronto')}`}>
                   <ul className="space-y-0.5">
                     {alertas.facturasPendientes.map((f: any) => (
-                      <li key={f.id} className="flex justify-between gap-2">
+                      <li key={f.id} className="flex flex-wrap justify-between gap-2">
                         <span><EnlaceA href={f.proveedores?.id ? `/dashboard/proveedores/${f.proveedores.id}` : null}>{f.proveedores?.nombre}</EnlaceA>, vence {fechaLarga(f.fecha_vencimiento)}</span>
                         <span className="cifra text-base font-bold text-tinta">{fmt(f.saldo_pendiente)}</span>
                       </li>
@@ -185,7 +185,7 @@ export function DashboardAdmin({ profile, config, fechaHoy, kpisHoy, ultimasVent
                   titulo={`${plural(alertas.pagosProgramados.length, 'pago programado', 'pagos programados')} a proveedores`}>
                   <ul className="space-y-0.5">
                     {alertas.pagosProgramados.map((p: any) => (
-                      <li key={p.id} className="flex justify-between gap-2">
+                      <li key={p.id} className="flex flex-wrap justify-between gap-2">
                         <span><EnlaceA href={p.facturas_proveedor?.proveedores?.id ? `/dashboard/proveedores/${p.facturas_proveedor.proveedores.id}` : null}>{p.facturas_proveedor?.proveedores?.nombre ?? 'Proveedor'}</EnlaceA>, {fechaLarga(p.fecha_programada)}</span>
                         <span className="cifra text-base font-bold text-tinta">{fmt(p.monto)}</span>
                       </li>
@@ -198,7 +198,7 @@ export function DashboardAdmin({ profile, config, fechaHoy, kpisHoy, ultimasVent
 
           {/* Últimas ventas */}
           <section className="space-y-2.5">
-            <div className="flex items-baseline justify-between">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className={TITULO}>Últimas ventas de hoy</h2>
               <Link href="/dashboard/ventas" className="text-[15px] font-semibold text-enlace">Ver todas</Link>
             </div>
@@ -206,6 +206,7 @@ export function DashboardAdmin({ profile, config, fechaHoy, kpisHoy, ultimasVent
               {ultimasVentas.map((v: any) => (
                 <li key={v.id} className="border-b border-linea last:border-0">
                   <Link href={`/dashboard/ventas/${v.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-velo/5">
+                    <Receipt className="size-5 shrink-0 text-enlace" aria-hidden />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[15px] font-semibold text-tinta">{v.clientes?.nombre ?? 'Mostrador'}</p>
                       <p className="truncate text-sm text-suave">Ticket {v.numero_ticket}, {v.hora?.slice(0, 5)}{v.profiles?.nombre_completo ? `, ${v.profiles.nombre_completo.split(' ')[0]}` : ''}</p>

@@ -49,13 +49,13 @@ function ListaMenu({ items, pathname, onNavegar, onSalir, lateral = false }: {
   lateral?: boolean
 }) {
   return (
-    <nav className="flex-1 overflow-y-auto px-3 py-2">
+    <nav aria-label="Módulos" className="menu-modulos flex-1 overflow-y-auto overscroll-contain px-3 py-2">
       {GRUPOS_NAV.map(grupo => {
         const delGrupo = items.filter(i => i.grupo === grupo)
         if (delGrupo.length === 0) return null
         return (
           <div key={grupo} className="mb-2">
-            <p className={`px-3 pb-1 pt-2 text-[13px] font-semibold ${lateral ? 'text-sidebar-foreground/75' : 'text-tenue'}`}>{grupo}</p>
+            <p className={`px-3 pb-1 pt-2 text-[13px] font-bold tracking-wide ${lateral ? 'text-sidebar-foreground' : 'text-tenue'}`}>{grupo}</p>
             {delGrupo.map(item => {
               const Icon = iconMap[item.icon]
               // "Nueva venta" tiene su propio botón: Ventas no se marca mientras se vende
@@ -72,7 +72,7 @@ function ListaMenu({ items, pathname, onNavegar, onSalir, lateral = false }: {
                       : active ? 'bg-accion/12 font-bold text-tinta' : 'font-medium text-suave hover:bg-velo/5 hover:text-tinta active:bg-velo/10'
                   }`}
                 >
-                  {Icon && <Icon size={20} strokeWidth={1.75} className={`shrink-0 ${active && !lateral ? 'text-brand-yellow' : ''}`} />}
+                  {Icon && <Icon size={20} strokeWidth={1.75} className={`shrink-0 ${active && lateral ? 'text-letrero' : active ? 'text-brand-yellow' : ''}`} />}
                   <span className="flex-1">{item.label}</span>
                 </Link>
               )
@@ -97,7 +97,7 @@ function Letrero({ className = '' }: { className?: string }) {
   return (
     <span className={`block rounded-md bg-letrero px-1.5 py-1 ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo-costa-azul.webp" alt="Ferreléctricos Costa Azul" width={1200} height={400} className="h-auto w-full" />
+      <img src="/logo-costa-azul.webp" alt="Ferroeléctricos Costa Azul" width={1200} height={400} className="h-auto w-full" />
     </span>
   )
 }
@@ -186,12 +186,13 @@ export default function NavigationShell({
 
   return (
     <div className="min-h-dvh bg-fondo font-sans text-tinta">
+      <a href="#contenido" className="saltar-contenido">Saltar al contenido</a>
       <Suspense fallback={null}><BarraProgreso /></Suspense>
 
       {/* ── MENÚ LATERAL FIJO (PC): tinta oscura en los dos modos, con el letrero arriba ── */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-sidebar lg:flex print:hidden">
-        <Link href="/dashboard" aria-label="Ir al inicio" className="mx-3 mt-4"><Letrero /></Link>
-        <div className="px-3 pt-4">
+        <Link href="/dashboard" aria-label="Ir al inicio" className="mx-auto mt-4 w-44"><Letrero /></Link>
+        <div className="px-3 pt-3">
           <Link href={RUTA_VENDER}
             className="flex h-12 items-center justify-center gap-2 rounded-xl bg-letrero text-[17px] font-bold text-tinta-fija hover:brightness-105">
             <Plus size={20} strokeWidth={2.5} /> Vender
@@ -200,12 +201,12 @@ export default function NavigationShell({
         <ListaMenu items={visibleItems} pathname={pathname} onSalir={handleLogout} lateral />
         <div className="mx-3 border-t border-white/10 px-1 py-3">
           <Persona foto={fotoUrl} nombre={nombre} rol={rol} lateral />
-          <p className="mt-2 px-1 text-xs italic text-sidebar-foreground/70">By: Luis Ortiz</p>
+          <p className="mt-2 px-1 text-xs italic text-sidebar-foreground">By: Luis Ortiz</p>
         </div>
       </aside>
 
       {/* ── BARRA SUPERIOR (celular) ── */}
-      {!tarea && <header className="sticky top-0 z-30 flex h-14 items-center gap-2.5 border-b border-linea bg-superficie px-4 pt-[env(safe-area-inset-top)] lg:hidden print:hidden"
+      {!tarea && <header className="barra-gestion sticky top-0 z-30 flex h-14 items-center gap-2.5 border-b border-linea bg-superficie px-4 pt-[env(safe-area-inset-top)] lg:hidden print:hidden"
         style={{ height: 'calc(3.5rem + env(safe-area-inset-top))' }}>
         <Link href="/dashboard" aria-label="Ir al inicio" className="shrink-0 overflow-hidden rounded-[9px]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -213,7 +214,7 @@ export default function NavigationShell({
         </Link>
         <div className="min-w-0 flex-1">
           <p className="truncate text-lg font-bold leading-tight text-tinta">
-            {moduloActual?.label ?? 'Costa Azul'}
+            {moduloActual?.label ?? 'Costa Azul Gestión'}
           </p>
         </div>
         <InsigniaRol rol={rol} corta />
@@ -223,16 +224,16 @@ export default function NavigationShell({
       {tarea && <div aria-hidden className="fixed inset-x-0 top-0 z-40 h-[env(safe-area-inset-top)] bg-fondo lg:hidden" />}
 
       {/* ── CONTENIDO ── */}
-      <main style={{ '--alto-barra': tarea ? '0px' : '3.5rem', '--abajo-nav': tarea ? '0px' : 'calc(4.25rem + env(safe-area-inset-bottom))' } as React.CSSProperties}
+      <main id="contenido" tabIndex={-1} style={{ '--alto-barra': tarea ? '0px' : '3.5rem', '--abajo-nav': tarea ? '0px' : 'calc(4.25rem + env(safe-area-inset-bottom))' } as React.CSSProperties}
         className={`p-4 md:p-6 lg:ml-64 lg:pb-6 print:m-0 print:p-0 ${tarea ? 'pb-6 pt-[calc(1rem+env(safe-area-inset-top))] md:pt-[calc(1.5rem+env(safe-area-inset-top))] lg:pt-6' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]'}`}>
-        <div className="mx-auto w-full max-w-7xl">{children}</div>
+        <div className="contenido-gestion mx-auto w-full max-w-7xl">{children}</div>
         <VigilanteVentas usuarioId={usuarioId} />
       </main>
 
       {/* ── BARRA INFERIOR (celular): cuatro destinos y Vender en amarillo al centro; se oculta en las tareas ── */}
       {!tarea && (
         <nav aria-label="Navegación principal"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-superficie/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden print:hidden">
+          className="pestanas-gestion fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-superficie/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden print:hidden">
           <div className="mx-auto flex h-[68px] max-w-xl items-stretch">
             {pestañas.slice(0, 2).map(pestaña)}
             <Link href={RUTA_VENDER} aria-current={pathname === RUTA_VENDER ? 'page' : undefined}
@@ -243,7 +244,7 @@ export default function NavigationShell({
               <span className="-mt-0.5 leading-none">Vender</span>
             </Link>
             {pestañas.slice(2).map(pestaña)}
-            <button type="button" onClick={() => setDrawerOpen(true)} aria-expanded={drawerOpen} aria-label="Abrir el menú completo"
+            <button type="button" onClick={() => setDrawerOpen(true)} aria-expanded={drawerOpen} aria-label="Más, abrir el menú completo"
               className={`flex flex-1 flex-col items-center justify-center gap-1 text-[13px] transition-colors active:bg-velo/5 ${!enPestaña || drawerOpen ? 'font-bold text-brand-yellow' : 'font-medium text-suave'}`}>
               <Menu size={24} strokeWidth={!enPestaña ? 2.25 : 1.75} />
               Más
@@ -274,7 +275,7 @@ export default function NavigationShell({
         <div className="flex items-center gap-3 border-b border-linea px-4 py-3">
           <Persona foto={fotoUrl} nombre={nombre} rol={rol} onNavegar={cerrar} />
           <button onClick={cerrar} aria-label="Cerrar menú"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-steel-300 transition-colors active:bg-velo/10">
+            className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-superficie-2 text-tinta transition-colors active:bg-velo/10">
             <X size={20} />
           </button>
         </div>
