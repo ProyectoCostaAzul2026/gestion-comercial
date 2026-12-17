@@ -291,7 +291,7 @@ function Banners({ configId, guardados }: { configId: string | null; guardados: 
 
   return (
     <Seccion id="banners-titulo" icono={ImageIcon} titulo="Banners de la portada"
-      ayuda={`Imágenes grandes que se pasan solas al entrar a la tienda, en este orden. Hasta ${LIMITES.banners}. Lo mejor es una foto horizontal.`}>
+      ayuda={`Imágenes grandes que se pasan deslizando al entrar a la tienda, en este orden. Hasta ${LIMITES.banners}. Lo mejor es una foto horizontal.`}>
       {lista.length === 0 && (
         <p className="rounded-xl border border-dashed border-linea px-3 py-4 text-center text-sm text-suave">
           No hay banners. Sin banners, la portada se ve como hoy.
