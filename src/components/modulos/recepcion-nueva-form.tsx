@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { toast } from '@/lib/avisos'
-import { Plus, X } from 'lucide-react'
+import { FileUp, Plus, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,15 +12,18 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { INPUT_CLS, LABEL_CLS } from './producto-form'
 import { useNavegacion } from '@/lib/navegacion'
+import { RecepcionImportarFactura, type ProveedorImportar } from './recepcion-importar-factura'
 
 /**
  * Abre una recepción (crear_recepcion): crea la factura del proveedor, como "Nueva factura" en Proveedores, y la deja
- * lista para transcribir y contar. Solo administrador.
+ * lista para transcribir y contar. También se puede abrir desde la factura electrónica (XML o ZIP), que trae los
+ * renglones ya escritos. Solo administrador.
  */
-export function RecepcionNuevaForm({ proveedores, hoy }: { proveedores: { id: string; nombre: string }[]; hoy: string }) {
+export function RecepcionNuevaForm({ proveedores, hoy }: { proveedores: ProveedorImportar[]; hoy: string }) {
   const supabase = useMemo(() => createClient(), [])
   const { reemplazar } = useNavegacion()
   const [abierto, setAbierto] = useState(false)
+  const [importando, setImportando] = useState(false)
   const [proveedorId, setProveedorId] = useState('')
   const [numero, setNumero] = useState('')
   const [fecha, setFecha] = useState(hoy)
@@ -51,11 +54,18 @@ export function RecepcionNuevaForm({ proveedores, hoy }: { proveedores: { id: st
     reemplazar(`/dashboard/recepcion/${data}`)
   }
 
+  if (importando) return <RecepcionImportarFactura proveedores={proveedores} onCerrar={() => setImportando(false)} />
+
   if (!abierto) {
     return (
-      <Button type="button" onClick={() => setAbierto(true)} className="h-11 bg-brand-yellow font-bold text-steel-900 hover:bg-brand-yellow hover:brightness-105">
-        <Plus className="mr-1 h-4 w-4" />Nueva recepción
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" onClick={() => setAbierto(true)} className="h-11 bg-brand-yellow font-bold text-steel-900 hover:bg-brand-yellow hover:brightness-105">
+          <Plus className="mr-1 h-4 w-4" />Nueva recepción
+        </Button>
+        <Button type="button" variant="outline" onClick={() => setImportando(true)} className="h-11 border-linea bg-superficie-2 font-semibold text-tinta hover:bg-velo/5 hover:text-tinta">
+          <FileUp className="mr-1 h-4 w-4" />Desde factura electrónica
+        </Button>
+      </div>
     )
   }
 

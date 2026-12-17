@@ -49,6 +49,15 @@ Lista viva de lo que falta. Se actualiza al cerrar cada tarea. Última revisión
 - Las ventas en curso no apartan stock: se valida al registrar, como siempre.
 - Imágenes: unos 1190 grupos sin foto específica y 458 productos sin imagen; algunas fotos son de productos equivalentes.
 - Recepción de mercancía: repartir fletes y descuentos en el costo de los renglones. (Adjuntar la foto o el PDF de la factura: hecho el 17-dic, `sql/recepcion_adjuntos_factura.sql`.)
+- **Recepción desde factura electrónica** (2026-12-17, `sql/recepcion_factura_electronica.sql`): el XML o el ZIP de la
+  DIAN se lee gratis en el navegador y abre la recepción con los renglones, el proveedor por el NIT y los productos por
+  la referencia, el código o el nombre. Falta aplicar la migración en la base real.
+- **Lectura de facturas con IA (fotos y PDF escaneados): pre implementada y detenida** porque es un servicio de pago.
+  Están listas la petición (`src/lib/factura-ia.ts`: modelo, instrucciones y esquema de la respuesta) y la validación
+  (`facturaDesdeIa`, que entrega lo mismo que el lector del XML). La ruta `/dashboard/recepcion/factura-ia` responde
+  siempre "no disponible todavía". Para activarla: crear una cuenta en la consola de Anthropic con medio de pago,
+  guardar la clave como variable de entorno del servidor en Vercel (nunca en el repositorio), instalar
+  `@anthropic-ai/sdk`, poner la llamada en la ruta (comentario "Corte") y cambiar `estadoFacturaIa()`. Decisión del dueño.
 - Reportes en celular: hecho el 17-dic, en el celular se ve una sección a la vez con botones arriba; "Todo" muestra el reporte completo.
 - La búsqueda del inventario filtra en el navegador (bien con ~3300 productos; pasar al servidor si crece).
 - `pg_trgm` sigue en el esquema `public` (moverla puede romper `buscar_productos`).
