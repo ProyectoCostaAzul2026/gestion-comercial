@@ -4,6 +4,7 @@ import { VentasParalelas } from '@/components/modulos/ventas-paralelas'
 import { COLUMNAS_VENTA_EN_CURSO, type VentaEnCurso } from '@/lib/ventas-en-curso'
 import { CAMPOS_PEDIDO_WEB, ESTADOS_PARA_VENDER, type PedidoWeb } from '@/lib/pedidos-web'
 import type { PedidoParaVender } from '@/components/modulos/ventas-paralelas'
+import { CAMPOS_PRODUCTO_VENTA } from '@/lib/campos-venta'
 
 export default async function NuevaVentaPage({ searchParams }: { searchParams: Promise<{ venta?: string; pedido?: string }> }) {
   const { venta, pedido } = await searchParams
@@ -66,9 +67,6 @@ export default async function NuevaVentaPage({ searchParams }: { searchParams: P
     />
   )
 }
-
-const CAMPOS_PRODUCTO_VENTA =
-  'id, nombre, codigo, precio_venta, stock_almacen, stock_bodega, ubicacion, vender_por_fraccion, medida_venta, cantidad_total_unidad, cantidad_minima_venta, precio_por_unidad_medida, remanente_fraccion, tiene_iva, iva_incluido, porcentaje_iva, imagen_url, peso_unitario_g, precios_cantidad(cantidad_minima, precio_unitario)'
 
 async function cargarPedido(supabase: Awaited<ReturnType<typeof createClient>>, id: string): Promise<PedidoParaVender | null> {
   const { data } = await supabase.from('pedidos_web').select(CAMPOS_PEDIDO_WEB).eq('id', id).maybeSingle()

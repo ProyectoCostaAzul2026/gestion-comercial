@@ -6,6 +6,8 @@ import { calcularIvaUnitario } from '@/lib/precio-utils'
 import { precioConCantidad, type TramoPrecio } from '@/lib/precios-cantidad'
 import { leerPromocion, precioBase, promocionTerminada, textoHasta, type PromocionVigente } from '@/lib/promociones-precio'
 import { baseConEspecial, leerEspecial, type ListaAplicada, type PrecioEspecial } from '@/lib/listas-precios'
+import { planKit } from '@/lib/kits'
+import { CAMPOS_PRODUCTO_VENTA } from '@/lib/campos-venta'
 import { AvisoPrecioCantidad } from './precios-cantidad'
 import { toast } from '@/lib/avisos'
 import { Button } from '@/components/ui/button'
@@ -16,7 +18,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import {
   Search, Plus, Minus, Trash2, AlertTriangle, ArrowRightLeft, MapPin, Wrench, Check, ChevronDown, ChevronLeft,
-  ChevronRight, Percent, PackagePlus, ShoppingBasket, UserRound,
+  ChevronRight, Percent, PackagePlus, ShoppingBasket, UserRound, Boxes,
 } from 'lucide-react'
 import { MedioPagoIcono } from '@/components/ui/medio-pago-icono'
 import { AyudaPesoVenta } from './peso-por-unidad'
@@ -58,6 +60,15 @@ interface ProductoSearch {
   precios_cantidad?: TramoPrecio[] | null
   /** Promoción vigente (buscar_productos o promociones_vigentes): su precio es la base de la venta por unidades */
   promocion?: PromocionVigente | null
+}
+
+/** Marca de tiempo para las claves de las líneas de un kit (fuera del componente: el compilador de React no la toma por render) */
+const selloKit = () => Date.now()
+
+interface KitVenta {
+  id: string
+  nombre: string
+  componentes: { producto_id: string; cantidad: number }[]
 }
 
 interface ServicioSearch {
@@ -421,6 +432,10 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
   const [paso, setPaso] = useState<'venta' | 'cobro'>(inicial?.paso ?? 'venta')
   const [mostrarCliente, setMostrarCliente] = useState(false)
   const [mostrarServicios, setMostrarServicios] = useState(false)
+  const [mostrarKits, setMostrarKits] = useState(false)
+  // Kits activos (null: todavía no se han leído); se leen la primera vez que se abre el panel
+  const [kits, setKits] = useState<KitVenta[] | null>(null)
+  const [agregandoKit, setAgregandoKit] = useState<string | null>(null)
   const busquedaProducto = useBusquedaVenta<ProductoSearch>('buscar_productos')
   const [mostrarAltaRapida, setMostrarAltaRapida] = useState(false)
   const [altaRapida, setAltaRapida] = useState({ nombre: '', precio: 0, margen: 30 })
@@ -646,6 +661,71 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
     setMostrarAltaRapida(false)
     setAltaRapida({ nombre: '', precio: 0, margen: 30 })
     toast.success('Producto creado y agregado al carrito. Queda en Inventario › Por completar.')
+  }
+
+  const abrirKits = async () => {
+    const abrir = !mostrarKits
+    setMostrarKits(abrir)
+    if (!abrir || kits) return
+    const { data, error } = await supabase.from('kits')
+      .select('id, nombre, kit_productos(cantidad, orden, producto_id)')
+      .eq('activo', true).order('orden').order('nombre')
+    if (error) { setKits([]); toast.error('No se pudieron leer los kits', { description: error.message }); return }
+    setKits((data ?? []).map(k => ({
+      id: k.id, nombre: k.nombre,
+      componentes: [...(k.kit_productos ?? [])].sort((a, b) => a.orden - b.orden).map(c => ({ producto_id: c.producto_id, cantidad: c.cantidad })),
+    })))
+  }
+
+  // Un kit entra completo o no entra: cada producto como línea normal por unidades, con su precio de hoy (promoción,
+  // precio por cantidad y lista del cliente, igual que si se agregara uno por uno). Si algo no alcanza, no agrega nada.
+  const agregarKit = async (kit: KitVenta) => {
+    if (agregandoKit) return
+    setAgregandoKit(kit.id)
+    const ids = kit.componentes.map(c => c.producto_id)
+    const [{ data: productos, error }, { data: promociones }] = await Promise.all([
+      supabase.from('productos').select(`${CAMPOS_PRODUCTO_VENTA}, activo`).in('id', ids),
+      supabase.rpc('promociones_vigentes', { p_productos: ids }),
+    ])
+    setAgregandoKit(null)
+    if (error) { toast.error('No se pudo agregar el kit', { description: error.message }); return }
+    const promocionDe = new Map((promociones ?? []).map(f => [f.producto_id, f.promocion]))
+    const porId = new Map((productos ?? []).map(pr => {
+      const { precios_cantidad, activo, ...resto } = pr as unknown as ProductoSearch & { activo: boolean; precios_cantidad: TramoPrecio[] | null }
+      return [resto.id, {
+        activo,
+        producto: {
+          ...resto,
+          precios_cantidad: [...(precios_cantidad ?? [])].sort((a, b) => a.cantidad_minima - b.cantidad_minima),
+          promocion: (promocionDe.get(resto.id) ?? null) as PromocionVigente | null,
+        } as ProductoSearch,
+      }]
+    }))
+    const enCarrito = new Map(carrito.filter(i => !i.es_fraccionado).map(i => [i.producto_id, i.cantidad]))
+    const plan = planKit(kit.componentes.map(c => {
+      const leido = porId.get(c.producto_id)
+      return {
+        producto_id: c.producto_id, cantidad: c.cantidad, nombre: leido?.producto.nombre ?? 'Un producto que ya no existe',
+        activo: !!leido?.activo, stock_almacen: leido?.producto.stock_almacen ?? 0, stock_bodega: leido?.producto.stock_bodega ?? 0,
+      }
+    }), enCarrito)
+    if (plan.faltantes.length > 0) {
+      toast.error(`No se agregó "${kit.nombre}"`, { description: plan.faltantes.join(' · ') })
+      return
+    }
+    const sello = selloKit()
+    setCarrito(prev => {
+      let nuevo = prev
+      kit.componentes.forEach((c, i) => {
+        const p = porId.get(c.producto_id)!.producto
+        const idx = nuevo.findIndex(it => it.producto_id === c.producto_id && !it.es_fraccionado)
+        nuevo = idx >= 0
+          ? nuevo.map((it, j) => j === idx ? conCantidad(it, it.cantidad + c.cantidad) : it)
+          : [...nuevo, conCantidad({ ...nuevaLinea(p, 'completo'), key: `${p.id}-kit-${sello}-${i}` }, c.cantidad)]
+      })
+      return nuevo
+    })
+    toast.success(`Kit "${kit.nombre}" agregado`, { description: 'Cada producto queda en su línea con su precio de hoy.' })
   }
 
   const agregarServicio = (s: ServicioSearch) => {
@@ -1324,6 +1404,9 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                 <button type="button" className={BOTON_LINEA} aria-expanded={mostrarServicios} onClick={() => setMostrarServicios(v => !v)}>
                   <Wrench className="size-[18px]" strokeWidth={1.75} aria-hidden />Servicio
                 </button>
+                <button type="button" className={BOTON_LINEA} aria-expanded={mostrarKits} onClick={abrirKits}>
+                  <Boxes className="size-[18px]" strokeWidth={1.75} aria-hidden />Kit
+                </button>
                 <button type="button" className={`${BOTON_LINEA} ${descuentoHabilitado ? 'border-solid border-accion bg-accion/10' : ''}`} aria-pressed={descuentoHabilitado}
                   onClick={() => {
                     const v = !descuentoHabilitado
@@ -1368,6 +1451,25 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                       <Button type="button" className="h-11 bg-accion font-bold text-sobre-accion" onClick={guardarNuevoServicio} disabled={guardandoServicio}>
                         {guardandoServicio ? 'Guardando…' : 'Guardar y agregar'}
                       </Button>
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {mostrarKits && (
+                <section className="space-y-3 rounded-2xl bg-superficie p-4">
+                  <h2 className="text-lg font-bold text-tinta">Agregar kit</h2>
+                  {kits === null && <p className="text-[15px] text-suave">Cargando kits…</p>}
+                  {kits?.length === 0 && <p className="text-[15px] text-suave">No hay kits activos. Un administrador los crea en Kits.</p>}
+                  {kits && kits.length > 0 && (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {kits.map(k => (
+                        <button key={k.id} type="button" onClick={() => agregarKit(k)} disabled={!!agregandoKit}
+                          className="flex min-h-12 items-center justify-between gap-2 rounded-xl border border-linea px-3 text-left hover:bg-velo/5 disabled:opacity-60">
+                          <span className="font-semibold text-tinta">{k.nombre}</span>
+                          <span className="text-sm text-suave">{agregandoKit === k.id ? 'Agregando…' : `${k.componentes.length} productos`}</span>
+                        </button>
+                      ))}
                     </div>
                   )}
                 </section>

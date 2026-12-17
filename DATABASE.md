@@ -267,6 +267,34 @@ La lista de cada cliente (como mucho una). Solo la escribe `asignar_lista_client
 | asignado_por | uuid | YES | — | FK → profiles (on delete set null) |
 | asignado_en | timestamptz | NO | now() |
 
+### `kits`
+Productos que se venden juntos (nota 32). Los leen todos los usuarios con sesión y solo los escriben `guardar_kit` y
+`eliminar_kit` (administrador). No tienen precio ni descuento propio.
+
+| Columna | Tipo | Nullable | Default |
+|---|---|---|---|
+| id | uuid | NO | gen_random_uuid() |
+| nombre | text | NO | — | 1 a 80 letras |
+| slug | text | NO | — | Único. Dirección en la tienda, sale del nombre (con `-2`, `-3` si se repite) |
+| descripcion | text | YES | — | Máximo 1000 letras; se ve en la tienda |
+| imagen_url | text | YES | — | Solo `https://`, máximo 500 |
+| activo | boolean | NO | true | Pausado no aparece en caja ni en la tienda |
+| publicado_web | boolean | NO | false | Se copia a `web.kits` |
+| orden | integer | NO | 0 |
+| creado_por | uuid | YES | — | FK → profiles (on delete set null) |
+| created_at | timestamptz | NO | now() |
+| updated_at | timestamptz | NO | now() |
+
+### `kit_productos`
+| Columna | Tipo | Nullable | Default |
+|---|---|---|---|
+| kit_id | uuid | NO | — | FK → kits (on delete cascade) |
+| producto_id | uuid | NO | — | FK → productos (on delete cascade) |
+| cantidad | integer | NO | — | 1 a 999 unidades |
+| orden | integer | NO | 0 |
+
+PK (`kit_id`, `producto_id`); índice por `producto_id`.
+
 ---
 
 ### `unidades_medida`
@@ -1127,6 +1155,8 @@ servicios ─────────────────────── 
 | `guardar_lista_precios(p_id, p_nombre, p_descuento_pct, p_activa, p_notas, p_productos)` | Solo administrador. Crea o actualiza una lista y sus precios propios `[{ producto_id, precio }]` (hasta 2000, sin repetir). Cada precio debe ser menor que el normal y no bajo el costo con IVA. Pide porcentaje o al menos un producto. `SECURITY DEFINER`. Devuelve el id |
 | `eliminar_lista_precios(p_id)` | Solo administrador. Si ya se cobró en alguna venta la pausa y le quita sus clientes (`'desactivada'`); si no, la borra (`'eliminada'`). `SECURITY DEFINER` |
 | `asignar_lista_cliente(p_cliente_id, p_lista_id)` | Solo administrador. Le pone una lista activa a un cliente (reemplaza la que tenía) o se la quita con `p_lista_id` null. El cliente general no puede tener lista. `SECURITY DEFINER` |
+| `guardar_kit(p_id, p_nombre, p_descripcion, p_imagen_url, p_activo, p_publicado_web, p_orden, p_productos)` | Solo administrador. Crea o actualiza un kit y sus productos `[{ producto_id, cantidad }]` (1 a 30, sin repetir, cantidad entera de 1 a 999; el orden de la lista es el del kit). Un kit activo no puede llevar productos desactivados; uno pausado sí. La dirección se rehace solo si cambia el nombre. `SECURITY DEFINER`. Devuelve el id |
+| `eliminar_kit(p_id)` | Solo administrador. Borra el kit y sus productos; las ventas hechas con él no cambian. `SECURITY DEFINER` |
 | `guardar_precios_cantidad(p_productos, p_origen?)` | Solo administrador. Reemplaza los precios por cantidad de uno o varios productos en una sola transacción: `p_productos` = `[{ producto_id, tramos: [{ cantidad_minima, precio_unitario }] }]` (una lista vacía los quita). Valida las reglas de Notas importantes (Precios por cantidad); si un producto no cumple, no guarda ninguno. Deja cada cambio en `historial_precios` (campo `precio_cantidad`, origen `p_origen`: `producto` por defecto o `grupo`). `SECURITY DEFINER`. Devuelve cuántos productos guardó |
 
 > **Permisos de las RPC:** ninguna función de negocio se puede ejecutar sin sesión (se revocó `EXECUTE` a `public` y `anon`).
@@ -1360,10 +1390,18 @@ pide a la tienda que mire la tabla: `net.http_post` sin datos a la dirección de
 (si no existe, solo marca la hora). La tienda (`/api/catalogo-cambio`) lee la tabla con la clave pública y borra su
 copia guardada de esa etiqueta. Si el aviso falla, la escritura sigue y la tienda vuelve a leer en máximo 5 minutos.
 
+### `web.kits`
+Una fila por kit activo y publicado cuyos productos estén todos activos (nota 32). Clave `kit_id`. Columnas: `slug`
+(único), `nombre`, `descripcion`, `imagen_url`, `componentes` (jsonb `[{"producto_id", "cantidad"}]` en el orden del kit),
+`orden`, `actualizado_en`. Sin precios: la tienda toma los de `web.catalogo` y oculta el kit si falta alguno.
+La llenan `web_copia.refrescar_kit` y los disparadores de `kits`, `kit_productos` y `productos.activo`; sus cambios
+marcan la etiqueta `catalogo` en `web.cambios_catalogo`.
+
 ### Permisos
-`anon` y `authenticated`: USAGE del esquema y SELECT de `catalogo`, `negocio` y `cambios_catalogo` (RLS con política de lectura
-`using (true)`). Nadie escribe salvo las funciones de `web_copia` (dueño postgres). Las excepciones son `web.pedidos` y
-`web.busquedas`: `anon` solo puede insertar, y un trigger se lleva el dato (ver abajo). `sql/web_prueba_fuga.sql` revisa que siga así.
+`anon` y `authenticated`: USAGE del esquema y SELECT de `catalogo`, `negocio`, `cambios_catalogo` y `kits` (RLS con política
+de lectura `using (true)`). Nadie escribe salvo las funciones de `web_copia` (dueño postgres). Las excepciones son
+`web.pedidos` y `web.busquedas`: `anon` solo puede insertar, y un trigger se lleva el dato (ver abajo).
+`sql/web_prueba_fuga.sql` revisa que siga así.
 
 ### `web_copia` (privado)
 - `grupos` (clave `familia_id|caracteristica|marca` en minúsculas → `slug` estable), `errores`, `revisiones`
@@ -1635,7 +1673,7 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
       Los disparadores de `promociones` y `promocion_productos` refrescan el catálogo de los productos tocados.
 
 31. **Listas de precios para clientes frecuentes** (SQL en `sql/listas_precios.sql`, prueba en
-    `sql/pruebas_web/07_listas_precios.sql`; pendiente de aplicar en la base real): un precio menor que el normal para
+    `sql/pruebas_web/07_listas_precios.sql`; aplicada en la base real el 2026-12-17): un precio menor que el normal para
     los clientes que tienen la lista. Las reglas son las mismas en la base y en `src/lib/listas-precios.ts`:
     - El precio propio del producto en la lista manda; si no tiene, el porcentaje de la lista redondeado hacia abajo a
       $50. Solo cuenta si es menor que el precio normal y no queda bajo el costo con IVA: si el costo sube, ese producto
@@ -1648,3 +1686,13 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
     - Un cliente sin lista paga exactamente lo mismo que antes (las mismas funciones dan los mismos precios). La tienda
       web no usa listas: sus pedidos no tienen cliente identificado.
 
+32. **Kits** (SQL en `sql/kits.sql`, prueba en `sql/pruebas_web/08_kits.sql`; aplicado en la base real el 17-dic-2026):
+    productos que se venden juntos, como todo lo de instalar una lámpara.
+    - Un kit no tiene precio ni descuento. En caja (botón Kit de Nueva venta) cada producto entra como una línea normal
+      por unidades, con su promoción, precio por cantidad y lista del cliente, igual que si se agregara uno por uno. Las
+      RPC de venta no cambian. El kit entra completo o no entra: si un producto está desactivado o no alcanza en el
+      almacén, se avisa y no se agrega nada (`src/lib/kits.ts`).
+    - En la tienda, `web.kits` solo lleva kits activos, publicados y con todos sus productos activos; la tienda los
+      muestra con los precios de `web.catalogo` y los oculta si alguno de sus productos no está en el catálogo. El
+      botón agrega cada producto a la lista de pedido, y el pedido se cobra como siempre en `recibir_pedido`.
+    - `web_copia.marcar_cambio_tienda` trata `web.kits` como parte del catálogo (etiqueta `catalogo`).
