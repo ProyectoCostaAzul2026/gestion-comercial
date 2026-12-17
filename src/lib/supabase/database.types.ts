@@ -2037,6 +2037,47 @@ export type Database = {
         }
         Relationships: []
       }
+      suscripciones_push: {
+        Row: {
+          auth: string
+          creado_en: string
+          dispositivo: string | null
+          endpoint: string
+          id: string
+          p256dh: string
+          ultimo_aviso: string | null
+          usuario_id: string
+        }
+        Insert: {
+          auth: string
+          creado_en?: string
+          dispositivo?: string | null
+          endpoint: string
+          id?: string
+          p256dh: string
+          ultimo_aviso?: string | null
+          usuario_id: string
+        }
+        Update: {
+          auth?: string
+          creado_en?: string
+          dispositivo?: string | null
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          ultimo_aviso?: string | null
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suscripciones_push_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tareas: {
         Row: {
           asignado_a: string | null
@@ -2766,6 +2807,15 @@ export type Database = {
         }
         Returns: string
       }
+      guardar_suscripcion_push: {
+        Args: {
+          p_auth: string
+          p_dispositivo?: string
+          p_endpoint: string
+          p_p256dh: string
+        }
+        Returns: undefined
+      }
       guardar_pesos_unitarios: { Args: { p_pesos: Json }; Returns: number }
       guardar_precios_cantidad: {
         Args: { p_origen?: string; p_productos: Json }
@@ -2818,6 +2868,7 @@ export type Database = {
         Args: { p_renglon_id: string }
         Returns: undefined
       }
+      quitar_suscripcion_push: { Args: { p_endpoint: string }; Returns: undefined }
       rechazar_venta_en_curso: { Args: { p_id: string }; Returns: undefined }
       recibir_garantia: {
         Args: { p_garantia_id: string; p_stock_destino?: string }

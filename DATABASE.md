@@ -871,6 +871,25 @@ vendedor (nota 25). Al registrar la venta la fila se borra.
 
 ---
 
+### `suscripciones_push`
+> Migración `avisos_pedidos_web` (SQL en `sql/avisos_pedidos_web.sql`), pendiente de aplicar.
+
+Aparatos con avisos de pedidos nuevos activados (Web Push, gratis). Cada usuario ve y borra solo las suyas (RLS); se
+escriben con `guardar_suscripcion_push` y `quitar_suscripcion_push`. `anon` no tiene acceso.
+
+| Columna | Tipo | Nullable | Default | Notas |
+|---|---|---|---|---|
+| id | uuid | NO | gen_random_uuid() | PK |
+| usuario_id | uuid | NO | — | FK → profiles (on delete cascade) |
+| endpoint | text | NO | — | Único. Dirección del servicio de avisos del navegador (solo https) |
+| p256dh | text | NO | — | Clave pública del navegador |
+| auth | text | NO | — | Secreto del navegador |
+| dispositivo | text | YES | — | "Android, Chrome", para reconocerlo |
+| creado_en | timestamptz | NO | now() | |
+| ultimo_aviso | timestamptz | YES | — | Último aviso entregado |
+
+---
+
 ## Relaciones
 
 ```
@@ -1064,6 +1083,9 @@ servicios ─────────────────────── 
 ### Utilidades
 | Función | Descripción |
 |---|---|
+| `guardar_suscripcion_push(p_endpoint, p_p256dh, p_auth, p_dispositivo?)` | Usuario activo con sesión. Guarda o actualiza (por `endpoint`) el aparato donde activó los avisos |
+| `quitar_suscripcion_push(p_endpoint)` | Borra el aparato de quien llama |
+| `avisar_pedido_web()` | Trigger AFTER INSERT en `pedidos_web` (`trg_avisar_pedido_web`). Si existen `pg_net` y los secretos de Vault `avisos_url` y `avisos_clave`, llama a `POST /api/avisos/pedido-web` del sistema con `{ id }` y la cabecera `x-avisos-clave`. Cualquier falla queda como aviso en el registro: el pedido siempre se guarda |
 | `is_admin()` | Helper para políticas RLS (solo `authenticated` y `service_role`; `anon` no la ejecuta) |
 | `unir_grupos_medidas(p_producto_ids, p_caracteristica, p_marca)` | Une las medidas de un grupo dentro de otro en una transacción (marca y característica); también deshace |
 | `fn_sincronizar_caja_mayor()` | Trigger en `saldos_medios_pago`: copia el saldo `caja_mayor` a `caja_mayor.saldo_actual` |
