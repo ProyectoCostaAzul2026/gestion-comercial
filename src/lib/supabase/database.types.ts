@@ -605,6 +605,191 @@ export type Database = {
           },
         ]
       }
+      cupones: {
+        Row: {
+          activo: boolean
+          actualizado_en: string
+          categorias: string[] | null
+          codigo: string | null
+          codigo_hash: string | null
+          creado_en: string
+          creado_por: string | null
+          descripcion: string | null
+          descuento_pct: number
+          desde: string | null
+          dias_vigencia: number | null
+          disparador: string | null
+          hasta: string | null
+          id: string
+          minimo_compra: number
+          monto_disparo: number | null
+          nombre: string
+          pista: string | null
+          sal: string | null
+          tipo: string
+          usos_max: number | null
+        }
+        Insert: {
+          activo?: boolean
+          actualizado_en?: string
+          categorias?: string[] | null
+          codigo?: string | null
+          codigo_hash?: string | null
+          creado_en?: string
+          creado_por?: string | null
+          descripcion?: string | null
+          descuento_pct: number
+          desde?: string | null
+          dias_vigencia?: number | null
+          disparador?: string | null
+          hasta?: string | null
+          id?: string
+          minimo_compra?: number
+          monto_disparo?: number | null
+          nombre: string
+          pista?: string | null
+          sal?: string | null
+          tipo: string
+          usos_max?: number | null
+        }
+        Update: {
+          activo?: boolean
+          actualizado_en?: string
+          categorias?: string[] | null
+          codigo?: string | null
+          codigo_hash?: string | null
+          creado_en?: string
+          creado_por?: string | null
+          descripcion?: string | null
+          descuento_pct?: number
+          desde?: string | null
+          dias_vigencia?: number | null
+          disparador?: string | null
+          hasta?: string | null
+          id?: string
+          minimo_compra?: number
+          monto_disparo?: number | null
+          nombre?: string
+          pista?: string | null
+          sal?: string | null
+          tipo?: string
+          usos_max?: number | null
+        }
+        Relationships: []
+      }
+      cupones_emitidos: {
+        Row: {
+          anulado: boolean
+          categorias: string[] | null
+          cliente_id: string | null
+          codigo: string
+          codigo_hash: string
+          creado_en: string
+          cupon_id: string
+          descuento_pct: number
+          id: string
+          minimo_compra: number
+          pista: string
+          sal: string
+          telefono: string
+          vence: string
+          venta_origen_id: string | null
+        }
+        Insert: {
+          anulado?: boolean
+          categorias?: string[] | null
+          cliente_id?: string | null
+          codigo: string
+          codigo_hash: string
+          creado_en?: string
+          cupon_id: string
+          descuento_pct: number
+          id?: string
+          minimo_compra?: number
+          pista: string
+          sal: string
+          telefono: string
+          vence: string
+          venta_origen_id?: string | null
+        }
+        Update: {
+          anulado?: boolean
+          categorias?: string[] | null
+          cliente_id?: string | null
+          codigo?: string
+          codigo_hash?: string
+          creado_en?: string
+          cupon_id?: string
+          descuento_pct?: number
+          id?: string
+          minimo_compra?: number
+          pista?: string
+          sal?: string
+          telefono?: string
+          vence?: string
+          venta_origen_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cupones_emitidos_cupon_id_fkey"
+            columns: ["cupon_id"]
+            isOneToOne: false
+            referencedRelation: "cupones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cupones_usos: {
+        Row: {
+          anulado: boolean
+          creado_en: string
+          cupon_id: string
+          descuento: number
+          emitido_id: string | null
+          id: string
+          pedido_web_id: string | null
+          telefono: string
+          venta_id: string | null
+        }
+        Insert: {
+          anulado?: boolean
+          creado_en?: string
+          cupon_id: string
+          descuento?: number
+          emitido_id?: string | null
+          id?: string
+          pedido_web_id?: string | null
+          telefono: string
+          venta_id?: string | null
+        }
+        Update: {
+          anulado?: boolean
+          creado_en?: string
+          cupon_id?: string
+          descuento?: number
+          emitido_id?: string | null
+          id?: string
+          pedido_web_id?: string | null
+          telefono?: string
+          venta_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cupones_usos_cupon_id_fkey"
+            columns: ["cupon_id"]
+            isOneToOne: false
+            referencedRelation: "cupones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cupones_usos_emitido_id_fkey"
+            columns: ["emitido_id"]
+            isOneToOne: false
+            referencedRelation: "cupones_emitidos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       devolucion_items: {
         Row: {
           cantidad: number
@@ -1790,6 +1975,9 @@ export type Database = {
           correo: string | null
           costo_domicilio: number
           creado_en: string
+          cupon_codigo: string | null
+          cupon_id: string | null
+          descuento_cupon: number
           direccion: string | null
           distancia_km: number | null
           empresa: string | null
@@ -1821,6 +2009,9 @@ export type Database = {
           correo?: string | null
           costo_domicilio?: number
           creado_en?: string
+          cupon_codigo?: string | null
+          cupon_id?: string | null
+          descuento_cupon?: number
           direccion?: string | null
           distancia_km?: number | null
           empresa?: string | null
@@ -1852,6 +2043,9 @@ export type Database = {
           correo?: string | null
           costo_domicilio?: number
           creado_en?: string
+          cupon_codigo?: string | null
+          cupon_id?: string | null
+          descuento_cupon?: number
           direccion?: string | null
           distancia_km?: number | null
           empresa?: string | null
@@ -2887,6 +3081,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      anular_cupon_emitido: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
       anular_venta: {
         Args: {
           p_medio_devolucion?: string
@@ -2966,6 +3164,10 @@ export type Database = {
           p_observacion: string
           p_venta_id: string
         }
+        Returns: Json
+      }
+      canjear_cupon_venta: {
+        Args: { p_codigo: string; p_venta_id: string }
         Returns: Json
       }
       cerrar_caja: {
@@ -3059,6 +3261,10 @@ export type Database = {
         }
         Returns: number
       }
+      eliminar_cupon: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
       eliminar_kit: { Args: { p_id: string }; Returns: undefined }
       eliminar_lista_precios: { Args: { p_id: string }; Returns: string }
       eliminar_producto_desactivado: {
@@ -3066,6 +3272,10 @@ export type Database = {
         Returns: undefined
       }
       eliminar_promocion: { Args: { p_id: string }; Returns: string }
+      emitir_cupones_venta: {
+        Args: { p_venta_id: string }
+        Returns: Json
+      }
       fn_bitacora_escribir: {
         Args: {
           p_accion: string
@@ -3079,6 +3289,26 @@ export type Database = {
       fn_borrar_producto: {
         Args: { p_producto_id: string }
         Returns: undefined
+      }
+      guardar_cupon: {
+        Args: {
+          p_activo: boolean
+          p_categorias: string[] | null
+          p_codigo: string | null
+          p_desde: string | null
+          p_descripcion: string | null
+          p_descuento_pct: number
+          p_dias_vigencia: number | null
+          p_disparador: string | null
+          p_hasta: string | null
+          p_id: string | null
+          p_minimo_compra: number
+          p_monto_disparo: number | null
+          p_nombre: string
+          p_tipo: string
+          p_usos_max: number | null
+        }
+        Returns: string
       }
       guardar_familia: {
         Args: {
@@ -3373,6 +3603,10 @@ export type Database = {
         }
         Returns: number
       }
+      validar_cupon_caja: {
+        Args: { p_cliente_id: string | null; p_codigo: string; p_items: Json }
+        Returns: Json
+      }
       vencer_ventas_en_curso: { Args: never; Returns: undefined }
     }
     Enums: {
@@ -3486,6 +3720,66 @@ export type Database = {
         }
         Relationships: []
       }
+      cupones: {
+        Row: {
+          actualizado_en: string
+          categorias: string[] | null
+          desde: string | null
+          descripcion: string | null
+          descuento_pct: number
+          hash: string
+          hasta: string | null
+          id: string
+          minimo_compra: number
+          pista: string
+          sal: string
+          vueltas: number
+        }
+        Insert: {
+          actualizado_en?: string
+          categorias?: string[] | null
+          desde?: string | null
+          descripcion?: string | null
+          descuento_pct: number
+          hash: string
+          hasta?: string | null
+          id: string
+          minimo_compra: number
+          pista: string
+          sal: string
+          vueltas: number
+        }
+        Update: {
+          actualizado_en?: string
+          categorias?: string[] | null
+          desde?: string | null
+          descripcion?: string | null
+          descuento_pct?: number
+          hash?: string
+          hasta?: string | null
+          id?: string
+          minimo_compra?: number
+          pista?: string
+          sal?: string
+          vueltas?: number
+        }
+        Relationships: []
+      }
+      cupones_excluidos: {
+        Row: {
+          descuento_pct: number
+          producto_id: string
+        }
+        Insert: {
+          descuento_pct: number
+          producto_id: string
+        }
+        Update: {
+          descuento_pct?: number
+          producto_id?: string
+        }
+        Relationships: []
+      }
       negocio: {
         Row: {
           actualizado_en: string
@@ -3555,6 +3849,7 @@ export type Database = {
           cliente_lng: number | null
           codigo: string
           correo: string | null
+          cupon: string | null
           direccion: string | null
           empresa: string | null
           entrega: string
@@ -3575,6 +3870,7 @@ export type Database = {
           cliente_lng?: number | null
           codigo: string
           correo?: string | null
+          cupon?: string | null
           direccion?: string | null
           empresa?: string | null
           entrega?: string
@@ -3595,6 +3891,7 @@ export type Database = {
           cliente_lng?: number | null
           codigo?: string
           correo?: string | null
+          cupon?: string | null
           direccion?: string | null
           empresa?: string | null
           entrega?: string

@@ -15,6 +15,7 @@ import {
 } from '@/lib/ventas-en-curso'
 import { NuevaVentaForm, lineaConCantidad, type EstadoVenta, type ProductoVenta, type ResumenVenta } from './nueva-venta-form'
 import type { PedidoWeb } from '@/lib/pedidos-web'
+import { porcentajeLinea } from '@/lib/cupones'
 
 type PropsForm = Pick<React.ComponentProps<typeof NuevaVentaForm>, 'clienteGeneral' | 'catalogo' | 'maxDescuentoPct' | 'whatsappNegocio'>
 
@@ -36,12 +37,24 @@ export interface PedidoParaVender {
 /** La venta que sale de un pedido web: sus productos con las cantidades pedidas, el domicilio y quién lo pidió */
 function ventaDesdePedido({ pedido: p, productos }: PedidoParaVender): { inicial: Partial<EstadoVenta>; faltan: string[] } {
   const faltan: string[] = []
+  const sinCupon: string[] = []
   const carrito = p.items.flatMap((i, n) => {
     const pr = productos.find(x => x.id === i.producto_id)
-    if (!pr || (i.modo === 'fraccion' && !pr.vender_por_fraccion)) { faltan.push(i.nombre); return [] }
-    return [lineaConCantidad(pr, i.modo === 'fraccion' ? 'fraccion' : 'completo', Number(i.cantidad), n,
-      i.kit_id ? { id: i.kit_id, nombre: i.kit ?? 'Kit' } : null)]
+    if (!pr || (i.modo === 'fraccion' && !pr.vender_por_fraccion)) { faltan.push(`${i.nombre} (no se pudo agregar)`); return [] }
+    const linea = lineaConCantidad(pr, i.modo === 'fraccion' ? 'fraccion' : 'completo', Number(i.cantidad), n,
+      i.kit_id ? { id: i.kit_id, nombre: i.kit ?? 'Kit' } : null)
+    // Línea con el cupón del pedido: el uso ya quedó guardado con el pedido. Se cobra con el mismo descuento solo si el
+    // producto sigue a precio normal (sin promoción, lista ni precio por cantidad); si no, se cobra el precio de hoy.
+    if (i.cupon && i.precio_sin_cupon != null) {
+      const normal = !linea.es_fraccionado && !linea.kit && !linea.promocion && !linea.lista && linea.tramo_desde == null
+        && linea.precio_unitario === Number(i.precio_sin_cupon)
+      const pct = normal ? porcentajeLinea(Number(i.precio_sin_cupon), Number(i.precio)) : 0
+      if (pct > 0) return [{ ...linea, descuento_habilitado: true, descuento_porcentaje: pct, cupon: 'pedido' as const }]
+      sinCupon.push(i.nombre)
+    }
+    return [linea]
   })
+  if (sinCupon.length > 0) faltan.push(...sinCupon.map(n => `${n} (cambió de precio: va sin el cupón)`))
   const serviciosCarrito = p.entrega === 'domicilio' && Number(p.costo_domicilio) > 0
     ? [{ key: `domicilio-${p.id}`, servicio_id: null, nombre_servicio: `Domicilio pedido web ${p.codigo}`, precio_aplicado: Number(p.costo_domicilio), descuento_habilitado: false, descuento_porcentaje: 0 }]
     : []
@@ -150,7 +163,7 @@ export function VentasParalelas({ usuarioId, guardadas, abrir, vendedores, pedid
 
   useEffect(() => {
     if (pedidoWeb === null) toast.error('Ese pedido ya no se puede vender', { description: 'Puede que ya tenga venta, esté cancelado o no esté aceptado.' })
-    if (desdePedido?.faltan.length) toast.warning('Algunos productos del pedido no se pudieron agregar', { description: desdePedido.faltan.join(', ') })
+    if (desdePedido?.faltan.length) toast.warning('Revisa estos productos del pedido', { description: desdePedido.faltan.join(', ') })
     else if (desdePedido?.inicial) toast.info(`Venta del pedido ${pedidoWeb?.pedido.codigo}`, { description: 'Revisa las cantidades y cobra. Al registrarla, el pedido queda entregado.' })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

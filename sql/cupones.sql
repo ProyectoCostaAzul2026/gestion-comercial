@@ -644,7 +644,9 @@ begin
       v_pc := public.precio_kit(v_p.id, (v_cup ->> 'pct')::numeric);
       if v_pc < v_precio then
         v_lineas := v_lineas || jsonb_build_object('producto_id', v_p.id, 'precio_cupon', v_pc,
-                                                   'descuento_porcentaje', round((1 - v_pc / v_precio) * 100, 6));
+                                                   'descuento_porcentaje',
+                                                   least(ceil((1 - v_pc / v_precio) * 100000000) / 1000000,
+                                                         (v_cup ->> 'pct')::numeric));
         v_desc := v_desc + (v_precio - v_pc) * v_cant;
       end if;
     end if;

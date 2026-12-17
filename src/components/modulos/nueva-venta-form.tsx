@@ -7,6 +7,9 @@ import { precioConCantidad, type TramoPrecio } from '@/lib/precios-cantidad'
 import { leerPromocion, precioBase, promocionTerminada, textoHasta, type PromocionVigente } from '@/lib/promociones-precio'
 import { baseConEspecial, leerEspecial, type ListaAplicada, type PrecioEspecial } from '@/lib/listas-precios'
 import { cobroKits, planKit, textoDescuento } from '@/lib/kits'
+import { firmaCupon, formatoEmitido, normalizarCodigo, textoCuponWhatsApp, type CuponEntregado } from '@/lib/cupones'
+import { enlaceWhatsApp } from '@/lib/whatsapp'
+import { Dialogo } from '@/components/ui/dialogo'
 import { CAMPOS_PRODUCTO_VENTA } from '@/lib/campos-venta'
 import { AvisoPrecioCantidad } from './precios-cantidad'
 import { toast } from '@/lib/avisos'
@@ -18,7 +21,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import {
   Search, Plus, Minus, Trash2, AlertTriangle, ArrowRightLeft, MapPin, Wrench, Check, ChevronDown, ChevronLeft,
-  ChevronRight, Percent, PackagePlus, ShoppingBasket, UserRound, Boxes,
+  ChevronRight, Percent, PackagePlus, ShoppingBasket, UserRound, Boxes, Ticket, Copy, MessageCircle,
 } from 'lucide-react'
 import { MedioPagoIcono } from '@/components/ui/medio-pago-icono'
 import { AyudaPesoVenta } from './peso-por-unidad'
@@ -132,6 +135,18 @@ interface ItemCarrito {
   kit?: KitLinea | null
   /** Si la línea del kit se cobra con su precio de kit (true) o con el que ya tenía, más barato (false). null: sin kit */
   precio_kit_aplica?: boolean | null
+  /** La línea lleva el descuento de un cupón: 'caja' (el cupón de esta venta, ver cupon) o 'pedido' (el que ya usó el
+   * pedido web). Su descuento no se cambia a mano y la venta no admite otro descuento. */
+  cupon?: 'caja' | 'pedido' | null
+}
+
+/** Cupón aplicado en caja (validar_cupon_caja). Si cambian las líneas o el cliente (firma), se quita. */
+export interface CuponVenta {
+  codigo: string
+  nombre: string
+  pct: number
+  descuento: number
+  firma: string
 }
 
 interface ServicioCarrito {
@@ -182,6 +197,8 @@ export interface EstadoVenta {
   paso: 'venta' | 'cobro'
   /** Pedido de la página web del que salió la venta: al registrarla, el pedido queda entregado con esta venta */
   pedidoWebId?: string
+  /** Cupón aplicado en caja */
+  cupon?: CuponVenta | null
 }
 
 /** Lo que se ve de una venta en su pestaña */
@@ -283,7 +300,7 @@ function ajustarKits(carrito: ItemCarrito[]): { carrito: ItemCarrito[]; deshecho
       precio_unitario: r.precio,
       iva_unitario: item.porcentaje_iva > 0 ? calcularIvaUnitario(r.precio, item.porcentaje_iva) : 0,
       tramo_desde: r.tramoDesde,
-      ...(sinDescuento ? { descuento_habilitado: false, descuento_porcentaje: 0 } : {}),
+      ...(sinDescuento ? { descuento_habilitado: false, descuento_porcentaje: 0, cupon: null } : {}),
     }
     const igual = listo.kit === (item.kit ?? null) && listo.precio_kit_aplica === (item.precio_kit_aplica ?? null)
       && listo.precio_unitario === item.precio_unitario && listo.tramo_desde === item.tramo_desde
@@ -319,7 +336,7 @@ function conCantidad(item: ItemCarrito, cantidad: number): ItemCarrito {
     precio_unitario: precio,
     iva_unitario: item.porcentaje_iva > 0 ? calcularIvaUnitario(precio, item.porcentaje_iva) : 0,
     tramo_desde: tramo ? tramo.cantidad_minima : null,
-    ...(tramo || item.promocion || item.lista || item.kit ? { descuento_habilitado: false, descuento_porcentaje: 0 } : {}),
+    ...(tramo || item.promocion || item.lista || item.kit ? { descuento_habilitado: false, descuento_porcentaje: 0, cupon: null } : {}),
   }
 }
 
@@ -589,6 +606,83 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
   const [submitting, setSubmitting] = useState(false)
   const [submitAction, setSubmitAction] = useState<'con_recibo' | 'sin_recibo'>('sin_recibo')
 
+  // ── Cupón (sql/cupones.sql) ──
+  // Se valida en la base con el cliente y las líneas; las líneas a precio normal reciben el porcentaje que da su precio
+  // con cupón. Si después cambian las líneas o el cliente, el cupón se quita y hay que volver a aplicarlo.
+  const [cupon, setCupon] = useState<CuponVenta | null>(inicial?.cupon ?? null)
+  const [mostrarCupon, setMostrarCupon] = useState(false)
+  const [codigoCupon, setCodigoCupon] = useState('')
+  const [aplicandoCupon, setAplicandoCupon] = useState(false)
+  const [entregados, setEntregados] = useState<{ cupones: CuponEntregado[]; faltaTelefono: boolean; seguir: () => void } | null>(null)
+  const firmaActual = firmaCupon(carrito, cliente.id)
+  const hayCuponPedido = carrito.some(i => i.cupon === 'pedido')
+  // Se ajusta durante el render (no en un efecto) para que no haya un render intermedio con el cupón viejo
+  const [avisoCupon, setAvisoCupon] = useState<{ codigo: string } | null>(null)
+  const sinCuponCaja = (prev: ItemCarrito[]) =>
+    prev.map(it => it.cupon === 'caja' ? { ...it, cupon: null, descuento_habilitado: false, descuento_porcentaje: 0 } : it)
+  if (cupon && cupon.firma !== firmaActual) {
+    setCupon(null)
+    setCarrito(sinCuponCaja)
+    setAvisoCupon({ codigo: cupon.codigo })
+  } else if (!cupon && carrito.some(i => i.cupon === 'caja')) {
+    // Una venta retomada con líneas de cupón de caja pero sin el cupón (no debería pasar): se quitan esos descuentos
+    setCarrito(sinCuponCaja)
+  }
+  useEffect(() => {
+    if (avisoCupon) toast.info(`Cambió la venta: se quitó el cupón ${avisoCupon.codigo}. Aplícalo otra vez si sigue sirviendo.`)
+  }, [avisoCupon])
+
+  const aplicarCupon = async () => {
+    const codigo = normalizarCodigo(codigoCupon)
+    if (!codigo) { toast.error('Escribe el código del cupón'); return }
+    if (cliente.es_cliente_generico) { toast.error('Para usar un cupón elige el cliente, con su celular'); return }
+    if (descuentoHabilitado) { toast.error('Quita el descuento manual para usar un cupón: no se suman'); return }
+    if (hayCuponPedido) { toast.error('Este pedido ya trae su cupón'); return }
+    if (carrito.length === 0) { toast.error('Agrega primero los productos'); return }
+    setAplicandoCupon(true)
+    const { data, error } = await supabase.rpc('validar_cupon_caja', {
+      p_codigo: codigo,
+      p_cliente_id: cliente.id,
+      p_items: carrito.map(i => ({
+        producto_id: i.producto_id, cantidad: i.es_fraccionado ? 1 : i.cantidad, precio_unitario: i.precio_unitario,
+        es_fraccionado: i.es_fraccionado, kit_id: i.kit && !i.es_fraccionado ? i.kit.id : null,
+      })),
+    })
+    setAplicandoCupon(false)
+    if (error) { toast.error('No se pudo revisar el cupón', { description: error.message }); return }
+    const r = data as { ok: boolean; mensaje?: string; codigo?: string; nombre?: string; descuento_pct?: number; descuento?: number;
+      lineas?: { producto_id: string; descuento_porcentaje: number }[] }
+    if (!r?.ok) { toast.error(r?.mensaje ?? 'El cupón no sirve para esta venta'); return }
+    const porProducto = new Map((r.lineas ?? []).map(l => [l.producto_id, Number(l.descuento_porcentaje)]))
+    setCarrito(prev => prev.map(it => {
+      const pct = !it.es_fraccionado && !it.kit ? porProducto.get(it.producto_id) : undefined
+      return pct ? { ...it, cupon: 'caja', descuento_habilitado: true, descuento_porcentaje: pct } : it
+    }))
+    setCupon({ codigo: r.codigo ?? codigo, nombre: r.nombre ?? '', pct: Number(r.descuento_pct), descuento: Number(r.descuento ?? 0), firma: firmaActual })
+    setCodigoCupon('')
+    toast.success(`Cupón ${r.codigo ?? codigo} aplicado`, { description: `${r.descuento_pct} % en ${porProducto.size} ${porProducto.size === 1 ? 'producto' : 'productos'}` })
+  }
+
+  const quitarCupon = () => {
+    setCupon(null)
+    setCarrito(prev => prev.map(it => it.cupon === 'caja' ? { ...it, cupon: null, descuento_habilitado: false, descuento_porcentaje: 0 } : it))
+  }
+
+  /** Después de registrar: deja el uso del cupón y pide los cupones que ganó el cliente. Nunca frena la venta. */
+  const despuesDeRegistrar = async (ventaId: string, seguir: () => void) => {
+    if (cupon) {
+      const { data, error } = await supabase.rpc('canjear_cupon_venta', { p_codigo: cupon.codigo, p_venta_id: ventaId })
+      const r = data as { ok?: boolean; mensaje?: string } | null
+      if (error || !r?.ok) toast.warning('La venta quedó registrada, pero no se pudo marcar el cupón como usado', { description: error?.message ?? r?.mensaje })
+    }
+    const { data, error } = await supabase.rpc('emitir_cupones_venta', { p_venta_id: ventaId })
+    if (error) { console.warn('Cupones automáticos:', error.message); seguir(); return }
+    const r = data as { cupones?: CuponEntregado[]; falta_telefono?: boolean } | null
+    const cupones = r?.cupones ?? []
+    if (cupones.length === 0 && !r?.falta_telefono) { seguir(); return }
+    setEntregados({ cupones, faltaTelefono: !!r?.falta_telefono, seguir })
+  }
+
   // ─── Cálculos ────────────────────────────────────────────────────────────
 
   const descuentosPorProducto = useMemo(() =>
@@ -619,8 +713,10 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
   // Una venta con precio por cantidad o promoción no admite descuento global ni total editado (la BD también lo exige):
   // haya una línea así, esas dos opciones quedan apagadas
   const hayPrecioCantidad = carrito.some(i => !i.es_fraccionado && (i.tramo_desde != null || enPromocion(i) || enLista(i) || !!i.kit))
-  const descuentoTotalVigente = descuentoTotalActivo && !hayPrecioCantidad
-  const totalManualVigente = editandoTotalManual && !hayPrecioCantidad
+  // Un cupón tampoco se suma a otro descuento
+  const hayCupon = !!cupon || carrito.some(i => !!i.cupon)
+  const descuentoTotalVigente = descuentoTotalActivo && !hayPrecioCantidad && !hayCupon
+  const totalManualVigente = editandoTotalManual && !hayPrecioCantidad && !hayCupon
 
   const descuentoTotalMonto = useMemo(() => {
     if (!descuentoHabilitado || !descuentoTotalVigente) return 0
@@ -952,6 +1048,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
     }
     if (carrito.some(i => i.kit && i.kit.componentes.length === 0)) { toast.error('Todavía se están leyendo los kits del pedido. Intenta de nuevo en un momento.'); return }
     if (ajustarKits(carrito).carrito !== carrito) { toast.error('Los precios de un kit cambiaron. Revisa el total antes de cobrar.'); return }
+    if (cupon && cupon.firma !== firmaActual) { toast.error('Cambió la venta: vuelve a aplicar el cupón antes de cobrar.'); return }
     setSubmitting(true)
     setSubmitAction(action)
     try {
@@ -999,7 +1096,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
         })
         if (rpcError) throw rpcError
         toast.success('Venta a crédito registrada', { description: `${cliente.nombre} · ${pesos(totalRedondeado)}`, action: { label: 'Ver venta', onClick: () => reemplazar(`/dashboard/ventas/${data}`) } })
-        terminar(String(data), action === 'con_recibo')
+        await despuesDeRegistrar(String(data), () => terminar(String(data), action === 'con_recibo'))
         return
       }
 
@@ -1060,7 +1157,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
         window.open(`https://wa.me/${numero}?text=${encodeURIComponent(texto)}`, '_blank')
       }
 
-      terminar(String(data), action === 'con_recibo')
+      await despuesDeRegistrar(String(data), () => terminar(String(data), action === 'con_recibo'))
 
     } catch (err: any) {
       toast.error('No se pudo registrar la venta', { description: err.message })
@@ -1085,11 +1182,11 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
     onCambioRef.current?.(
       { cliente, carrito, serviciosCarrito, descuentoHabilitado, descuentoTotalActivo, descuentoTotalPct, editandoTotalManual, totalManual,
         esCredito, fechaPagoCredito, esMixto, metodoPagoUnico, pagos, facturaElectronica, emailFactura, observaciones, paso,
-        ...(inicial?.pedidoWebId ? { pedidoWebId: inicial.pedidoWebId } : {}) },
+        cupon, ...(inicial?.pedidoWebId ? { pedidoWebId: inicial.pedidoWebId } : {}) },
       { cliente: cliente.es_cliente_generico ? 'Mostrador' : cliente.nombre, lineas: carrito.length + serviciosCarrito.length, total: totalRedondeado },
     )
   }, [cliente, carrito, serviciosCarrito, descuentoHabilitado, descuentoTotalActivo, descuentoTotalPct, editandoTotalManual, totalManual,
-    esCredito, fechaPagoCredito, esMixto, metodoPagoUnico, pagos, facturaElectronica, emailFactura, observaciones, paso, totalRedondeado])
+    esCredito, fechaPagoCredito, esMixto, metodoPagoUnico, pagos, facturaElectronica, emailFactura, observaciones, paso, totalRedondeado, cupon])
 
   // ─── Render ───────────────────────────────────────────────────────────────
   // Dos pasos en modo tarea (sin la barra de navegación): armar la venta y cobrar. El total vive en el letrero amarillo.
@@ -1559,8 +1656,13 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                 <button type="button" className={BOTON_LINEA} aria-expanded={mostrarKits} onClick={abrirKits}>
                   <Boxes className="size-[18px]" strokeWidth={1.75} aria-hidden />Kit
                 </button>
+                <button type="button" className={`${BOTON_LINEA} ${cupon || hayCuponPedido ? 'border-solid border-accion bg-accion/10' : ''}`} aria-expanded={mostrarCupon}
+                  onClick={() => setMostrarCupon(v => !v)}>
+                  <Ticket className="size-[18px]" strokeWidth={1.75} aria-hidden />Cupón
+                </button>
                 <button type="button" className={`${BOTON_LINEA} ${descuentoHabilitado ? 'border-solid border-accion bg-accion/10' : ''}`} aria-pressed={descuentoHabilitado}
                   onClick={() => {
+                    if (!descuentoHabilitado && hayCupon) { toast.error('La venta tiene un cupón: no admite otro descuento'); return }
                     const v = !descuentoHabilitado
                     setDescuentoHabilitado(v)
                     if (!v) {
@@ -1604,6 +1706,36 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                         {guardandoServicio ? 'Guardando…' : 'Guardar y agregar'}
                       </Button>
                     </div>
+                  )}
+                </section>
+              )}
+
+              {mostrarCupon && (
+                <section className="space-y-3 rounded-2xl bg-superficie p-4">
+                  <h2 className="text-lg font-bold text-tinta">Cupón</h2>
+                  {hayCuponPedido ? (
+                    <p className="text-[15px] text-suave">Este pedido web ya trae su cupón: sus productos van con el descuento.</p>
+                  ) : cupon ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-superficie-2 p-3">
+                      <p className="text-[15px] text-tinta">
+                        <strong>{formatoEmitido(cupon.codigo)}</strong>{cupon.nombre ? ` · ${cupon.nombre}` : ''} · {cupon.pct} % en {carrito.filter(i => i.cupon === 'caja').length} productos, {pesos(cupon.descuento)} menos
+                      </p>
+                      <button type="button" className="h-10 px-1 text-[15px] font-semibold text-enlace" onClick={quitarCupon}>Quitar</button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex gap-2">
+                        <Input aria-label="Código del cupón" placeholder="Código" className={`${CAMPO} uppercase`} value={codigoCupon} maxLength={24}
+                          onChange={e => setCodigoCupon(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); aplicarCupon() } }} />
+                        <Button type="button" className="h-12 bg-accion font-bold text-sobre-accion" onClick={aplicarCupon} disabled={aplicandoCupon}>
+                          {aplicandoCupon ? 'Revisando…' : 'Aplicar'}
+                        </Button>
+                      </div>
+                      <p className="text-sm text-suave">
+                        Necesita el cliente con su celular: cada cliente usa cada cupón una vez. Aplícalo cuando ya estén todos los productos;
+                        no se suma a promociones, kits, listas, precios por cantidad ni a otro descuento.
+                      </p>
+                    </>
                   )}
                 </section>
               )}
@@ -1839,6 +1971,45 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
       <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-fondo via-fondo/95 to-transparent px-3 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-6 lg:hidden">
         {letrero}
       </div>
+
+      {/* Cupones que ganó el cliente con esta venta (cupones automáticos): se le entregan antes de seguir */}
+      <Dialogo abierto={!!entregados} obligatoria sinCerrar
+        alCambiar={a => { if (!a && entregados) { const seguir = entregados.seguir; setEntregados(null); seguir() } }}
+        icono={<Ticket className="size-6 text-accion" aria-hidden />}
+        titulo={entregados && entregados.cupones.length > 0 ? `El cliente ganó ${entregados.cupones.length === 1 ? 'un cupón' : `${entregados.cupones.length} cupones`}` : 'Cupón sin entregar'}
+        descripcion={entregados && entregados.cupones.length > 0 ? 'Entrégaselo para su próxima compra: dícteselo, escríbelo en el recibo o mándalo por WhatsApp.' : undefined}>
+        <div className="space-y-3">
+          {entregados?.cupones.map(c => {
+            const enlace = enlaceWhatsApp(c.telefono, textoCuponWhatsApp('Ferroeléctricos Costa Azul', c))
+            return (
+              <div key={c.codigo} className="space-y-2 rounded-xl border border-linea bg-superficie-2 p-3">
+                <p className="cifra text-2xl font-bold tracking-wider text-tinta">{c.codigo}</p>
+                <p className="text-sm text-suave">
+                  {c.descuento_pct} % para la próxima compra{c.minimo_compra > 0 ? ` desde ${pesos(c.minimo_compra)}` : ''}, hasta el{' '}
+                  {new Date(c.vence).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'long' })}. Solo con el celular {c.telefono}.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={async () => {
+                    try { await navigator.clipboard.writeText(c.codigo); toast.success('Código copiado') } catch { toast.error('No se pudo copiar') }
+                  }}><Copy /> Copiar</Button>
+                  {enlace && <a href={enlace} target="_blank" rel="noreferrer"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-linea px-3 text-sm font-semibold text-tinta hover:bg-velo/5">
+                    <MessageCircle className="size-4" aria-hidden /> WhatsApp</a>}
+                </div>
+              </div>
+            )
+          })}
+          {entregados?.faltaTelefono && (
+            <p className="rounded-xl bg-superficie-2 p-3 text-sm text-suave">
+              Esta compra daba un cupón, pero el cliente no tiene celular de 10 dígitos registrado. Para la próxima, regístralo con su celular.
+            </p>
+          )}
+          <Button type="button" className="h-12 w-full bg-accion font-bold text-sobre-accion"
+            onClick={() => { if (!entregados) return; const seguir = entregados.seguir; setEntregados(null); seguir() }}>
+            Listo
+          </Button>
+        </div>
+      </Dialogo>
     </div>
   )
 }
