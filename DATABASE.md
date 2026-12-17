@@ -233,6 +233,42 @@ PK (`promocion_id`, `producto_id`); índice por `producto_id`.
 
 ---
 
+### `listas_precios`
+Listas de precios para clientes frecuentes (nota 31). Las leen todos los usuarios con sesión y solo las escriben
+`guardar_lista_precios` y `eliminar_lista_precios` (administrador).
+
+| Columna | Tipo | Nullable | Default |
+|---|---|---|---|
+| id | uuid | NO | gen_random_uuid() |
+| nombre | text | NO | — | 1 a 80 letras |
+| descuento_pct | numeric(5,2) | YES | — | Porcentaje para los productos sin precio propio; null = solo los productos con precio. CHECK > 0 y ≤ 50 |
+| activa | boolean | NO | true | Pausada no se cobra ni se puede asignar |
+| notas | text | YES | — | Máximo 500 letras |
+| creado_por | uuid | YES | — | FK → profiles (on delete set null) |
+| created_at | timestamptz | NO | now() |
+| updated_at | timestamptz | NO | now() |
+
+### `lista_precio_productos`
+| Columna | Tipo | Nullable | Default |
+|---|---|---|---|
+| lista_id | uuid | NO | — | FK → listas_precios (on delete cascade) |
+| producto_id | uuid | NO | — | FK → productos (on delete cascade) |
+| precio | numeric(14,2) | NO | — | Precio fijo en la lista (manda sobre el porcentaje). CHECK > 0 |
+
+PK (`lista_id`, `producto_id`); índice por `producto_id`.
+
+### `cliente_listas`
+La lista de cada cliente (como mucho una). Solo la escribe `asignar_lista_cliente` (administrador).
+
+| Columna | Tipo | Nullable | Default |
+|---|---|---|---|
+| cliente_id | uuid | NO | — | PK, FK → clientes (on delete cascade) |
+| lista_id | uuid | NO | — | FK → listas_precios (on delete cascade) |
+| asignado_por | uuid | YES | — | FK → profiles (on delete set null) |
+| asignado_en | timestamptz | NO | now() |
+
+---
+
 ### `unidades_medida`
 Catálogo de unidades que se ofrecen al crear productos y familias (se administra desde Configuración).
 
@@ -315,6 +351,7 @@ Relación muchos-a-muchos entre productos y proveedores.
 | costo_unitario | numeric | YES | — | Snapshot del costo al momento de venta |
 | precio_cantidad_desde | int4 | YES | — | Si la línea se cobró con precio por cantidad, la cantidad mínima del tramo aplicado; null = precio normal |
 | promocion_id | uuid | YES | — | FK → promociones (on delete set null). La promoción con la que se cobró la línea (nota 30) |
+| lista_precio_id | uuid | YES | — | FK → listas_precios (on delete set null). La lista con la que se cobró la línea (nota 31) |
 
 ---
 
@@ -1036,6 +1073,12 @@ servicios ─────────────────────── 
 | `eliminar_promocion(p_id)` | Solo administrador. Si ya se vendió algo con ella la pausa (`'desactivada'`); si no, la borra (`'eliminada'`). `SECURITY DEFINER` |
 | `precio_promocion(p_producto_id, p_momento?)` | Promoción vigente de un producto en un momento (por defecto ahora): `(promocion_id, nombre, precio, hasta)`, la más barata. `SECURITY INVOKER` |
 | `promociones_vigentes(p_productos uuid[])` | La promoción vigente de cada producto de la lista: `(producto_id, promocion jsonb { id, nombre, precio, hasta })`. La usan Ventas y Cotización al abrir un pedido web. `SECURITY INVOKER` |
+| `precio_lista(p_cliente_id, p_producto_id)` | Precio de un producto en la lista activa del cliente: `(lista_id, nombre, precio)`, o ninguna fila (sin lista, no más barato o bajo el costo con IVA). `SECURITY INVOKER` |
+| `precio_especial(p_cliente_id, p_producto_id)` | La más barata entre la promoción vigente y la lista del cliente (en empate, la promoción): `(promocion_id, lista_id, nombre, precio, hasta)`, o ninguna fila (precio normal). Nunca se suman. La usan las RPC de venta y de cambios. `SECURITY INVOKER` |
+| `precios_especiales(p_cliente_id, p_productos uuid[])` | `precio_especial` de varios productos: `(producto_id, especial jsonb { tipo: 'lista' o 'promocion', id, nombre, precio, hasta })`. La usa Ventas al elegir un cliente con lista. `SECURITY INVOKER` |
+| `guardar_lista_precios(p_id, p_nombre, p_descuento_pct, p_activa, p_notas, p_productos)` | Solo administrador. Crea o actualiza una lista y sus precios propios `[{ producto_id, precio }]` (hasta 2000, sin repetir). Cada precio debe ser menor que el normal y no bajo el costo con IVA. Pide porcentaje o al menos un producto. `SECURITY DEFINER`. Devuelve el id |
+| `eliminar_lista_precios(p_id)` | Solo administrador. Si ya se cobró en alguna venta la pausa y le quita sus clientes (`'desactivada'`); si no, la borra (`'eliminada'`). `SECURITY DEFINER` |
+| `asignar_lista_cliente(p_cliente_id, p_lista_id)` | Solo administrador. Le pone una lista activa a un cliente (reemplaza la que tenía) o se la quita con `p_lista_id` null. El cliente general no puede tener lista. `SECURITY DEFINER` |
 | `guardar_precios_cantidad(p_productos, p_origen?)` | Solo administrador. Reemplaza los precios por cantidad de uno o varios productos en una sola transacción: `p_productos` = `[{ producto_id, tramos: [{ cantidad_minima, precio_unitario }] }]` (una lista vacía los quita). Valida las reglas de Notas importantes (Precios por cantidad); si un producto no cumple, no guarda ninguno. Deja cada cambio en `historial_precios` (campo `precio_cantidad`, origen `p_origen`: `producto` por defecto o `grupo`). `SECURITY DEFINER`. Devuelve cuántos productos guardó |
 
 > **Permisos de las RPC:** ninguna función de negocio se puede ejecutar sin sesión (se revocó `EXECUTE` a `public` y `anon`).
@@ -1513,4 +1556,18 @@ nada en el buzón). Los errores para el cliente salen con código P0001; el cód
     - `recibir_pedido` calcula el precio de la web con la promoción vigente en el momento del pedido;
       `web.catalogo.promociones` lleva las activas y programadas para que la tienda muestre el precio sin esperar.
       Los disparadores de `promociones` y `promocion_productos` refrescan el catálogo de los productos tocados.
+
+31. **Listas de precios para clientes frecuentes** (SQL en `sql/listas_precios.sql`, prueba en
+    `sql/pruebas_web/07_listas_precios.sql`; pendiente de aplicar en la base real): un precio menor que el normal para
+    los clientes que tienen la lista. Las reglas son las mismas en la base y en `src/lib/listas-precios.ts`:
+    - El precio propio del producto en la lista manda; si no tiene, el porcentaje de la lista redondeado hacia abajo a
+      $50. Solo cuenta si es menor que el precio normal y no queda bajo el costo con IVA: si el costo sube, ese producto
+      vuelve al precio normal para esos clientes. Una lista pausada no se cobra.
+    - Nunca se suma a una promoción: `precio_especial` toma la más barata de las dos (en empate, la promoción). Un
+      precio por cantidad aplica solo si es más barato que esa base, y entonces la línea lleva el tramo y no la lista.
+    - Una línea con precio de lista no admite descuento, y la venta que la tenga no admite descuento global ni total
+      editado. `registrar_venta`, `registrar_venta_credito` y los cambios cobran con `precio_especial` del cliente de la
+      venta y rechazan la venta si el precio de la pantalla no coincide.
+    - Un cliente sin lista paga exactamente lo mismo que antes (las mismas funciones dan los mismos precios). La tienda
+      web no usa listas: sus pedidos no tienen cliente identificado.
 

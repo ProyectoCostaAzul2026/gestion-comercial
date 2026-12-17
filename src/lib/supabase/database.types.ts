@@ -389,6 +389,49 @@ export type Database = {
         }
         Relationships: []
       }
+      cliente_listas: {
+        Row: {
+          asignado_en: string
+          asignado_por: string | null
+          cliente_id: string
+          lista_id: string
+        }
+        Insert: {
+          asignado_en?: string
+          asignado_por?: string | null
+          cliente_id: string
+          lista_id: string
+        }
+        Update: {
+          asignado_en?: string
+          asignado_por?: string | null
+          cliente_id?: string
+          lista_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cliente_listas_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: true
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cliente_listas_lista_id_fkey"
+            columns: ["lista_id"]
+            isOneToOne: false
+            referencedRelation: "listas_precios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cliente_listas_asignado_por_fkey"
+            columns: ["asignado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clientes: {
         Row: {
           activo: boolean
@@ -981,6 +1024,80 @@ export type Database = {
           {
             foreignKeyName: "horario_laboral_empleado_id_fkey"
             columns: ["empleado_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lista_precio_productos: {
+        Row: {
+          lista_id: string
+          precio: number
+          producto_id: string
+        }
+        Insert: {
+          lista_id: string
+          precio: number
+          producto_id: string
+        }
+        Update: {
+          lista_id?: string
+          precio?: number
+          producto_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lista_precio_productos_lista_id_fkey"
+            columns: ["lista_id"]
+            isOneToOne: false
+            referencedRelation: "listas_precios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lista_precio_productos_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "productos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      listas_precios: {
+        Row: {
+          activa: boolean
+          creado_por: string | null
+          created_at: string
+          descuento_pct: number | null
+          id: string
+          nombre: string
+          notas: string | null
+          updated_at: string
+        }
+        Insert: {
+          activa?: boolean
+          creado_por?: string | null
+          created_at?: string
+          descuento_pct?: number | null
+          id?: string
+          nombre: string
+          notas?: string | null
+          updated_at?: string
+        }
+        Update: {
+          activa?: boolean
+          creado_por?: string | null
+          created_at?: string
+          descuento_pct?: number | null
+          id?: string
+          nombre?: string
+          notas?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "listas_precios_creado_por_fkey"
+            columns: ["creado_por"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -2274,6 +2391,7 @@ export type Database = {
           es_fraccionado: boolean
           id: string
           iva_unitario: number
+          lista_precio_id: string | null
           nombre_producto: string
           precio_cantidad_desde: number | null
           precio_unitario: number
@@ -2292,6 +2410,7 @@ export type Database = {
           es_fraccionado?: boolean
           id?: string
           iva_unitario?: number
+          lista_precio_id?: string | null
           nombre_producto: string
           precio_cantidad_desde?: number | null
           precio_unitario: number
@@ -2310,6 +2429,7 @@ export type Database = {
           es_fraccionado?: boolean
           id?: string
           iva_unitario?: number
+          lista_precio_id?: string | null
           nombre_producto?: string
           precio_cantidad_desde?: number | null
           precio_unitario?: number
@@ -2319,6 +2439,13 @@ export type Database = {
           venta_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "venta_items_lista_precio_id_fkey"
+            columns: ["lista_precio_id"]
+            isOneToOne: false
+            referencedRelation: "listas_precios"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "venta_items_producto_id_fkey"
             columns: ["producto_id"]
@@ -2671,6 +2798,10 @@ export type Database = {
         Args: { p_precios: Json; p_recepcion_id: string }
         Returns: number
       }
+      asignar_lista_cliente: {
+        Args: { p_cliente_id: string; p_lista_id: string | null }
+        Returns: undefined
+      }
       buscar_clientes: {
         Args: { p_query: string }
         Returns: {
@@ -2826,6 +2957,7 @@ export type Database = {
         }
         Returns: number
       }
+      eliminar_lista_precios: { Args: { p_id: string }; Returns: string }
       eliminar_producto_desactivado: {
         Args: { p_producto_id: string }
         Returns: undefined
@@ -2852,6 +2984,17 @@ export type Database = {
           p_familia_id?: string
           p_nombre_base: string
           p_operaciones: Json
+        }
+        Returns: string
+      }
+      guardar_lista_precios: {
+        Args: {
+          p_activa: boolean
+          p_descuento_pct: number | null
+          p_id: string | null
+          p_nombre: string
+          p_notas: string | null
+          p_productos: Json
         }
         Returns: string
       }
@@ -2908,6 +3051,31 @@ export type Database = {
       ordenar_medidas: {
         Args: { p_producto_ids: string[]; p_restablecer?: boolean }
         Returns: undefined
+      }
+      precio_especial: {
+        Args: { p_cliente_id: string; p_producto_id: string }
+        Returns: {
+          hasta: string | null
+          lista_id: string | null
+          nombre: string
+          precio: number
+          promocion_id: string | null
+        }[]
+      }
+      precio_lista: {
+        Args: { p_cliente_id: string; p_producto_id: string }
+        Returns: {
+          lista_id: string
+          nombre: string
+          precio: number
+        }[]
+      }
+      precios_especiales: {
+        Args: { p_cliente_id: string; p_productos: string[] }
+        Returns: {
+          especial: Json
+          producto_id: string
+        }[]
       }
       prefijo_codigo_producto: { Args: { p_nombre: string }; Returns: string }
       producto_tiene_registros: {

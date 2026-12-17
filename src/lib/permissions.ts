@@ -93,6 +93,7 @@ export const navItems: NavItem[] = [
   { label: 'Contabilidad', href: '/dashboard/contabilidad', icon: 'BookOpen', grupo: 'Administración', soloAdmin: true },
   { label: 'Reportes', href: '/dashboard/reportes', icon: 'BarChart3', grupo: 'Administración', soloAdmin: true },
   { label: 'Promociones', href: '/dashboard/promociones', icon: 'BadgePercent', grupo: 'Administración', soloAdmin: true },
+  { label: 'Listas de precios', href: '/dashboard/listas-precios', icon: 'Tags', grupo: 'Administración', soloAdmin: true },
   { label: 'Bitácora', href: '/dashboard/bitacora', icon: 'ShieldCheck', grupo: 'Sistema', soloAdmin: true },
   { label: 'Página web', href: '/dashboard/pagina-web', icon: 'Globe', grupo: 'Sistema', soloAdmin: true },
   { label: 'Instrucciones', href: '/dashboard/instrucciones', icon: 'HelpCircle', grupo: 'Sistema' },
@@ -130,4 +131,5 @@ export const RUTAS_SOLO_ADMIN = [
   '/dashboard/bitacora',
   '/dashboard/pagina-web',
   '/dashboard/promociones',
+  '/dashboard/listas-precios',
 ]
