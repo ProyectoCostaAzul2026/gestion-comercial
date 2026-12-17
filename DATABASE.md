@@ -757,6 +757,30 @@ Tareas que el administrador guarda para volver a crear con un toque (no se repit
 
 ---
 
+### `busquedas_sin_resultado`
+> Migración `web_busquedas_y_demanda` (SQL en `sql/web_busquedas_y_demanda.sql`), pendiente de aplicar en la base real.
+> Solo la llena `web_copia.recibir_busqueda()` (buzón `web.busquedas`).
+
+| Columna | Tipo | Nullable | Default | Notas |
+|---|---|---|---|---|
+| id | uuid | NO | gen_random_uuid() | |
+| texto | text | NO | — | único; búsqueda normalizada (minúsculas, sin tildes, espacios simples), 2 a 80 caracteres |
+| ejemplo | text | NO | — | una forma escrita tal como llegó, para mostrar |
+| veces | integer | NO | 1 | |
+| primera, ultima | timestamptz | NO | now() | |
+| estado | text | NO | 'pendiente' | `pendiente`, `resuelta`, `ignorada` |
+| nota | text | YES | — | hasta 300 caracteres |
+| revisada_por | uuid | YES | — | FK → profiles (on delete set null) |
+| revisada_en | timestamptz | YES | — | |
+
+RLS: solo el administrador lee. Nadie escribe directo: `marcar_busqueda(p_id, p_estado, p_nota)` (SECURITY DEFINER,
+solo administrador) cambia el estado y la nota. No guarda quién buscó, su IP ni la hora de cada búsqueda.
+`agotados_mas_pedidos(p_dias)` (SECURITY INVOKER, solo administrador, 7 a 365 días, por defecto 90) devuelve hasta 60
+productos activos con existencias en o por debajo del mínimo que se pidieron en la página o se vendieron en el mostrador
+en ese periodo, ordenados por pedidos web y luego por unidades.
+
+---
+
 ### `pedidos_web`
 > Migración `web_etapa5_pedidos`, aplicada el 2026-12-16. Solo la llena `web_copia.recibir_pedido()` (buzón `web.pedidos`).
 
@@ -1219,8 +1243,8 @@ Registro único (`id = 1`): `nombre`, `direccion`, `ciudad`, `telefono`, `whatsa
 
 ### Permisos
 `anon` y `authenticated`: USAGE del esquema y SELECT de `catalogo` y `negocio` (RLS con política de lectura
-`using (true)`). Nadie escribe salvo las funciones de `web_copia` (dueño postgres). La excepción es `web.pedidos`: `anon`
-solo puede insertar, y el trigger se lleva el pedido (ver abajo). `sql/web_prueba_fuga.sql` revisa que siga así.
+`using (true)`). Nadie escribe salvo las funciones de `web_copia` (dueño postgres). Las excepciones son `web.pedidos` y
+`web.busquedas`: `anon` solo puede insertar, y un trigger se lleva el dato (ver abajo). `sql/web_prueba_fuga.sql` revisa que siga así.
 
 ### `web_copia` (privado)
 - `grupos` (clave `familia_id|caracteristica|marca` en minúsculas → `slug` estable), `errores`, `revisiones`
@@ -1257,6 +1281,16 @@ cotización siempre es "recoger". El domicilio exige dirección, barrio y una zo
 `hasta_km`) con su mínimo de compra; el costo sale de la zona. Si llega la ubicación del cliente y el local tiene la
 suya, la zona la calcula la base por distancia y la que mandó la tienda no cuenta (nota 28). Guarda en `public.pedidos_web` y devuelve NULL (no queda
 nada en el buzón). Los errores para el cliente salen con código P0001; el código repetido da 23505 y la tienda reintenta.
+
+### `web.busquedas` (buzón de búsquedas sin resultado)
+> Migración `web_busquedas_y_demanda`, pendiente de aplicar en la base real.
+
+Igual que `web.pedidos`: `anon` solo tiene INSERT de la columna `texto`, con política RLS de inserción; no lee, no
+cambia ni borra, y el buzón queda vacío. El trigger BEFORE INSERT `trg_recibir_busqueda` llama a
+`web_copia.recibir_busqueda()` (SECURITY DEFINER, `search_path` vacío, sin EXECUTE para nadie): normaliza el texto,
+descarta lo que parezca un dato personal (correo, 7 o más dígitos seguidos, enlaces) o tenga menos de 2 letras, limita
+a 300 búsquedas por hora en total (`web_copia.limite_busquedas`) y suma en `public.busquedas_sin_resultado`. Devuelve
+NULL. La tienda lo llama después de responder, solo cuando la búsqueda no encontró nada.
 
 ---
 
