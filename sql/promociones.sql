@@ -11,6 +11,8 @@
 -- - Una línea en promoción no admite descuento de línea, y la venta no admite descuento global ni total editado
 --   (la misma regla de los precios por cantidad).
 -- - Solo un administrador crea, cambia o elimina promociones (guardar_promocion, eliminar_promocion).
+-- - Nunca bajo el costo con IVA: guardar_promocion lo rechaza, y si después sube el costo, precio_promocion y la copia
+--   a la tienda dejan de aplicar esa promoción a ese producto (se cobra el precio normal).
 --
 -- Deshacer: ver el final del archivo.
 
@@ -80,6 +82,10 @@ as $$
   where pp.producto_id = p_producto_id
     and pr.activa and pr.desde <= p_momento and p_momento < pr.hasta
     and x.precio > 0 and x.precio < p.precio_venta
+    -- Nunca bajo el costo (con IVA, igual que guardar_promocion): si el costo sube, la promoción deja de aplicar
+    and x.precio >= (case when p.tiene_iva and p.iva_incluido
+                                then coalesce(p.precio_costo_base, 0) / (1 + p.porcentaje_iva / 100)
+                                else coalesce(p.precio_costo_base, 0) end) * (1 + p.porcentaje_iva / 100)
   order by x.precio, pr.hasta
   limit 1
 $$;
@@ -100,12 +106,17 @@ as $$
                             order by pr.desde, x.precio), '[]'::jsonb)
   from public.promocion_productos pp
   join public.promociones pr on pr.id = pp.promocion_id
+  join public.productos p on p.id = pp.producto_id
   cross join lateral (
     select coalesce(pp.precio, floor(p_precio_venta * (1 - pr.descuento_pct / 100) / 50) * 50) as precio
   ) x
   where pp.producto_id = p_producto_id
     and pr.activa and pr.hasta > now()
     and x.precio > 0 and x.precio < p_precio_venta
+    -- El mismo piso que precio_promocion, para que la tienda muestre lo mismo que cobra caja
+    and x.precio >= (case when p.tiene_iva and p.iva_incluido
+                                then coalesce(p.precio_costo_base, 0) / (1 + p.porcentaje_iva / 100)
+                                else coalesce(p.precio_costo_base, 0) end) * (1 + p.porcentaje_iva / 100)
 $$;
 revoke all on function web_copia.promociones_producto(uuid, numeric) from public, anon, authenticated;
 
@@ -449,6 +460,68 @@ create trigger trg_web_promocion_productos_delete after delete on public.promoci
   referencing old table as viejas for each statement execute function web_copia.tg_promocion_productos();
 create trigger trg_web_promociones_update after update on public.promociones
   referencing new table as nuevas for each statement execute function web_copia.tg_promociones();
+
+-- La copia de productos también mira el costo y el IVA: si un costo sube por encima de una promoción, la promoción deja
+-- de aplicar en caja (precio_promocion) y la tienda tiene que dejar de mostrarla en el mismo momento.
+create or replace function web_copia.tg_productos()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_claves text[];
+  v_ids uuid[];
+begin
+  begin
+    if tg_op = 'INSERT' then
+      select array_agg(distinct web_copia.clave_grupo(n.familia_id, n.caracteristica, n.marca)) filter (where n.familia_id is not null),
+             array_agg(n.id)
+        into v_claves, v_ids
+      from nuevas n;
+    elsif tg_op = 'DELETE' then
+      select array_agg(distinct web_copia.clave_grupo(o.familia_id, o.caracteristica, o.marca)) filter (where o.familia_id is not null),
+             array_agg(o.id)
+        into v_claves, v_ids
+      from viejas o;
+    else
+      with cambios as (
+        select n.*, o.familia_id as o_familia, o.caracteristica as o_caracteristica, o.marca as o_marca
+        from nuevas n join viejas o on o.id = n.id
+        where row(n.nombre, n.descripcion, n.codigo, n.categoria_id, n.familia_id, n.caracteristica, n.marca,
+                  n.unidad_medida, n.orden_medida, n.imagen_url, n.imagen_subida, n.precio_venta, n.activo,
+                  n.por_completar, n.vender_por_fraccion, n.medida_venta, n.precio_por_unidad_medida,
+                  n.cantidad_minima_venta, n.web_publicar, n.web_nombre, n.web_destacado,
+                  n.stock_actual > 0, n.stock_actual <= greatest(n.stock_minimo, 2), n.remanente_fraccion > 0,
+                  -- costo e IVA: deciden si una promoción queda bajo el costo (precio_promocion)
+                  n.precio_costo_base, n.tiene_iva, n.iva_incluido, n.porcentaje_iva)
+              is distinct from
+              row(o.nombre, o.descripcion, o.codigo, o.categoria_id, o.familia_id, o.caracteristica, o.marca,
+                  o.unidad_medida, o.orden_medida, o.imagen_url, o.imagen_subida, o.precio_venta, o.activo,
+                  o.por_completar, o.vender_por_fraccion, o.medida_venta, o.precio_por_unidad_medida,
+                  o.cantidad_minima_venta, o.web_publicar, o.web_nombre, o.web_destacado,
+                  o.stock_actual > 0, o.stock_actual <= greatest(o.stock_minimo, 2), o.remanente_fraccion > 0,
+                  -- costo e IVA: deciden si una promoción queda bajo el costo (precio_promocion)
+                  o.precio_costo_base, o.tiene_iva, o.iva_incluido, o.porcentaje_iva)
+      )
+      select array_agg(distinct x.clave) filter (where x.clave is not null), array_agg(distinct x.id)
+        into v_claves, v_ids
+      from (
+        select id, case when familia_id is not null
+                        then web_copia.clave_grupo(familia_id, caracteristica, marca) end as clave from cambios
+        union all
+        select id, case when o_familia is not null
+                        then web_copia.clave_grupo(o_familia, o_caracteristica, o_marca) end from cambios
+      ) x;
+    end if;
+
+    perform web_copia.refrescar_grupos(v_claves, v_ids);
+  exception when others then
+    perform web_copia.registrar_error('productos ' || tg_op, sqlerrm, sqlstate);
+  end;
+  return null;
+end;
+$function$;
 
 -- 6. Precio en caja: la promoción vigente es la base de la línea
 CREATE OR REPLACE FUNCTION public.registrar_venta(p_cliente_id uuid, p_tipo_pago text, p_items jsonb, p_pagos jsonb, p_descuento_habilitado boolean DEFAULT false, p_descuento_tipo text DEFAULT NULL::text, p_descuento_total_porcentaje numeric DEFAULT 0, p_factura_electronica boolean DEFAULT false, p_observaciones text DEFAULT NULL::text, p_servicios jsonb DEFAULT NULL::jsonb, p_total_manual numeric DEFAULT NULL::numeric)
@@ -1636,7 +1709,8 @@ grant execute on function public.buscar_productos(text) to authenticated, servic
 commit;
 
 -- Deshacer (en este orden): volver a crear registrar_venta, registrar_venta_credito, cambiar_productos,
--- web_copia.recibir_pedido, web_copia.refrescar_grupos, web_copia.filas_catalogo y buscar_productos como estaban
+-- web_copia.recibir_pedido, web_copia.refrescar_grupos, web_copia.filas_catalogo, web_copia.tg_productos (sin las
+-- columnas de costo e IVA) y buscar_productos como estaban
 -- (main antes de este archivo), y luego:
 -- begin;
 -- drop trigger if exists trg_web_promociones_update on public.promociones;
