@@ -384,6 +384,10 @@ nómina).
   precios con un margen y el redondeo de `escala-precios.ts` ($50 bajo $1.000, $100 desde $1.000) y guarda con
   `aplicar_escala_precios`. Es una tabla con alertas y tiene su propia página, `inventario/[id]/grupo/precios` (botón
   "Precios" del grupo; la página del grupo queda para orden y pesos; datos con `src/lib/grupo-medidas-servidor.ts`).
+- **Pago al enviar y cuentas de clientes** (migración `pedidos_clave_cliente`, nota 41 de `DATABASE.md`, ruta
+  `src/app/api/tienda/pedidos`, guía en `docs/cuentas-clientes.md`): cada pedido web lleva una clave del cliente (la base
+  guarda su SHA-256); con ella la tienda consulta el estado y pide el enlace de pago. Las cuentas de clientes viven en un
+  proyecto de Supabase aparte (esquema en `sql/cuentas/cuentas.sql` del repositorio de la tienda); nunca en esta base.
 - **Peso por unidad** (`productos.peso_unitario_g`, gramos, opcional y solo informativo): con él la app calcula cuánto
   deben pesar N unidades y cuántas unidades hay en un peso, en Nueva venta, en Editar producto ("Contar por peso" en
   bodega y almacén: peso total menos el recipiente, dividido por el peso de una unidad; al guardar, ese stock queda y

@@ -3779,6 +3779,14 @@ export type Database = {
         }
         Returns: Json
       }
+      estado_pedidos_cliente: {
+        Args: { p_pedidos: Json }
+        Returns: Json
+      }
+      verificar_pago_cliente: {
+        Args: { p_clave: string; p_codigo: string }
+        Returns: Json
+      }
       tomar_conversacion: {
         Args: { p_telefono: string }
         Returns: Database["public"]["Tables"]["asistente_conversaciones"]["Row"]

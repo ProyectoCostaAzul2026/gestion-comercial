@@ -5,6 +5,7 @@ import {
   ambienteDeLlave, checksumEvento, consultarTransaccion, estadoDesdeWompi, eventoValido, firmaIntegridad, pagosDisponibles,
   tokenEnlace, tokenValido, urlCheckout, urlEnlacePago, type EventoWompi,
 } from '../src/lib/pagos/wompi.ts'
+import { claveValida, codigoValido } from '../src/lib/pagos/clave-pedido.ts'
 
 // Evento de ejemplo de la documentación de Wompi (docs.wompi.co, Eventos)
 const evento = (): EventoWompi => ({
@@ -77,5 +78,18 @@ describe('Pago en línea: Wompi', () => {
     }) as unknown as typeof fetch
     expect((await consultarTransaccion('pruebas', 't1', falso))?.status).toBe('APPROVED')
     expect(llamadas).toEqual(['https://sandbox.wompi.co/v1/transactions/t1'])
+  })
+})
+
+describe('Pago en línea: clave del cliente', () => {
+  it('acepta solo claves de 32 bytes en base64url y códigos W-XXXXX', () => {
+    expect(claveValida('A'.repeat(43))).toBeTrue()
+    expect(claveValida('abc_DEF-123'.padEnd(43, 'x'))).toBeTrue()
+    expect(claveValida('A'.repeat(42))).toBeFalse()
+    expect(claveValida('A'.repeat(42) + '=')).toBeFalse()
+    expect(claveValida(null)).toBeFalse()
+    expect(codigoValido('W-4K7PZ')).toBeTrue()
+    expect(codigoValido('W-4K7P0')).toBeFalse()
+    expect(codigoValido("W-AAAAA' or 1=1")).toBeFalse()
   })
 })

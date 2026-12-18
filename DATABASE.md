@@ -1865,4 +1865,18 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
       `vencer-mensajes-asesor` deja `fallido` lo pendiente de más de 10 minutos.
     - `abrir_turno_asistente` usa el límite configurado y anota `ultimo_entrante_en`; `cerrar_turno_asistente` marca
       `pide_asesor_en` al pedir asesor y libera la conversación cuando el cliente vuelve al menú o pide la baja.
+41. **Clave del cliente y pago al enviar el pedido** (migración `pedidos_clave_cliente`, SQL en
+    `sql/pedidos_clave_cliente.sql`, prueba en `sql/pruebas_web/18_pedidos_clave_cliente.sql`; PENDIENTE de aplicar,
+    espera el sí de Luis; requiere `pagos_en_linea`):
+    - La tienda crea para cada pedido una clave aleatoria de 256 bits que solo tiene el cliente (su navegador o su
+      cuenta, en otro proyecto de Supabase). `web.pedidos.clave_hash` (anon puede insertarla) lleva su SHA-256; el
+      disparador `trg_a_clave_pedido` la guarda en la variable de la transacción `costa.clave_pedido` antes de
+      `trg_recibir_pedido` (orden alfabético) y `trg_pedidos_web_clave` la pone en `pedidos_web.clave_hash`. La función
+      del buzón no se tocó.
+    - `pedido_pagable(pedido)`: `si` si está aceptado, en alistamiento o listo (como antes) o si es un pedido `recibido`
+      con clave, de menos de 2 horas, sin productos por fracción, con cada producto activo y con existencias, y con costo
+      de domicilio cuando aplica; si no `esperar`, `pagado`, `cerrado` o `sin_total`. `preparar_pago_pedido` usa esa regla.
+    - `estado_pedidos_cliente(lista)` y `verificar_pago_cliente(codigo, clave)` (solo `service_role`): comparan la huella
+      y devuelven estado, entrega, total, pago y si se puede pagar, sin datos personales. Los llama la ruta
+      `src/app/api/tienda/pedidos` (acciones `estado` y `pagar`; `pagar` firma el enlace de siempre a `/pagar/[codigo]`).
 
