@@ -337,6 +337,10 @@ nómina).
   con un enlace firmado a la tienda (`/pagar/[codigo]` en tienda-costa-azul, que pide los datos a
   `/api/pagos/wompi/preparar`); el monto sale de la base y el pago se confirma con el evento firmado de Wompi. En pruebas
   (`pub_test_`) no mueve dinero. Specs en `specs/pagos.spec.ts`.
+- **Parte legal** (`/dashboard/legal`, `src/lib/legal.ts`, migración `legal_tienda_y_sistema`, nota 38 de `DATABASE.md`):
+  políticas del equipo (datos, uso y confidencialidad, cookies) que cada persona acepta por versión; aviso para clientes
+  de mostrador y autorización de datos en su ficha; datos legales del vendedor en Configuración que la tienda publica.
+  Si cambia el texto de `/dashboard/legal`, subir `VERSION_POLITICAS_SISTEMA`.
 
 ## Modelo de productos y familias
 

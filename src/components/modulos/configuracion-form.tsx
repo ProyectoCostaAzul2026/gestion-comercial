@@ -28,6 +28,10 @@ interface ConfigNegocio {
   monto_inicial_monedas: number | null
   monto_inicial_sencillo: number | null
   max_descuento_porcentaje: number | null
+  /** Datos legales para la tienda (migración legal_tienda_y_sistema) */
+  razon_social?: string | null
+  matricula_mercantil?: string | null
+  correo_pqr?: string | null
   whatsapp_negocio: string | null
 }
 
@@ -36,6 +40,9 @@ export function ConfiguracionForm({ config }: { config: ConfigNegocio | null }) 
   const [form, setForm] = useState({
     nombre: config?.nombre ?? '',
     nit: config?.nit ?? '',
+    razon_social: config?.razon_social ?? '',
+    matricula_mercantil: config?.matricula_mercantil ?? '',
+    correo_pqr: config?.correo_pqr ?? '',
     margen_default: config?.margen_default != null ? config.margen_default * 100 : 40,
     direccion: config?.direccion ?? '',
     telefono: config?.telefono ?? '',
@@ -53,6 +60,8 @@ export function ConfiguracionForm({ config }: { config: ConfigNegocio | null }) 
     whatsapp_negocio: config?.whatsapp_negocio ?? '',
   })
   const [saving, setSaving] = useState(false)
+  // La base ya tiene los datos legales de la tienda (migración legal_tienda_y_sistema)
+  const conDatosLegales = !!config && 'razon_social' in config
   // Logo subido y enlace por aparte: el subido tiene prioridad y el enlace queda de respaldo
   const [logo, setLogo] = useState<ValorImagen>(() => valorImagen(config?.logo_url, config?.logo_subido, config?.logo_enlace))
 
@@ -69,6 +78,11 @@ export function ConfiguracionForm({ config }: { config: ConfigNegocio | null }) 
         nombre: form.nombre,
         margen_default: (Number(form.margen_default) || 40) / 100,
         nit: form.nit || null,
+        ...(conDatosLegales ? {
+          razon_social: form.razon_social.trim() || null,
+          matricula_mercantil: form.matricula_mercantil.trim() || null,
+          correo_pqr: form.correo_pqr.trim() || null,
+        } : {}),
         direccion: form.direccion || null,
         telefono: form.telefono || null,
         email: form.email || null,
@@ -117,6 +131,27 @@ export function ConfiguracionForm({ config }: { config: ConfigNegocio | null }) 
           <Input id="regimen" className={inputCls} value={form.regimen} onChange={e => handleChange('regimen', e.target.value)} />
         </div>
       </div>
+
+      {conDatosLegales && (
+        <fieldset className="space-y-3 rounded-xl border border-linea p-3">
+          <legend className="px-1 text-sm font-semibold text-suave">Datos legales que se publican en la tienda</legend>
+          <p className="text-xs text-tenue">La ley (Ley 1480 de 2011, artículo 50) exige mostrar en la tienda el nombre o razón social, el NIT, la dirección, el teléfono y el correo del vendedor. Se toman de aquí.</p>
+          <div className="space-y-2">
+            <Label htmlFor="razon_social" className={labelCls}>Razón social o nombre del titular (como en el RUT)</Label>
+            <Input id="razon_social" className={inputCls} value={form.razon_social} onChange={e => handleChange('razon_social', e.target.value)} />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="matricula_mercantil" className={labelCls}>Matrícula mercantil</Label>
+              <Input id="matricula_mercantil" className={inputCls} value={form.matricula_mercantil} onChange={e => handleChange('matricula_mercantil', e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="correo_pqr" className={labelCls}>Correo para peticiones y datos</Label>
+              <Input id="correo_pqr" type="email" className={inputCls} value={form.correo_pqr} onChange={e => handleChange('correo_pqr', e.target.value)} placeholder="Si se deja vacío, el Email" />
+            </div>
+          </div>
+        </fieldset>
+      )}
 
       <div className="space-y-2">
         <Label htmlFor="direccion" className={labelCls}>Dirección</Label>

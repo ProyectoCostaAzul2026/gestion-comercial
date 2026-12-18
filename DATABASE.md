@@ -1813,3 +1813,14 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
       la referencia existe y el monto es igual al total; un aprobado solo cambia con una anulación.
     - La venta del pedido pagado se registra con el medio Tarjeta y la referencia en las observaciones (no se tocaron
       las funciones de venta ni de caja; un medio propio "En línea" queda como decisión de Luis).
+38. **Parte legal** (migración `legal_tienda_y_sistema`, SQL en `sql/legal_tienda_y_sistema.sql`, prueba en
+    `sql/pruebas_web/15_legal.sql`; PENDIENTE de aplicar, espera el sí de Luis):
+    - `configuracion_negocio` suma `razon_social`, `matricula_mercantil` y `correo_pqr`; `web_copia.refrescar_negocio`
+      copia a `web.negocio.legal` (jsonb) la razón social, el NIT, la dirección, la ciudad, el teléfono, el correo y la
+      matrícula: la Ley 1480 (artículo 50) exige mostrarlos en la tienda. Excepción aprobada por Luis el 18-dic a "sin NIT
+      ni correo en la web" (`docs/acta-decisiones-web.md`).
+    - `clientes` suma `autoriza_datos_en`, `autoriza_datos_por` y `autoriza_datos_canal` (Ley 1581). El trigger
+      `trg_autorizacion_datos_cliente` pone la hora y el autor al autorizar, no deja reescribirlos y los borra al revocar.
+    - `profiles` suma `politicas_aceptadas_en` y `politicas_version`; `aceptar_politicas_sistema(version)` (cada persona,
+      solo la suya y si está activa). El sistema pide aceptar la versión de `src/lib/legal.ts` (`/dashboard/legal`).
+

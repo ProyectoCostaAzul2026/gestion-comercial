@@ -9,6 +9,7 @@ export default async function NuevoClientePage() {
   if (!user) redirect('/login')
   // ¿La base ya tiene los datos fiscales? (migración factura_electronica_emision)
   const { error } = await supabase.from('clientes').select('tipo_documento').limit(1)
+  const { error: sinAutorizacion } = await supabase.from('clientes').select('autoriza_datos_en').limit(1)
 
   return (
     <div className="-m-4 md:-m-6">
@@ -19,7 +20,7 @@ export default async function NuevoClientePage() {
         </div>
       </div>
       <div className="max-w-md p-4">
-        <ClienteForm conDatosFiscales={!error} />
+        <ClienteForm conDatosFiscales={!error} conAutorizacion={!sinAutorizacion} />
       </div>
     </div>
   )

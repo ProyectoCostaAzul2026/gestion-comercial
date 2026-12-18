@@ -63,3 +63,10 @@ análisis inicial. Si una decisión cambia, se corrige aquí con la fecha.
 - En la web no se muestran costos, márgenes, proveedores, stock exacto, ubicación en bodega ni datos de clientes.
 - Ningún cambio en la base de producción, en la configuración de Supabase, en las claves ni en Vercel se hace sin la
   aprobación del dueño.
+
+## 2026-12-18: identificación del vendedor en la tienda
+
+Luis aprobó publicar en la tienda la razón social, el NIT, la dirección, el teléfono y el correo del negocio, porque la
+Ley 1480 de 2011 (artículo 50) lo exige en el comercio electrónico. Se publican en `web.negocio.legal`, leídos de
+Configuración; nunca se escriben en el código ni en el repositorio. El resto de datos privados sigue fuera de la web.
+

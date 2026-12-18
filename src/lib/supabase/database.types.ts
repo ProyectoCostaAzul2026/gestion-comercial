@@ -557,6 +557,9 @@ export type Database = {
       clientes: {
         Row: {
           activo: boolean
+          autoriza_datos_canal: string | null
+          autoriza_datos_en: string | null
+          autoriza_datos_por: string | null
           created_at: string
           direccion: string | null
           dv: string | null
@@ -575,6 +578,9 @@ export type Database = {
         }
         Insert: {
           activo?: boolean
+          autoriza_datos_canal?: string | null
+          autoriza_datos_en?: string | null
+          autoriza_datos_por?: string | null
           created_at?: string
           direccion?: string | null
           dv?: string | null
@@ -593,6 +599,9 @@ export type Database = {
         }
         Update: {
           activo?: boolean
+          autoriza_datos_canal?: string | null
+          autoriza_datos_en?: string | null
+          autoriza_datos_por?: string | null
           created_at?: string
           direccion?: string | null
           dv?: string | null
@@ -615,6 +624,7 @@ export type Database = {
         Row: {
           bonos_ventas: Json
           ciudad: string | null
+          correo_pqr: string | null
           direccion: string | null
           email: string | null
           horario_atencion: string | null
@@ -623,6 +633,7 @@ export type Database = {
           logo_subido: string | null
           logo_url: string | null
           margen_default: number | null
+          matricula_mercantil: string | null
           max_descuento_porcentaje: number | null
           mensaje_pie: string | null
           monto_base_caja_menor: number
@@ -630,17 +641,18 @@ export type Database = {
           monto_inicial_sencillo: number
           nit: string | null
           nombre: string
+          razon_social: string | null
           redes_sociales: Json
           regimen: string | null
           telefono: string | null
           updated_at: string
-          web_domicilios: Json
-          web_horario: Json | null
           web_aviso: Json | null
           web_banners: Json
-          web_inicio: Json
           web_categorias: Json
           web_dias_especiales: Json
+          web_domicilios: Json
+          web_horario: Json | null
+          web_inicio: Json
           web_ubicacion: Json | null
           web_url: string | null
           whatsapp_negocio: string | null
@@ -648,6 +660,7 @@ export type Database = {
         Insert: {
           bonos_ventas?: Json
           ciudad?: string | null
+          correo_pqr?: string | null
           direccion?: string | null
           email?: string | null
           horario_atencion?: string | null
@@ -656,6 +669,7 @@ export type Database = {
           logo_subido?: string | null
           logo_url?: string | null
           margen_default?: number | null
+          matricula_mercantil?: string | null
           max_descuento_porcentaje?: number | null
           mensaje_pie?: string | null
           monto_base_caja_menor?: number
@@ -663,17 +677,18 @@ export type Database = {
           monto_inicial_sencillo?: number
           nit?: string | null
           nombre?: string
+          razon_social?: string | null
           redes_sociales?: Json
           regimen?: string | null
           telefono?: string | null
           updated_at?: string
-          web_domicilios?: Json
-          web_horario?: Json | null
           web_aviso?: Json | null
           web_banners?: Json
-          web_inicio?: Json
           web_categorias?: Json
           web_dias_especiales?: Json
+          web_domicilios?: Json
+          web_horario?: Json | null
+          web_inicio?: Json
           web_ubicacion?: Json | null
           web_url?: string | null
           whatsapp_negocio?: string | null
@@ -681,6 +696,7 @@ export type Database = {
         Update: {
           bonos_ventas?: Json
           ciudad?: string | null
+          correo_pqr?: string | null
           direccion?: string | null
           email?: string | null
           horario_atencion?: string | null
@@ -689,6 +705,7 @@ export type Database = {
           logo_subido?: string | null
           logo_url?: string | null
           margen_default?: number | null
+          matricula_mercantil?: string | null
           max_descuento_porcentaje?: number | null
           mensaje_pie?: string | null
           monto_base_caja_menor?: number
@@ -696,17 +713,18 @@ export type Database = {
           monto_inicial_sencillo?: number
           nit?: string | null
           nombre?: string
+          razon_social?: string | null
           redes_sociales?: Json
           regimen?: string | null
           telefono?: string | null
           updated_at?: string
-          web_domicilios?: Json
-          web_horario?: Json | null
           web_aviso?: Json | null
           web_banners?: Json
-          web_inicio?: Json
           web_categorias?: Json
           web_dias_especiales?: Json
+          web_domicilios?: Json
+          web_horario?: Json | null
+          web_inicio?: Json
           web_ubicacion?: Json | null
           web_url?: string | null
           whatsapp_negocio?: string | null
@@ -2517,6 +2535,8 @@ export type Database = {
           foto_url: string | null
           id: string
           nombre_completo: string
+          politicas_aceptadas_en: string | null
+          politicas_version: string | null
           rol: string
           salario_base: number | null
           telefono: string | null
@@ -2531,6 +2551,8 @@ export type Database = {
           foto_url?: string | null
           id?: string
           nombre_completo: string
+          politicas_aceptadas_en?: string | null
+          politicas_version?: string | null
           rol?: string
           salario_base?: number | null
           telefono?: string | null
@@ -2545,6 +2567,8 @@ export type Database = {
           foto_url?: string | null
           id?: string
           nombre_completo?: string
+          politicas_aceptadas_en?: string | null
+          politicas_version?: string | null
           rol?: string
           salario_base?: number | null
           telefono?: string | null
@@ -3550,6 +3574,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      aceptar_politicas_sistema: {
+        Args: { p_version: string }
+        Returns: undefined
+      }
       guardar_secreto_pagos: {
         Args: { p_nombre: string; p_valor: string }
         Returns: undefined
@@ -4475,6 +4503,7 @@ export type Database = {
           horario: Json | null
           horario_atencion: string | null
           id: number
+          legal: Json
           logo_url: string | null
           nombre: string
           redes_sociales: Json
@@ -4494,6 +4523,7 @@ export type Database = {
           horario?: Json | null
           horario_atencion?: string | null
           id?: number
+          legal?: Json
           logo_url?: string | null
           nombre: string
           redes_sociales?: Json
@@ -4513,6 +4543,7 @@ export type Database = {
           horario?: Json | null
           horario_atencion?: string | null
           id?: number
+          legal?: Json
           logo_url?: string | null
           nombre?: string
           redes_sociales?: Json

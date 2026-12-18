@@ -100,6 +100,7 @@ export const navItems: NavItem[] = [
   { label: 'Página web', href: '/dashboard/pagina-web', icon: 'Globe', grupo: 'Sistema', soloAdmin: true },
   { label: 'Asistente de WhatsApp', href: '/dashboard/whatsapp', icon: 'MessageCircle', grupo: 'Sistema', soloAdmin: true },
   { label: 'Instrucciones', href: '/dashboard/instrucciones', icon: 'HelpCircle', grupo: 'Sistema' },
+  { label: 'Políticas y términos', href: '/dashboard/legal', icon: 'Scale', grupo: 'Sistema' },
   { label: 'Configuración', href: '/dashboard/configuracion', icon: 'Settings', grupo: 'Sistema', soloAdmin: true },
 ]
 

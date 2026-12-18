@@ -35,6 +35,8 @@ export interface DatosFiscalesCliente {
 }
 
 export interface ClienteExistente extends Partial<DatosFiscalesCliente> {
+  /** Autorización de datos (migración legal_tienda_y_sistema) */
+  autoriza_datos_en?: string | null
   id: string
   nombre: string
   telefono: string | null
@@ -49,6 +51,8 @@ interface ClienteFormProps {
   onSuccess?: () => void
   /** La base ya tiene los datos fiscales (migración factura_electronica_emision) */
   conDatosFiscales?: boolean
+  /** La base ya guarda la autorización de datos (migración legal_tienda_y_sistema) */
+  conAutorizacion?: boolean
 }
 
 function estadoInicial(cliente?: ClienteExistente): ClienteFormState {
@@ -70,13 +74,15 @@ function estadoInicial(cliente?: ClienteExistente): ClienteFormState {
   }
 }
 
-export function ClienteForm({ cliente, onSuccess, conDatosFiscales = false }: ClienteFormProps) {
+export function ClienteForm({ cliente, onSuccess, conDatosFiscales = false, conAutorizacion = false }: ClienteFormProps) {
   const esEdicion = !!cliente
   const supabase = createClient()
   const { volver } = useNavegacion()
   const [form, setForm] = useState<ClienteFormState>(estadoInicial(cliente))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
+  // Ley 1581: el cliente autoriza el tratamiento de sus datos; la fecha y quién la tomó los pone la base
+  const [autoriza, setAutoriza] = useState(!!cliente?.autoriza_datos_en)
   const [isDesactivando, setIsDesactivando] = useState(false)
 
   const handleChange = (field: keyof ClienteFormState, value: string) => {
@@ -112,6 +118,10 @@ export function ClienteForm({ cliente, onSuccess, conDatosFiscales = false }: Cl
         nit_cc: form.nit_cc || null,
         direccion: form.direccion || null,
         notas: form.notas || null,
+        ...(conAutorizacion ? {
+          autoriza_datos_en: autoriza ? (cliente?.autoriza_datos_en ?? new Date().toISOString()) : null,
+          autoriza_datos_canal: autoriza ? 'mostrador' : null,
+        } : {}),
         ...(conDatosFiscales ? {
           tipo_documento: form.tipo_documento,
           dv: form.tipo_documento === '31' ? (form.dv || separarNit(form.nit_cc).dv || (separarNit(form.nit_cc).numero ? digitoVerificacion(separarNit(form.nit_cc).numero) : null)) : null,
@@ -183,6 +193,19 @@ export function ClienteForm({ cliente, onSuccess, conDatosFiscales = false }: Cl
         <Label htmlFor="nit_cc" className={labelCls}>NIT / CC</Label>
         <Input id="nit_cc" className={inputCls} value={form.nit_cc} onChange={(e) => handleChange('nit_cc', e.target.value)} />
       </div>
+
+      {conAutorizacion && (
+        <div className="space-y-1 rounded-xl bg-superficie-2 p-3">
+          <label className="flex items-start gap-2 text-sm text-tinta">
+            <input type="checkbox" className="mt-1" checked={autoriza} onChange={(e) => setAutoriza(e.target.checked)} />
+            <span>El cliente autorizó el tratamiento de sus datos personales: se le contó para qué los usamos y cuáles son sus derechos (Ley 1581 de 2012).</span>
+          </label>
+          <p className="pl-6 text-xs text-tenue">
+            {cliente?.autoriza_datos_en ? `Autorizó el ${new Date(cliente.autoriza_datos_en).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' })}. Si la revoca, quita la marca.` : 'Sin autorización no guardes más datos que el nombre.'}{' '}
+            <a href="/dashboard/legal#aviso-clientes" className="text-enlace underline">Aviso para leerle al cliente</a>
+          </p>
+        </div>
+      )}
 
       {conDatosFiscales && (
         <fieldset className="space-y-3 rounded-xl border border-linea p-3">
