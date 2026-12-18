@@ -25,7 +25,7 @@ Se paga después de que la tienda acepta para no cobrar productos agotados ni do
 3. En el sistema, Configuración › Pago en línea: pegar la llave pública y los dos secretos, marcar "Ofrecer el pago en
    línea" y guardar. Copiar la "URL de eventos" y pegarla en el panel de Wompi (Desarrolladores › URL de eventos, en el
    ambiente de pruebas).
-4. En Vercel, proyecto de la tienda: `SISTEMA_URL=https://gestion-comercial-alpha.vercel.app` (espera el sí de Luis).
+4. En Vercel, proyecto de la tienda: `SISTEMA_URL=https://gestion-comercial-alpha.vercel.app` (ya puesta el 18-dic).
 5. Hacer un pedido de prueba en la tienda, aceptarlo en Pedidos web, tocar "Enviar enlace de pago" y abrir el enlace con
    una sesión de trabajador (mientras la tienda no sea pública, solo los trabajadores la ven).
 6. Pagar con los datos de prueba de Wompi: la tarjeta 4242 4242 4242 4242 sale aprobada y la 4111 1111 1111 1111
@@ -63,7 +63,7 @@ Seguridad: cambiar la llave, los secretos o los QR exige la verificación en dos
 pasos, con Google Authenticator, Microsoft Authenticator o Authy; gratis). Las rutas de pago del personal rechazan
 peticiones de otros sitios (`src/lib/seguridad/mismo-origen.ts`).
 
-Para probarlo: aplicar la migración `cobros_mostrador` (espera el sí de Luis), activar la verificación en dos pasos,
+Para probarlo (la migración `cobros_mostrador` ya está aplicada, 18-dic): unir el PR, activar la verificación en dos pasos,
 subir un QR fijo, y en Nueva venta cobrar con cada forma. Con la llave de pruebas, el QR de Wompi se paga con la tarjeta
 4242 4242 4242 4242.
 

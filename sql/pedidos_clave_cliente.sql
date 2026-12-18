@@ -13,7 +13,7 @@
 -- La función del buzón (web_copia.recibir_pedido, 15 KB) no se toca: un disparador anterior guarda la huella en una
 -- variable de la transacción y otro la pone en pedidos_web al crearse la fila. Funciona con la versión que esté.
 --
--- PENDIENTE de aplicar: espera el sí de Luis (migración pedidos_clave_cliente). Requiere pagos_en_linea.
+-- Aplicada en la base real el 18-dic con el sí de Luis (migración pedidos_clave_cliente). Requiere pagos_en_linea.
 --
 -- Deshacer: ver el final.
 

@@ -1,6 +1,6 @@
 # Pendientes
 
-Lista viva de lo que falta. Se actualiza al cerrar cada tarea. Última revisión: 2026-12-16.
+Lista viva de lo que falta. Se actualiza al cerrar cada tarea. Última revisión: 2026-12-18.
 
 ## Dependen del dueño o del administrador
 
@@ -33,6 +33,18 @@ Lista viva de lo que falta. Se actualiza al cerrar cada tarea. Última revisión
     genera y guarda el sistema solo la primera vez, y en Vercel no hay que poner nada nuevo (usa `SUPABASE_SECRET_KEY`).
     El aviso por WhatsApp queda armado y detenido: necesita la API de WhatsApp Business (de pago) y además
     `WHATSAPP_AVISOS_ACTIVO=si`.
+13. **Verificación en dos pasos con Google Authenticator** (desde el 18-dic, migración `cobros_mostrador` ya aplicada):
+    cambiar la llave, los secretos o los QR del pago en línea exige confirmar la identidad con un código de 6 dígitos.
+    Cada administrador, una sola vez: instalar Google Authenticator en el celular (gratis; sirven también Microsoft
+    Authenticator o Authy), entrar al sistema, ir a Mi perfil › Verificación en dos pasos › Activar, escanear el QR con la
+    app y escribir el código que muestra. Después, en Configuración › Pago en línea se escribe el código del momento.
+    Se activa cuando se una el PR de esta etapa (la pantalla para activarla viene en él). Mientras ningún administrador la
+    active, nadie puede cambiar la configuración de pagos. Si se pierde el celular, otro administrador no puede quitarla:
+    se quita desde el panel de Supabase (Authentication › Users › el usuario › MFA factors).
+14. **Lo demás de los cobros, el chat y las cuentas** (todo aplicado en la base el 18-dic): subir los QR fijos de Nequi
+    Negocios y DaviPlata en Configuración › Pago en línea; cada persona del equipo acepta las políticas nuevas al entrar;
+    llenar razón social, matrícula y correo de PQR en Configuración; para las cuentas de clientes, crear el proyecto
+    aparte y las cuentas gratis de correo y Turnstile (`docs/cuentas-clientes.md`).
 
 ## Técnicos
 

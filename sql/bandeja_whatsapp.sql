@@ -10,7 +10,7 @@
 --   que piden asesor, horas con persona, límite diario por número y opciones del menú. La lee el webhook; la cambia el
 --   administrador.
 --
--- PENDIENTE de aplicar: espera el sí de Luis (migración bandeja_whatsapp). Requiere asistente_whatsapp.
+-- Aplicada en la base real el 18-dic con el sí de Luis (migración bandeja_whatsapp). Requiere asistente_whatsapp.
 --
 -- Deshacer: ver el final.
 

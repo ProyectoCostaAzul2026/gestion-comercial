@@ -22,9 +22,9 @@ Fecha: 2026-12-18. Plan en `docs/plan-cobros-clientes-legal.md`; datos en la not
   Turnstile frena registros de robots; el enlace de pago solo se acepta si apunta a la página de pago de la misma tienda
   y del mismo pedido.
 
-## Cómo activarlo (todo gratis; espera el sí de Luis)
+## Cómo activarlo (todo gratis; cada paso espera el sí de Luis)
 
-1. Aplicar en la base del sistema la migración `pedidos_clave_cliente` (`sql/pedidos_clave_cliente.sql`).
+1. Migración `pedidos_clave_cliente` en la base del sistema: aplicada el 18-dic.
 2. Crear un proyecto nuevo de Supabase en el plan gratuito (por ejemplo `costa-azul-cuentas`, región São Paulo) y correr
    en su editor SQL el archivo `sql/cuentas/cuentas.sql` del repositorio de la tienda.
 3. En ese proyecto, Authentication:

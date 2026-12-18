@@ -10,6 +10,9 @@
 -- Seguridad: los cobros solo se crean, cancelan y confirman por funciones; la tabla no se cambia directo. La
 -- configuración y los secretos de pagos exigen la verificación en dos pasos (aal2) del administrador.
 --
+-- Aplicada en la base real el 18-dic con el sí de Luis (migraciones cobros_mostrador y, para la política de
+-- pagos_config, cobros_mostrador_politica_aal2).
+--
 -- Deshacer: ver el final.
 
 begin;
@@ -263,8 +266,8 @@ select cron.schedule('vencer-cobros-mostrador', '*/5 * * * *',
 -- Verificación en dos pasos (aal2) para la configuración y los secretos de pagos
 drop policy if exists pagos_config_editar on public.pagos_config;
 create policy pagos_config_editar on public.pagos_config for update to authenticated
-  using ((select public.is_admin()) and (select auth.jwt() ->> 'aal') = 'aal2')
-  with check ((select public.is_admin()) and (select auth.jwt() ->> 'aal') = 'aal2');
+  using ((select public.is_admin()) and ((select auth.jwt()) ->> 'aal') = 'aal2')
+  with check ((select public.is_admin()) and ((select auth.jwt()) ->> 'aal') = 'aal2');
 
 create or replace function public.guardar_secreto_pagos(p_nombre text, p_valor text)
 returns void

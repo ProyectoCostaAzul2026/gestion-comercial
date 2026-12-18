@@ -8,6 +8,8 @@
 -- 3. Aceptación de las políticas del sistema por cada persona del equipo (tratamiento de sus datos, uso del sistema y
 --    confidencialidad), con la versión aceptada.
 --
+-- Aplicada en la base real el 18-dic con el sí de Luis (migración legal_tienda_y_sistema).
+--
 -- Deshacer: ver el final.
 
 begin;

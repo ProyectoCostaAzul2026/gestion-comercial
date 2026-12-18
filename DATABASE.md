@@ -1814,7 +1814,7 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
     - La venta del pedido pagado se registra con el medio Tarjeta y la referencia en las observaciones (no se tocaron
       las funciones de venta ni de caja; un medio propio "En línea" queda como decisión de Luis).
 38. **Parte legal** (migración `legal_tienda_y_sistema`, SQL en `sql/legal_tienda_y_sistema.sql`, prueba en
-    `sql/pruebas_web/15_legal.sql`; PENDIENTE de aplicar, espera el sí de Luis):
+    `sql/pruebas_web/15_legal.sql`; aplicada el 18-dic con el sí de Luis):
     - `configuracion_negocio` suma `razon_social`, `matricula_mercantil` y `correo_pqr`; `web_copia.refrescar_negocio`
       copia a `web.negocio.legal` (jsonb) la razón social, el NIT, la dirección, la ciudad, el teléfono, el correo y la
       matrícula: la Ley 1480 (artículo 50) exige mostrarlos en la tienda. Excepción aprobada por Luis el 18-dic a "sin NIT
@@ -1824,7 +1824,8 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
     - `profiles` suma `politicas_aceptadas_en` y `politicas_version`; `aceptar_politicas_sistema(version)` (cada persona,
       solo la suya y si está activa). El sistema pide aceptar la versión de `src/lib/legal.ts` (`/dashboard/legal`).
 39. **Cobro con QR en el mostrador y doble factor** (migración `cobros_mostrador`, SQL en `sql/cobros_mostrador.sql`,
-    prueba en `sql/pruebas_web/16_cobros_mostrador.sql`; PENDIENTE de aplicar, espera el sí de Luis):
+    prueba en `sql/pruebas_web/16_cobros_mostrador.sql`; aplicada el 18-dic con el sí de Luis, con la política de
+    `pagos_config` reescrita en `cobros_mostrador_politica_aal2` para que `auth.jwt()` se evalúe una vez):
     - `cobros_mostrador`: cada cobro con QR desde Nueva venta. `tipo` `wompi` (QR del Web Checkout por el total exacto)
       o `qr_fijo` (foto del QR de Nequi Negocios o DaviPlata, con `medio`), `monto`, `referencia` única (`M-` + 12
       hexadecimales al azar), `estado` (`pendiente`, `aprobado`, `rechazado`, `anulado`, `error`, `vencido`, `cancelado`,
@@ -1846,8 +1847,8 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
     - El pago se da por recibido solo con el evento firmado de Wompi o con la confirmación manual auditada del QR fijo;
       nunca con un pantallazo, un SMS ni la lectura de notificaciones.
 40. **Bandeja de WhatsApp y configuración del asistente** (migración `bandeja_whatsapp`, SQL en
-    `sql/bandeja_whatsapp.sql`, prueba en `sql/pruebas_web/17_bandeja_whatsapp.sql`; PENDIENTE de aplicar, espera el sí
-    de Luis; requiere `asistente_whatsapp`):
+    `sql/bandeja_whatsapp.sql`, prueba en `sql/pruebas_web/17_bandeja_whatsapp.sql`; aplicada el 18-dic con el sí de
+    Luis):
     - `asistente_config` (un registro): `activo` (apagado, después de la autorización todo pasa a una persona), `saludo`,
       `mensaje_fuera_horario`, `atencion_desde`/`atencion_hasta` (hora de Bogotá), `dias_atencion` (1 = lunes), `palabras_asesor`
       (minúscula, sin tildes), `horas_con_persona` (1 a 72), `limite_dia` (10 a 1000) y `opciones` del menú. La lee el
@@ -1866,8 +1867,8 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
     - `abrir_turno_asistente` usa el límite configurado y anota `ultimo_entrante_en`; `cerrar_turno_asistente` marca
       `pide_asesor_en` al pedir asesor y libera la conversación cuando el cliente vuelve al menú o pide la baja.
 41. **Clave del cliente y pago al enviar el pedido** (migración `pedidos_clave_cliente`, SQL en
-    `sql/pedidos_clave_cliente.sql`, prueba en `sql/pruebas_web/18_pedidos_clave_cliente.sql`; PENDIENTE de aplicar,
-    espera el sí de Luis; requiere `pagos_en_linea`):
+    `sql/pedidos_clave_cliente.sql`, prueba en `sql/pruebas_web/18_pedidos_clave_cliente.sql`; aplicada el 18-dic con
+    el sí de Luis):
     - La tienda crea para cada pedido una clave aleatoria de 256 bits que solo tiene el cliente (su navegador o su
       cuenta, en otro proyecto de Supabase). `web.pedidos.clave_hash` (anon puede insertarla) lleva su SHA-256; el
       disparador `trg_a_clave_pedido` la guarda en la variable de la transacción `costa.clave_pedido` antes de
