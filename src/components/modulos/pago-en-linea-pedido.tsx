@@ -29,8 +29,12 @@ export function PagoEnLineaPedido({ pedido: p, disponible }: { pedido: PedidoWeb
       const wa = enlaceWhatsApp(p.telefono, texto)
       if (wa) window.open(wa, '_blank', 'noopener,noreferrer')
       else {
-        await navigator.clipboard?.writeText(res.url)
-        toast.success('Enlace copiado')
+        try {
+          await navigator.clipboard.writeText(res.url)
+          toast.success('Enlace copiado')
+        } catch {
+          toast.error('No se pudo copiar el enlace. Revisa los permisos del portapapeles.')
+        }
       }
     } finally {
       setOcupado(false)
@@ -45,7 +49,7 @@ export function PagoEnLineaPedido({ pedido: p, disponible }: { pedido: PedidoWeb
       </p>
       {puedeCobrar && (
         <button type="button" disabled={ocupado} onClick={enviarEnlace}
-          className="inline-flex h-10 items-center gap-2 rounded-xl border border-linea px-3 text-sm font-semibold text-tinta hover:border-linea-fuerte disabled:opacity-50">
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accion px-3 text-sm font-semibold text-sobre-accion sm:w-auto disabled:opacity-50">
           {ocupado && <Loader2 className="size-4 animate-spin" aria-hidden />}Enviar enlace de pago
         </button>
       )}

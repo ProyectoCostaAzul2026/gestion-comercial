@@ -1261,7 +1261,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
   }
   const CAMPO = 'h-12 border-linea bg-superficie text-tinta placeholder:text-tenue'
   const ETIQUETA = 'text-sm font-semibold text-suave'
-  const BOTON_LINEA = 'flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-linea-fuerte bg-superficie text-[15px] font-semibold text-tinta transition-colors hover:bg-velo/5'
+  const BOTON_LINEA = 'flex h-12 min-w-0 aria-expanded:border-accion aria-expanded:bg-accion/10 items-center justify-center gap-2 rounded-xl border border-linea-fuerte bg-superficie text-[15px] font-semibold text-tinta transition-colors hover:bg-velo/5'
 
   const resumen = (
     <dl className="space-y-1.5 text-[15px]">
@@ -1315,7 +1315,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
           <button type="button" onClick={() => setMostrarCliente(v => !v)} aria-expanded={mostrarCliente}
             className="mr-1 flex h-11 max-w-[30%] sm:max-w-[40%] shrink-0 items-center gap-1.5 rounded-full border border-linea bg-superficie pl-2.5 pr-3 text-[15px] font-semibold text-tinta">
             <UserRound className="size-[18px] shrink-0" strokeWidth={1.75} aria-hidden />
-            <span className="truncate">{cliente.es_cliente_generico ? 'Mostrador' : cliente.nombre}</span>
+            <span className={cliente.es_cliente_generico ? 'truncate max-[399px]:sr-only' : 'truncate'}>{cliente.es_cliente_generico ? 'Mostrador' : cliente.nombre}</span>
           </button>
         )}
         {accionesCabecera}
@@ -1685,7 +1685,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
               )}
 
               {/* SERVICIO Y DESCUENTO */}
-              <div className="flex gap-2">
+              <div className="grid grid-cols-2 gap-2 min-[470px]:grid-cols-4">
                 <button type="button" className={BOTON_LINEA} aria-expanded={mostrarServicios} onClick={() => setMostrarServicios(v => !v)}>
                   <Wrench className="size-[18px]" strokeWidth={1.75} aria-hidden />Servicio
                 </button>
@@ -1849,12 +1849,12 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                 <p className="text-[15px] text-suave">
                   {lineas} {lineas === 1 ? 'línea' : 'líneas'}, {cliente.es_cliente_generico ? 'cliente de mostrador' : cliente.nombre}
                 </p>
-                <p className="cifra text-[56px] font-bold leading-none text-tinta">{pesos(totalRedondeado)}</p>
+                <p className="cifra text-[clamp(32px,10vw,56px)] font-bold leading-none text-tinta wrap-anywhere">{pesos(totalRedondeado)}</p>
               </div>
 
               <fieldset>
                 <legend className="mb-2.5 text-[17px] font-semibold text-tinta">¿Cómo paga?</legend>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2 min-[380px]:grid-cols-3">
                   {MEDIOS_VENTA.map(m => {
                     const activo = medioElegido === m.valor
                     return (

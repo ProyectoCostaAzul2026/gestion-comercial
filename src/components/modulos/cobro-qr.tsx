@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import qrcode from 'qrcode-generator'
-import { CheckCircle2, Loader2, QrCode } from 'lucide-react'
+import { CheckCircle2, Loader2, QrCode, ShieldCheck, Smartphone } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Dialogo } from '@/components/ui/dialogo'
@@ -42,7 +42,7 @@ function QrSvg({ texto }: { texto: string }) {
     return { n: n + 8, d: r.join('') }
   }, [texto])
   return (
-    <svg viewBox={`0 0 ${celdas.n} ${celdas.n}`} className="mx-auto w-64 max-w-full rounded-xl bg-white" role="img" aria-label="Código QR del pago">
+    <svg viewBox={`0 0 ${celdas.n} ${celdas.n}`} shapeRendering="crispEdges" className="mx-auto w-72 max-w-full bg-white" role="img" aria-label="Código QR del pago">
       <path d={celdas.d} fill="#000" />
     </svg>
   )
@@ -59,6 +59,7 @@ export function CobroQr({ total, onPagado, deshabilitado }: { total: number; onP
 
 
   async function abrir() {
+    setConfig(null)
     setAbierto(true)
     setCobro(null)
     setEstado('pendiente')
@@ -73,8 +74,10 @@ export function CobroQr({ total, onPagado, deshabilitado }: { total: number; onP
     try {
       const r = await fetch('/api/pagos/mostrador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ monto: total }) })
       const c = (await r.json().catch(() => ({}))) as { id?: string; referencia?: string; checkout?: string; vence_en?: string; mensaje?: string }
-      if (!r.ok || !c.id) return toast.error('No se pudo crear el cobro', { description: c.mensaje })
-      setCobro({ id: c.id, tipo: 'wompi', referencia: c.referencia!, checkout: c.checkout, vence: c.vence_en! })
+      if (!r.ok || !c.id || !c.checkout || !c.referencia || !c.vence_en) return toast.error('No se pudo crear el cobro', { description: c.mensaje })
+      setCobro({ id: c.id, tipo: 'wompi', referencia: c.referencia, checkout: c.checkout, vence: c.vence_en })
+    } catch {
+      toast.error('No se pudo consultar el cobro. Revisa tu conexión.')
     } finally {
       setOcupado(false)
     }
@@ -95,11 +98,12 @@ export function CobroQr({ total, onPagado, deshabilitado }: { total: number; onP
 
   // Wompi: se revisa el estado cada 3 segundos; el cambio solo lo hace el evento firmado de Wompi en el servidor
   useEffect(() => {
-    if (!cobro || cobro.tipo !== 'wompi' || estado !== 'pendiente') return
+    if (!abierto || !cobro || cobro.tipo !== 'wompi' || estado !== 'pendiente') return
+    let vigente = true
     const t = setInterval(async () => {
       const { data } = await supabase.from('cobros_mostrador').select('estado, metodo').eq('id', cobro.id).maybeSingle()
       const d = data as { estado: string; metodo: string | null } | null
-      if (!d || d.estado === 'pendiente') return
+      if (!vigente || !d || d.estado === 'pendiente') return
       setEstado(d.estado)
       if (d.estado === 'aprobado' && !avisado.current) {
         avisado.current = true
@@ -107,8 +111,8 @@ export function CobroQr({ total, onPagado, deshabilitado }: { total: number; onP
         alPagar.current({ cobroId: cobro.id, tipo: 'wompi', medioVenta: 'tarjeta', referencia: cobro.referencia, metodo: d.metodo })
       }
     }, 3000)
-    return () => clearInterval(t)
-  }, [cobro, estado, supabase, total])
+    return () => { vigente = false; clearInterval(t) }
+  }, [abierto, cobro, estado, supabase, total])
 
   async function confirmarManual() {
     if (!cobro) return
@@ -121,7 +125,13 @@ export function CobroQr({ total, onPagado, deshabilitado }: { total: number; onP
   }
 
   async function cancelar() {
-    if (cobro && estado === 'pendiente') await supabase.rpc('cancelar_cobro_mostrador', { p_id: cobro.id })
+    if (ocupado) return
+    if (cobro && estado === 'pendiente') {
+      setOcupado(true)
+      const { error } = await supabase.rpc('cancelar_cobro_mostrador', { p_id: cobro.id })
+      setOcupado(false)
+      if (error) return toast.error('No se pudo cancelar. Verifica el estado del cobro antes de reintentar.')
+    }
     setAbierto(false)
   }
 
@@ -132,8 +142,12 @@ export function CobroQr({ total, onPagado, deshabilitado }: { total: number; onP
       <Button type="button" variant="outline" className="h-12 w-full" disabled={deshabilitado || total <= 0} onClick={abrir}>
         <QrCode className="size-5" aria-hidden /> Cobrar con QR
       </Button>
-      <Dialogo abierto={abierto} alCambiar={(a) => { if (!a) cancelar() }} titulo="Cobrar con QR" descripcion={`Total: $${total.toLocaleString('es-CO')}`}>
+      <Dialogo abierto={abierto} alCambiar={(a) => { if (!a) cancelar() }} titulo="Cobrar con QR">
         <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-superficie-2 px-4 py-3">
+            <span className="text-sm font-semibold text-suave">{pagado ? 'Recibido' : 'Total a cobrar'}</span>
+            <strong className="cifra text-3xl text-tinta">${total.toLocaleString('es-CO')}</strong>
+          </div>
           <BotonVozPagos />
 
           {!cobro && !config && <p className="flex items-center gap-2 text-sm text-suave"><Loader2 className="size-4 animate-spin" aria-hidden />Cargando…</p>}
@@ -141,18 +155,24 @@ export function CobroQr({ total, onPagado, deshabilitado }: { total: number; onP
           {!cobro && config && (
             <div className="space-y-3">
               <div className="space-y-2 rounded-xl border border-linea p-3">
-                <p className="font-semibold text-tinta">Wompi</p>
-                <p className="text-sm text-suave">{USO_METODOS.wompi}</p>
-                <Button type="button" className="w-full" disabled={!config.wompi || ocupado} onClick={cobrarWompi}>
-                  {ocupado && <Loader2 className="size-4 animate-spin" aria-hidden />}{config.wompi ? 'Mostrar QR de Wompi' : 'No disponible: configúralo en Pago en línea'}
-                </Button>
+                <h3 className="flex items-center gap-2 font-bold text-tinta"><ShieldCheck className="size-5 text-entra" aria-hidden /> Wompi</h3>
+                <p className="text-sm text-suave">El sistema confirma el pago automáticamente.</p>
+                <details className="text-sm text-suave">
+                  <summary className="cursor-pointer py-2 font-semibold text-enlace">Medios y comisiones</summary>
+                  {USO_METODOS.wompi}
+                </details>
+                {config.wompi ? (
+                  <Button type="button" className="w-full" disabled={ocupado} onClick={cobrarWompi}>
+                    {ocupado && <Loader2 className="size-4 animate-spin" aria-hidden />} Mostrar QR de Wompi
+                  </Button>
+                ) : <p className="text-sm font-semibold text-aviso">No disponible. Configúralo en Pago en línea.</p>}
               </div>
               <div className="space-y-2 rounded-xl border border-linea p-3">
-                <p className="font-semibold text-tinta">QR fijo del negocio</p>
-                <p className="text-sm text-suave">{USO_METODOS.qr_fijo}</p>
+                <h3 className="flex items-center gap-2 font-bold text-tinta"><Smartphone className="size-5 text-enlace" aria-hidden /> QR fijo del negocio</h3>
+                <p className="text-sm text-suave">Confirma el ingreso en Nequi o DaviPlata antes de tocar «Recibido». Una captura de pantalla no acredita el pago.</p>
                 {config.qr.length === 0
                   ? <p className="text-sm text-aviso">No hay QR fijos cargados: un administrador los sube en Configuración › Pago en línea.</p>
-                  : <div className="grid grid-cols-2 gap-2">{config.qr.map((q) => (
+                  : <div className="grid gap-2 sm:grid-cols-2">{config.qr.map((q) => (
                     <Button key={q.medio} type="button" variant="outline" disabled={ocupado} onClick={() => cobrarQrFijo(q)}>{q.nombre || (q.medio === 'nequi' ? 'Nequi' : 'DaviPlata')}</Button>
                   ))}</div>}
               </div>
@@ -161,10 +181,19 @@ export function CobroQr({ total, onPagado, deshabilitado }: { total: number; onP
 
           {cobro && !pagado && cobro.tipo === 'wompi' && cobro.checkout && (
             <div className="space-y-2 text-center">
-              <QrSvg texto={cobro.checkout} />
-              <p className="text-sm text-suave">Que el cliente lo escanee con la cámara o con Nequi y pague ${total.toLocaleString('es-CO')}. Esperando la confirmación de Wompi…</p>
-              {['rechazado', 'error', 'anulado', 'vencido'].includes(estado) && <p className="text-sm text-sale">El pago quedó {estado}. Puedes intentar de nuevo.</p>}
-              <Button type="button" variant="outline" onClick={cancelar}>Cancelar el cobro</Button>
+              {estado === 'pendiente' ? (
+                <>
+                  <QrSvg texto={cobro.checkout} />
+                  <p className="text-sm text-suave">Escanea con la cámara o con Nequi.</p>
+                  <p role="status" className="font-semibold text-aviso">Esperando confirmación de Wompi…</p>
+                  <Button type="button" variant="outline" disabled={ocupado} onClick={cancelar}>Cancelar el cobro</Button>
+                </>
+              ) : (
+                <>
+                  <p role="alert" className="font-semibold text-sale">El pago quedó {estado}.</p>
+                  <Button type="button" variant="outline" onClick={abrir}>Volver a los medios de pago</Button>
+                </>
+              )}
             </div>
           )}
 

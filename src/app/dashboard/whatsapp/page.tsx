@@ -27,9 +27,8 @@ export default async function BandejaWhatsAppPage() {
     <div className="space-y-4">
       <EncabezadoPagina
         titulo="WhatsApp"
-        subtitulo="Conversaciones del número del negocio: toma las que piden un asesor y respóndelas desde aquí."
         acciones={esAdmin ? (
-          <Link href="/dashboard/whatsapp/asistente" className={buttonVariants({ variant: 'outline', size: 'sm' })}><Settings className="size-4" aria-hidden />Asistente</Link>
+          <Link href="/dashboard/whatsapp/asistente" className={buttonVariants({ variant: 'outline' })}><Settings className="size-4" aria-hidden />Asistente</Link>
         ) : undefined}
       />
       <BotonVozPagos />
