@@ -1757,3 +1757,59 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
       de 100000 vueltas, con los campos del cupón; `web.cupones_excluidos` dice qué productos no puede tocar cada
       porcentaje. `web.pedidos.cupon` lleva el código y `recibir_pedido` lo vuelve a validar y cobra; cada línea queda
       con `cupon` y `precio_sin_cupon`, y `pedidos_web` guarda `cupon_codigo`, `cupon_id` y `descuento_cupon`.
+35. **Factura electrónica de venta** (migración `factura_electronica_emision`, SQL en `sql/factura_electronica_emision.sql`,
+    prueba en `sql/pruebas_web/12_factura_electronica.sql`; aplicada el 18-dic con el sí de Luis):
+    - `clientes` suma `tipo_documento` (tabla 13.2.1 de la DIAN, por defecto 13 cédula), `dv`, `tipo_persona`,
+      `responsabilidad_fiscal` (R-99-PN por defecto), `responsable_iva` y `municipio_codigo` (DANE).
+    - `facturacion_config` (un registro, `id = true`): `conector` (`simulado`, `dian`, `siigo`), `ambiente` (`pruebas`,
+      `produccion`), `emisor` (jsonb con razón social, NIT, DV, dirección, municipio, correo...), `software_id`,
+      `test_set_id`, `siigo` (jsonb con los identificadores de comprobante, vendedor y formas de pago) y
+      `emitir_al_vender` (apagado: la caja solo factura sola si el administrador lo enciende). La leen todos con sesión;
+      la cambia el administrador. Sin secretos.
+    - `facturacion_resoluciones`: numeración por ambiente y tipo (`factura` con resolución, prefijo de hasta 4, rango y
+      vigencia; `nota_credito` con su consecutivo). Una sola activa por ambiente y tipo; `siguiente` lo avanza la base.
+    - `facturas_electronicas`: una fila por factura o nota (`numero_completo` = prefijo + número, único por ambiente),
+      con la foto de la venta en `documento`, `estado` (`pendiente`, `aceptada`, `rechazada`, `error`,
+      `no_disponible`), `cufe`, `xml` firmado, `respuesta`, `mensajes`, `intentos` y `externo_id` (Siigo). Una factura por
+      venta, ambiente y conector; una nota por devolución y una por anulación. La leen todos; nadie la escribe directo.
+    - RPC: `preparar_factura_electronica(venta)` (vendedor o administrador: valida cliente con documento, venta no
+      anulada y resolución vigente con números; reserva el número con bloqueo y guarda la foto; si ya existe devuelve la
+      misma), `preparar_nota_credito(factura, devolucion?)` (administrador; sin devolución es la anulación, concepto 2;
+      no deja acreditar más que la factura), `registrar_resultado_factura` (solo `service_role`: el servidor anota estado,
+      CUFE y XML; una aceptada ya no cambia), `borrar_facturas_simuladas()` (administrador; reinicia la numeración de
+      pruebas), `guardar_secreto_facturacion(nombre, valor)` (administrador; guarda o borra en Vault
+      `fe_certificado`, `fe_certificado_clave`, `fe_software_pin`, `fe_clave_tecnica_pruebas`,
+      `fe_clave_tecnica_produccion`, `siigo_usuario`, `siigo_llave`), `secretos_facturacion_guardados()` (administrador:
+      solo nombres y fecha) y `secretos_facturacion()` (solo `service_role`).
+    - El XML, el CUFE, la firma XAdES y los envíos viven en `src/lib/facturacion/` y `src/app/api/facturacion/` (ver
+      `docs/factura-electronica.md`).
+36. **Asistente de WhatsApp** (migración `asistente_whatsapp`, SQL en `sql/asistente_whatsapp.sql`, prueba en
+    `sql/pruebas_web/13_asistente_whatsapp.sql`; aplicada el 18-dic con el sí de Luis):
+    - `asistente_conversaciones` (clave `telefono` con indicativo): `nombre` de WhatsApp, `estado` (jsonb del motor:
+      paso, carrito, resultados...), `consentimiento` con `consentimiento_en` y el texto aceptado (Ley 1581), `baja`,
+      `humano_hasta` (atiende una persona), `mensajes_dia`/`dia` (límite diario) y `ultimo_mensaje_en`.
+    - `asistente_mensajes`: lo que entra (con `whatsapp_id` único, así un reintento de Meta no se procesa dos veces) y lo
+      que sale. Se borran solos a los 180 días (pg_cron `purgar-mensajes-asistente`, 8:20 UTC).
+    - Solo el administrador lee las dos tablas. Escriben `abrir_turno_asistente` y `cerrar_turno_asistente`, solo
+      `service_role` (el webhook). `borrar_conversacion_asistente(telefono)` (administrador) borra los datos de un número;
+      si pidió la baja queda solo esa marca.
+    - Los pedidos del asistente entran por el buzón `web.pedidos` con la clave pública, igual que los de la tienda (código
+      `W-XXXXX`, nota "Pedido por el asistente de WhatsApp"). El estado de un pedido se consulta con la clave de servicio
+      y solo si el código es del mismo teléfono.
+37. **Pago en línea con Wompi** (migración `pagos_en_linea`, SQL en `sql/pagos_en_linea.sql`, prueba en
+    `sql/pruebas_web/14_pagos_en_linea.sql`; aplicada el 18-dic con el sí de Luis):
+    - `pedidos_web` suma `pago_estado` (`sin_pago`, `pendiente`, `aprobado`, `rechazado`, `anulado`, `error`),
+      `pago_referencia` (única; una por intento: código + fecha y hora), `pago_transaccion`, `pago_monto`, `pago_metodo`,
+      `pago_ambiente` y `pago_actualizado_en`.
+    - `pagos_config` (un registro): `llave_publica` (`pub_test_` o `pub_prod_`, no es secreta) y `activo`. La leen todos
+      con sesión; la cambia el administrador. `pagos_eventos`: cada evento o consulta de Wompi con su resultado; solo la
+      lee el administrador.
+    - Vault: `wompi_integridad` y `wompi_eventos` (los guarda el administrador con `guardar_secreto_pagos`) y
+      `pagos_enlaces` (la firma de los enlaces, generada por la migración; nadie la ve). `secretos_pagos()` solo
+      `service_role`; `secretos_pagos_guardados()` muestra al administrador nombres y fechas.
+    - `preparar_pago_pedido(codigo, ambiente)` (solo `service_role`): solo pedidos (no cotizaciones) en `aceptado`,
+      `alistamiento` o `listo`, sin pago aprobado y con total; pone la referencia y devuelve el monto en centavos de la
+      base. `registrar_evento_pago(...)` (solo `service_role`): anota todo; cambia el pago solo si el checksum es válido,
+      la referencia existe y el monto es igual al total; un aprobado solo cambia con una anulación.
+    - La venta del pedido pagado se registra con el medio Tarjeta y la referencia en las observaciones (no se tocaron
+      las funciones de venta ni de caja; un medio propio "En línea" queda como decisión de Luis).

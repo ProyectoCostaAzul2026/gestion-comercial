@@ -7,6 +7,8 @@ export default async function NuevoClientePage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
+  // ¿La base ya tiene los datos fiscales? (migración factura_electronica_emision)
+  const { error } = await supabase.from('clientes').select('tipo_documento').limit(1)
 
   return (
     <div className="-m-4 md:-m-6">
@@ -17,7 +19,7 @@ export default async function NuevoClientePage() {
         </div>
       </div>
       <div className="max-w-md p-4">
-        <ClienteForm />
+        <ClienteForm conDatosFiscales={!error} />
       </div>
     </div>
   )

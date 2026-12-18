@@ -390,3 +390,25 @@ el uso; 2) intentar el mismo cupón otra vez con ese cliente: debe decir "ya se 
 venta; 3) con la regla "Compra desde un valor", hacer una venta por encima del valor y anotar el código CA; devolver
 parte de los productos hasta quedar por debajo del valor: en "Últimos cupones entregados" el código debe salir anulado;
 4) anular las ventas y eliminar los cupones de prueba.
+
+### Sistema: factura electrónica (simulada, DIAN y Siigo detenidos)
+
+`sql/factura_electronica_emision.sql` (probada en la base local: 53 casos), motor en `src/lib/facturacion/`, pantalla en
+el detalle de la venta y en Configuración › Factura electrónica, datos fiscales en la ficha del cliente. Migración aplicada y
+PR unido el 18-dic con el sí de Luis. Prueba de Luis: los pasos de "Cómo probar hoy" en
+`docs/factura-electronica.md`.
+
+### Sistema: asistente de WhatsApp (simulador; conexión con Meta detenida)
+
+`sql/asistente_whatsapp.sql` (probada en la base local: 18 casos), motor en `src/lib/asistente/`, simulador en Más ›
+Asistente de WhatsApp y webhook en `/api/whatsapp/webhook`. Migración aplicada y PR unido el 18-dic con el
+sí de Luis. Prueba de Luis: "Cómo probar hoy" de `docs/asistente-whatsapp.md`; para la conexión real, "Cómo
+conectarlo".
+
+### Sistema y tienda: pago en línea con Wompi (sandbox)
+
+`sql/pagos_en_linea.sql` (probada en la base local: 26 casos), rutas `/api/pagos/*` y Configuración › Pago en línea en
+el sistema; páginas `/pagar/[codigo]` en la tienda (PR tienda-costa-azul#14). Migración aplicada, PR unidos y
+`SISTEMA_URL` en Vercel de la tienda el 18-dic con el sí de Luis. Prueba de Luis: "Cómo probar sin dinero
+real" de `docs/pago-en-linea.md`.
+

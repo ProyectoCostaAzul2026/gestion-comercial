@@ -2,7 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { VentasParalelas } from '@/components/modulos/ventas-paralelas'
 import { COLUMNAS_VENTA_EN_CURSO, type VentaEnCurso } from '@/lib/ventas-en-curso'
-import { CAMPOS_PEDIDO_WEB, ESTADOS_PARA_VENDER, type PedidoWeb } from '@/lib/pedidos-web'
+import { CAMPOS_PAGO_PEDIDO_WEB, CAMPOS_PEDIDO_WEB, ESTADOS_PARA_VENDER, type PedidoWeb } from '@/lib/pedidos-web'
 import type { PedidoParaVender } from '@/components/modulos/ventas-paralelas'
 import { CAMPOS_PRODUCTO_VENTA } from '@/lib/campos-venta'
 
@@ -69,8 +69,12 @@ export default async function NuevaVentaPage({ searchParams }: { searchParams: P
 }
 
 async function cargarPedido(supabase: Awaited<ReturnType<typeof createClient>>, id: string): Promise<PedidoParaVender | null> {
-  const { data } = await supabase.from('pedidos_web').select(CAMPOS_PEDIDO_WEB).eq('id', id).maybeSingle()
-  const p = data as unknown as PedidoWeb | null
+  const [{ data }, pago] = await Promise.all([
+    supabase.from('pedidos_web').select(CAMPOS_PEDIDO_WEB).eq('id', id).maybeSingle(),
+    // Pago en línea (migración pagos_en_linea); sin ella, el pedido sale sin pago
+    supabase.from('pedidos_web').select(CAMPOS_PAGO_PEDIDO_WEB).eq('id', id).maybeSingle(),
+  ])
+  const p = data ? ({ ...(data as unknown as PedidoWeb), ...(pago.error ? {} : (pago.data as Partial<PedidoWeb> | null) ?? {}) }) : null
   if (!p || p.tipo !== 'pedido' || p.venta_id || !ESTADOS_PARA_VENDER.includes(p.estado)) return null
   const ids = [...new Set(p.items.map(i => i.producto_id))]
   const [{ data: productos }, { data: promociones }] = await Promise.all([

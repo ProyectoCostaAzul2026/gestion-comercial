@@ -319,6 +319,24 @@ nómina).
   costo del proveedor marcado `es_costo_base_manual` o, si no hay, el menor de `producto_proveedores`.
 - `configuracion_negocio` es un registro único: datos del negocio, logo, `margen_default` (0.40),
   `max_descuento_porcentaje` (0.10) y montos base de caja.
+- **Factura electrónica de venta** (`src/lib/facturacion/`, `src/app/api/facturacion/`, migración
+  `factura_electronica_emision`, nota 35 de `DATABASE.md`, guía en `docs/factura-electronica.md`): la base reserva el
+  número y guarda la foto de la venta; el servidor arma el XML UBL 2.1, el CUFE (SHA-384), la firma XAdES-EPES y lo
+  manda por el conector de Configuración › Factura electrónica: `simulado` (prueba completa sin validez), `dian`
+  (software propio, detenido sin certificado y `FACTURACION_DIAN_ACTIVA=si`) o `siigo` (respaldo, detenido sin
+  credenciales y `FACTURACION_SIIGO_ACTIVA=si`). Secretos en Vault, nunca en el código. El XML no usa librerías: árbol
+  propio con forma canónica (`xml.ts`); se verificó contra el XSD de OASIS y con lxml/openssl. Toda regla nueva lleva su
+  spec en `specs/facturacion.spec.ts`. El negocio no es responsable de IVA: la factura sale sin IVA discriminado.
+- **Asistente de WhatsApp** (`src/lib/asistente/`, webhook `src/app/api/whatsapp/webhook`, simulador
+  `/dashboard/whatsapp`, migración `asistente_whatsapp`, nota 36 de `DATABASE.md`, guía en `docs/asistente-whatsapp.md`):
+  motor por reglas sin IA (autorización Ley 1581, búsqueda en `web.catalogo`, pedido al buzón `web.pedidos`, estado de
+  pedido, asesor y BAJA). Detenido sin `WHATSAPP_ASISTENTE_ACTIVO=si` y las credenciales de Meta; specs en
+  `specs/asistente.spec.ts`.
+- **Pago en línea con Wompi** (`src/lib/pagos/`, rutas `src/app/api/pagos/`, Configuración › Pago en línea, migración
+  `pagos_en_linea`, nota 37 de `DATABASE.md`, guía en `docs/pago-en-linea.md`): se paga después de aceptar el pedido web,
+  con un enlace firmado a la tienda (`/pagar/[codigo]` en tienda-costa-azul, que pide los datos a
+  `/api/pagos/wompi/preparar`); el monto sale de la base y el pago se confirma con el evento firmado de Wompi. En pruebas
+  (`pub_test_`) no mueve dinero. Specs en `specs/pagos.spec.ts`.
 
 ## Modelo de productos y familias
 

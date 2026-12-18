@@ -68,7 +68,15 @@ export interface PedidoWeb {
   cliente_lng?: number | null
   distancia_km?: number | null
   zona_por?: 'ubicacion' | 'manual' | null
+  /** Pago en línea (migración pagos_en_linea). Llega aparte: ver CAMPOS_PAGO_PEDIDO_WEB. */
+  pago_estado?: 'sin_pago' | 'pendiente' | 'aprobado' | 'rechazado' | 'anulado' | 'error' | null
+  pago_monto?: number | null
+  pago_referencia?: string | null
+  pago_metodo?: string | null
 }
+
+/** Columnas de la migración pagos_en_linea, en otra consulta para que la bandeja siga sin ella */
+export const CAMPOS_PAGO_PEDIDO_WEB = 'id, pago_estado, pago_monto, pago_referencia, pago_metodo'
 
 /**
  * Columnas de la migración web_etapa5_ubicacion. Se leen en otra consulta para que la bandeja siga funcionando

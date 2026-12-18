@@ -14,6 +14,89 @@ export type Database = {
   }
   public: {
     Tables: {
+      asistente_conversaciones: {
+        Row: {
+          baja: boolean
+          baja_en: string | null
+          consentimiento: boolean | null
+          consentimiento_en: string | null
+          consentimiento_texto: string | null
+          creada_en: string
+          dia: string
+          estado: Json
+          humano_hasta: string | null
+          mensajes_dia: number
+          nombre: string | null
+          telefono: string
+          ultimo_mensaje_en: string | null
+        }
+        Insert: {
+          baja?: boolean
+          baja_en?: string | null
+          consentimiento?: boolean | null
+          consentimiento_en?: string | null
+          consentimiento_texto?: string | null
+          creada_en?: string
+          dia?: string
+          estado?: Json
+          humano_hasta?: string | null
+          mensajes_dia?: number
+          nombre?: string | null
+          telefono: string
+          ultimo_mensaje_en?: string | null
+        }
+        Update: {
+          baja?: boolean
+          baja_en?: string | null
+          consentimiento?: boolean | null
+          consentimiento_en?: string | null
+          consentimiento_texto?: string | null
+          creada_en?: string
+          dia?: string
+          estado?: Json
+          humano_hasta?: string | null
+          mensajes_dia?: number
+          nombre?: string | null
+          telefono?: string
+          ultimo_mensaje_en?: string | null
+        }
+        Relationships: []
+      }
+      asistente_mensajes: {
+        Row: {
+          contenido: Json
+          creado_en: string
+          direccion: string
+          id: number
+          telefono: string
+          whatsapp_id: string | null
+        }
+        Insert: {
+          contenido: Json
+          creado_en?: string
+          direccion: string
+          id?: number
+          telefono: string
+          whatsapp_id?: string | null
+        }
+        Update: {
+          contenido?: Json
+          creado_en?: string
+          direccion?: string
+          id?: number
+          telefono?: string
+          whatsapp_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "asistente_mensajes_telefono_fkey"
+            columns: ["telefono"]
+            isOneToOne: false
+            referencedRelation: "asistente_conversaciones"
+            referencedColumns: ["telefono"]
+          },
+        ]
+      }
       _prisma_migrations: {
         Row: {
           applied_steps_count: number
@@ -476,37 +559,55 @@ export type Database = {
           activo: boolean
           created_at: string
           direccion: string | null
+          dv: string | null
           email: string | null
           es_cliente_generico: boolean
           id: string
+          municipio_codigo: string | null
           nit_cc: string | null
           nombre: string
           notas: string | null
+          responsabilidad_fiscal: string
+          responsable_iva: boolean
           telefono: string | null
+          tipo_documento: string
+          tipo_persona: string
         }
         Insert: {
           activo?: boolean
           created_at?: string
           direccion?: string | null
+          dv?: string | null
           email?: string | null
           es_cliente_generico?: boolean
           id?: string
+          municipio_codigo?: string | null
           nit_cc?: string | null
           nombre: string
           notas?: string | null
+          responsabilidad_fiscal?: string
+          responsable_iva?: boolean
           telefono?: string | null
+          tipo_documento?: string
+          tipo_persona?: string
         }
         Update: {
           activo?: boolean
           created_at?: string
           direccion?: string | null
+          dv?: string | null
           email?: string | null
           es_cliente_generico?: boolean
           id?: string
+          municipio_codigo?: string | null
           nit_cc?: string | null
           nombre?: string
           notas?: string | null
+          responsabilidad_fiscal?: string
+          responsable_iva?: boolean
           telefono?: string | null
+          tipo_documento?: string
+          tipo_persona?: string
         }
         Relationships: []
       }
@@ -937,6 +1038,203 @@ export type Database = {
             columns: ["venta_id"]
             isOneToOne: false
             referencedRelation: "ventas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      facturacion_config: {
+        Row: {
+          actualizado_en: string
+          ambiente: string
+          conector: string
+          emisor: Json
+          emitir_al_vender: boolean
+          id: boolean
+          siigo: Json
+          software_id: string | null
+          test_set_id: string | null
+        }
+        Insert: {
+          actualizado_en?: string
+          ambiente?: string
+          conector?: string
+          emisor?: Json
+          emitir_al_vender?: boolean
+          id?: boolean
+          siigo?: Json
+          software_id?: string | null
+          test_set_id?: string | null
+        }
+        Update: {
+          actualizado_en?: string
+          ambiente?: string
+          conector?: string
+          emisor?: Json
+          emitir_al_vender?: boolean
+          id?: boolean
+          siigo?: Json
+          software_id?: string | null
+          test_set_id?: string | null
+        }
+        Relationships: []
+      }
+      facturacion_resoluciones: {
+        Row: {
+          activa: boolean
+          ambiente: string
+          creada_en: string
+          desde: number
+          fecha_resolucion: string | null
+          hasta: number
+          id: string
+          prefijo: string
+          resolucion: string | null
+          siguiente: number
+          tipo: string
+          vigente_desde: string | null
+          vigente_hasta: string | null
+        }
+        Insert: {
+          activa?: boolean
+          ambiente: string
+          creada_en?: string
+          desde: number
+          fecha_resolucion?: string | null
+          hasta: number
+          id?: string
+          prefijo?: string
+          resolucion?: string | null
+          siguiente: number
+          tipo: string
+          vigente_desde?: string | null
+          vigente_hasta?: string | null
+        }
+        Update: {
+          activa?: boolean
+          ambiente?: string
+          creada_en?: string
+          desde?: number
+          fecha_resolucion?: string | null
+          hasta?: number
+          id?: string
+          prefijo?: string
+          resolucion?: string | null
+          siguiente?: number
+          tipo?: string
+          vigente_desde?: string | null
+          vigente_hasta?: string | null
+        }
+        Relationships: []
+      }
+      facturas_electronicas: {
+        Row: {
+          actualizada_en: string
+          ambiente: string
+          conector: string
+          creada_por: string | null
+          cufe: string | null
+          devolucion_id: string | null
+          documento: Json
+          emitida_en: string
+          estado: string
+          externo_id: string | null
+          factura_id: string | null
+          id: string
+          intentos: number
+          mensajes: Json
+          motivo: string | null
+          motivo_codigo: string | null
+          numero: number
+          numero_completo: string | null
+          prefijo: string
+          resolucion_id: string
+          respuesta: Json | null
+          tipo: string
+          total: number
+          venta_id: string
+          xml: string | null
+        }
+        Insert: {
+          actualizada_en?: string
+          ambiente: string
+          conector: string
+          creada_por?: string | null
+          cufe?: string | null
+          devolucion_id?: string | null
+          documento: Json
+          emitida_en?: string
+          estado?: string
+          externo_id?: string | null
+          factura_id?: string | null
+          id?: string
+          intentos?: number
+          mensajes?: Json
+          motivo?: string | null
+          motivo_codigo?: string | null
+          numero: number
+          numero_completo?: string | null
+          prefijo: string
+          resolucion_id: string
+          respuesta?: Json | null
+          tipo: string
+          total: number
+          venta_id: string
+          xml?: string | null
+        }
+        Update: {
+          actualizada_en?: string
+          ambiente?: string
+          conector?: string
+          creada_por?: string | null
+          cufe?: string | null
+          devolucion_id?: string | null
+          documento?: Json
+          emitida_en?: string
+          estado?: string
+          externo_id?: string | null
+          factura_id?: string | null
+          id?: string
+          intentos?: number
+          mensajes?: Json
+          motivo?: string | null
+          motivo_codigo?: string | null
+          numero?: number
+          numero_completo?: string | null
+          prefijo?: string
+          resolucion_id?: string
+          respuesta?: Json | null
+          tipo?: string
+          total?: number
+          venta_id?: string
+          xml?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "facturas_electronicas_venta_id_fkey"
+            columns: ["venta_id"]
+            isOneToOne: false
+            referencedRelation: "ventas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "facturas_electronicas_factura_id_fkey"
+            columns: ["factura_id"]
+            isOneToOne: false
+            referencedRelation: "facturas_electronicas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "facturas_electronicas_devolucion_id_fkey"
+            columns: ["devolucion_id"]
+            isOneToOne: false
+            referencedRelation: "devoluciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "facturas_electronicas_resolucion_id_fkey"
+            columns: ["resolucion_id"]
+            isOneToOne: false
+            referencedRelation: "facturacion_resoluciones"
             referencedColumns: ["id"]
           },
         ]
@@ -2006,6 +2304,75 @@ export type Database = {
           },
         ]
       }
+      pagos_config: {
+        Row: {
+          activo: boolean
+          actualizado_en: string
+          id: boolean
+          llave_publica: string | null
+          proveedor: string
+        }
+        Insert: {
+          activo?: boolean
+          actualizado_en?: string
+          id?: boolean
+          llave_publica?: string | null
+          proveedor?: string
+        }
+        Update: {
+          activo?: boolean
+          actualizado_en?: string
+          id?: boolean
+          llave_publica?: string | null
+          proveedor?: string
+        }
+        Relationships: []
+      }
+      pagos_eventos: {
+        Row: {
+          ambiente: string | null
+          estado: string | null
+          evento: Json
+          id: number
+          metodo: string | null
+          monto_centavos: number | null
+          proveedor: string
+          recibido_en: string
+          referencia: string | null
+          resultado: string | null
+          transaccion: string | null
+          valido: boolean
+        }
+        Insert: {
+          ambiente?: string | null
+          estado?: string | null
+          evento: Json
+          id?: number
+          metodo?: string | null
+          monto_centavos?: number | null
+          proveedor?: string
+          recibido_en?: string
+          referencia?: string | null
+          resultado?: string | null
+          transaccion?: string | null
+          valido: boolean
+        }
+        Update: {
+          ambiente?: string | null
+          estado?: string | null
+          evento?: Json
+          id?: number
+          metodo?: string | null
+          monto_centavos?: number | null
+          proveedor?: string
+          recibido_en?: string
+          referencia?: string | null
+          resultado?: string | null
+          transaccion?: string | null
+          valido?: boolean
+        }
+        Relationships: []
+      }
       pedidos_web: {
         Row: {
           actualizado_en: string
@@ -2031,6 +2398,13 @@ export type Database = {
           motivo: string | null
           nombre: string
           notas: string | null
+          pago_actualizado_en: string | null
+          pago_ambiente: string | null
+          pago_estado: string
+          pago_metodo: string | null
+          pago_monto: number | null
+          pago_referencia: string | null
+          pago_transaccion: string | null
           subtotal: number
           telefono: string
           texto_autorizacion: string
@@ -2065,6 +2439,13 @@ export type Database = {
           motivo?: string | null
           nombre: string
           notas?: string | null
+          pago_actualizado_en?: string | null
+          pago_ambiente?: string | null
+          pago_estado?: string
+          pago_metodo?: string | null
+          pago_monto?: number | null
+          pago_referencia?: string | null
+          pago_transaccion?: string | null
           subtotal: number
           telefono: string
           texto_autorizacion: string
@@ -2099,6 +2480,13 @@ export type Database = {
           motivo?: string | null
           nombre?: string
           notas?: string | null
+          pago_actualizado_en?: string | null
+          pago_ambiente?: string | null
+          pago_estado?: string
+          pago_metodo?: string | null
+          pago_monto?: number | null
+          pago_referencia?: string | null
+          pago_transaccion?: string | null
           subtotal?: number
           telefono?: string
           texto_autorizacion?: string
@@ -3162,6 +3550,81 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      guardar_secreto_pagos: {
+        Args: { p_nombre: string; p_valor: string }
+        Returns: undefined
+      }
+      preparar_pago_pedido: {
+        Args: { p_ambiente: string; p_codigo: string }
+        Returns: Json
+      }
+      registrar_evento_pago: {
+        Args: {
+          p_ambiente: string | null
+          p_estado: string
+          p_evento: Json
+          p_metodo: string | null
+          p_monto_centavos: number
+          p_referencia: string
+          p_transaccion: string
+          p_valido: boolean
+        }
+        Returns: string
+      }
+      secretos_pagos: { Args: never; Returns: Json }
+      secretos_pagos_guardados: {
+        Args: never
+        Returns: { actualizado: string; nombre: string }[]
+      }
+      abrir_turno_asistente: {
+        Args: {
+          p_entrada: Json
+          p_limite_dia?: number
+          p_nombre: string | null
+          p_telefono: string
+          p_whatsapp_id: string
+        }
+        Returns: Json
+      }
+      borrar_conversacion_asistente: {
+        Args: { p_telefono: string }
+        Returns: undefined
+      }
+      cerrar_turno_asistente: {
+        Args: { p_acciones: Json; p_estado: Json; p_salidas: Json; p_telefono: string }
+        Returns: undefined
+      }
+      borrar_facturas_simuladas: { Args: never; Returns: number }
+      guardar_secreto_facturacion: {
+        Args: { p_nombre: string; p_valor: string }
+        Returns: undefined
+      }
+      preparar_factura_electronica: {
+        Args: { p_venta_id: string }
+        Returns: string
+      }
+      preparar_nota_credito: {
+        Args: { p_devolucion_id?: string; p_factura_id: string }
+        Returns: string
+      }
+      registrar_resultado_factura: {
+        Args: {
+          p_cufe: string | null
+          p_emitida_en: string | null
+          p_externo_id?: string | null
+          p_estado: string
+          p_id: string
+          p_mensajes: Json
+          p_respuesta: Json
+          p_xml: string | null
+        }
+        Returns: undefined
+      }
+      secretos_facturacion: { Args: never; Returns: Json }
+      secretos_facturacion_guardados: {
+        Args: never
+        Returns: { actualizado: string; nombre: string }[]
+      }
       abrir_caja: { Args: { p_monto_base: number }; Returns: string }
       aceptar_venta_en_curso: { Args: { p_id: string }; Returns: undefined }
       actualizar_denominaciones: {

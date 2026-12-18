@@ -6,6 +6,9 @@ import { EnlaceA, MiniaturaProducto, rutaProducto } from '@/components/ui/produc
 import { BotonAtras } from '@/components/ui/boton-atras'
 import { Printer } from 'lucide-react'
 import { VentaAcciones, type AccionVenta } from '@/components/modulos/venta-acciones'
+import { FacturaElectronicaVenta } from '@/components/modulos/factura-electronica-venta'
+import type { ConfigFacturacion, FilaFactura, ResolucionFila } from '@/lib/facturacion/motor'
+import type { ClienteFiscal } from '@/lib/facturacion/documento'
 
 const METODO_LABEL: Record<string, string> = {
   efectivo: 'Efectivo',
@@ -107,6 +110,20 @@ export default async function VentaDetallePage({
     return suma + fuentes.reduce((s, f) => s + Number(f.monto ?? 0), 0)
   }, 0)
   const creditoVenta = credito ? { saldoPendiente: Number(credito.saldo_pendiente), abonado } : null
+
+  // Factura electrónica (si la migración factura_electronica_emision ya está en la base)
+  const [{ data: facturasFe, error: errorFe }, { data: configFe }, { data: resolucionesFe }, { data: clienteFe }] = await Promise.all([
+    supabase
+      .from('facturas_electronicas')
+      .select('id, tipo, venta_id, factura_id, devolucion_id, resolucion_id, ambiente, conector, prefijo, numero, numero_completo, emitida_en, estado, cufe, mensajes, intentos, documento, total, motivo_codigo, motivo, externo_id')
+      .eq('venta_id', id)
+      .order('emitida_en'),
+    supabase.from('facturacion_config').select('conector, ambiente, emisor, software_id, test_set_id, siigo, emitir_al_vender').maybeSingle(),
+    supabase.from('facturacion_resoluciones').select('*'),
+    cliente?.id
+      ? supabase.from('clientes').select('id, nombre, nit_cc, tipo_documento, dv, tipo_persona, responsabilidad_fiscal, responsable_iva, direccion, municipio_codigo, email, telefono').eq('id', cliente.id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ])
 
   const estadoBadge =
     venta.estado === 'anulada' ? 'border-brand-red/30 bg-brand-red/20 text-sale'
@@ -235,6 +252,17 @@ export default async function VentaDetallePage({
           )}
         </dl>
       </div>
+
+      <FacturaElectronicaVenta
+        ventaId={id}
+        esAdmin={esAdmin}
+        ventaAnulada={venta.estado === 'anulada'}
+        facturas={errorFe ? null : ((facturasFe ?? []) as unknown as FilaFactura[])}
+        config={(configFe as unknown as ConfigFacturacion) ?? null}
+        resoluciones={(resolucionesFe ?? []) as unknown as ResolucionFila[]}
+        devoluciones={(devoluciones ?? []).map((d) => ({ id: d.id, tipo: d.tipo, monto_devuelto: Number(d.monto_devuelto), created_at: d.created_at }))}
+        cliente={(clienteFe as (Partial<ClienteFiscal> & { id: string }) | null) ?? (cliente?.id ? { id: cliente.id, nombre: cliente.nombre, nit_cc: cliente.nit_cc ?? null } : null)}
+      />
 
       {/* Productos */}
       <div className="rounded-2xl bg-superficie p-4">
