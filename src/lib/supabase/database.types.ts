@@ -2304,6 +2304,75 @@ export type Database = {
           },
         ]
       }
+      pagos_config: {
+        Row: {
+          activo: boolean
+          actualizado_en: string
+          id: boolean
+          llave_publica: string | null
+          proveedor: string
+        }
+        Insert: {
+          activo?: boolean
+          actualizado_en?: string
+          id?: boolean
+          llave_publica?: string | null
+          proveedor?: string
+        }
+        Update: {
+          activo?: boolean
+          actualizado_en?: string
+          id?: boolean
+          llave_publica?: string | null
+          proveedor?: string
+        }
+        Relationships: []
+      }
+      pagos_eventos: {
+        Row: {
+          ambiente: string | null
+          estado: string | null
+          evento: Json
+          id: number
+          metodo: string | null
+          monto_centavos: number | null
+          proveedor: string
+          recibido_en: string
+          referencia: string | null
+          resultado: string | null
+          transaccion: string | null
+          valido: boolean
+        }
+        Insert: {
+          ambiente?: string | null
+          estado?: string | null
+          evento: Json
+          id?: number
+          metodo?: string | null
+          monto_centavos?: number | null
+          proveedor?: string
+          recibido_en?: string
+          referencia?: string | null
+          resultado?: string | null
+          transaccion?: string | null
+          valido: boolean
+        }
+        Update: {
+          ambiente?: string | null
+          estado?: string | null
+          evento?: Json
+          id?: number
+          metodo?: string | null
+          monto_centavos?: number | null
+          proveedor?: string
+          recibido_en?: string
+          referencia?: string | null
+          resultado?: string | null
+          transaccion?: string | null
+          valido?: boolean
+        }
+        Relationships: []
+      }
       pedidos_web: {
         Row: {
           actualizado_en: string
@@ -2329,6 +2398,13 @@ export type Database = {
           motivo: string | null
           nombre: string
           notas: string | null
+          pago_actualizado_en: string | null
+          pago_ambiente: string | null
+          pago_estado: string
+          pago_metodo: string | null
+          pago_monto: number | null
+          pago_referencia: string | null
+          pago_transaccion: string | null
           subtotal: number
           telefono: string
           texto_autorizacion: string
@@ -2363,6 +2439,13 @@ export type Database = {
           motivo?: string | null
           nombre: string
           notas?: string | null
+          pago_actualizado_en?: string | null
+          pago_ambiente?: string | null
+          pago_estado?: string
+          pago_metodo?: string | null
+          pago_monto?: number | null
+          pago_referencia?: string | null
+          pago_transaccion?: string | null
           subtotal: number
           telefono: string
           texto_autorizacion: string
@@ -2397,6 +2480,13 @@ export type Database = {
           motivo?: string | null
           nombre?: string
           notas?: string | null
+          pago_actualizado_en?: string | null
+          pago_ambiente?: string | null
+          pago_estado?: string
+          pago_metodo?: string | null
+          pago_monto?: number | null
+          pago_referencia?: string | null
+          pago_transaccion?: string | null
           subtotal?: number
           telefono?: string
           texto_autorizacion?: string
@@ -3460,6 +3550,32 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      guardar_secreto_pagos: {
+        Args: { p_nombre: string; p_valor: string }
+        Returns: undefined
+      }
+      preparar_pago_pedido: {
+        Args: { p_ambiente: string; p_codigo: string }
+        Returns: Json
+      }
+      registrar_evento_pago: {
+        Args: {
+          p_ambiente: string | null
+          p_estado: string
+          p_evento: Json
+          p_metodo: string | null
+          p_monto_centavos: number
+          p_referencia: string
+          p_transaccion: string
+          p_valido: boolean
+        }
+        Returns: string
+      }
+      secretos_pagos: { Args: never; Returns: Json }
+      secretos_pagos_guardados: {
+        Args: never
+        Returns: { actualizado: string; nombre: string }[]
+      }
       abrir_turno_asistente: {
         Args: {
           p_entrada: Json

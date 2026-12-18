@@ -10,6 +10,7 @@ import { enlaceWhatsApp } from '@/lib/whatsapp'
 import { enlaceMapa } from '@/lib/tienda-web'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { confirmar } from '@/components/ui/confirmar'
+import { PagoEnLineaPedido } from './pago-en-linea-pedido'
 import {
   ESTADOS_PARA_VENDER, ETIQUETA_ESTADO, TEXTO_PASO, textoPaso, cantidadTexto, diferenciaConCliente, grupoDe, pasosPosibles, pesosWeb,
   textoClientePedidoWeb, descuentoCuponPedido, type EstadoPedidoWeb, type GrupoBandeja, type PedidoWeb,
@@ -19,6 +20,8 @@ interface Props {
   pedidos: PedidoWeb[]
   esAdmin: boolean
   negocio: string
+  /** Wompi configurado y activo (Configuración › Pago en línea) */
+  pagoEnLinea?: boolean
 }
 
 const GRUPOS: { valor: GrupoBandeja; etiqueta: string }[] = [
@@ -43,7 +46,7 @@ const hora = (iso: string) => new Date(iso).toLocaleString('es-CO', {
   timeZone: 'America/Bogota', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
 })
 
-export function PedidosWebPanel({ pedidos, esAdmin, negocio }: Props) {
+export function PedidosWebPanel({ pedidos, esAdmin, negocio, pagoEnLinea = false }: Props) {
   const router = useRouter()
   const supabase = useMemo(() => createClient(), [])
   const cuenta = (g: GrupoBandeja) => pedidos.filter(p => grupoDe(p.estado) === g).length
@@ -137,7 +140,7 @@ export function PedidosWebPanel({ pedidos, esAdmin, negocio }: Props) {
       {abierto && (
         <Sheet open onOpenChange={a => { if (!a && !ocupado) { setAbiertoId(null); setCancelando(false); setMotivo('') } }}>
           <SheetContent side="right" className="data-[side=right]:w-full overflow-y-auto p-0 data-[side=right]:sm:max-w-lg">
-            <Detalle pedido={abierto} esAdmin={esAdmin} negocio={negocio} ocupado={ocupado} onCambiar={cambiar}
+            <Detalle pedido={abierto} esAdmin={esAdmin} negocio={negocio} pagoEnLinea={pagoEnLinea} ocupado={ocupado} onCambiar={cambiar}
               onCancelar={() => setCancelando(true)} />
           </SheetContent>
         </Sheet>
@@ -166,10 +169,11 @@ export function PedidosWebPanel({ pedidos, esAdmin, negocio }: Props) {
   )
 }
 
-function Detalle({ pedido: p, esAdmin, negocio, ocupado, onCambiar, onCancelar }: {
+function Detalle({ pedido: p, esAdmin, negocio, pagoEnLinea, ocupado, onCambiar, onCancelar }: {
   pedido: PedidoWeb
   esAdmin: boolean
   negocio: string
+  pagoEnLinea: boolean
   ocupado: boolean
   onCambiar: (p: PedidoWeb, estado: EstadoPedidoWeb) => void
   onCancelar: () => void
@@ -192,6 +196,7 @@ function Detalle({ pedido: p, esAdmin, negocio, ocupado, onCambiar, onCancelar }
       </SheetHeader>
 
       <div className="flex-1 space-y-4 p-4">
+        <PagoEnLineaPedido pedido={p} disponible={pagoEnLinea} />
         <section className="rounded-2xl bg-superficie p-4">
           <p className="font-bold wrap-anywhere text-tinta">{p.nombre}</p>
           {p.empresa && <p className="text-sm text-suave">{p.empresa}</p>}

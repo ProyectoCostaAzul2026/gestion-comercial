@@ -406,3 +406,10 @@ Asistente de WhatsApp y webhook en `/api/whatsapp/webhook`. Orden: la migración
 funciona sin ella. Prueba de Luis: "Cómo probar hoy" de `docs/asistente-whatsapp.md`; para la conexión real, "Cómo
 conectarlo".
 
+### Sistema y tienda: pago en línea con Wompi (sandbox)
+
+`sql/pagos_en_linea.sql` (probada en la base local: 26 casos), rutas `/api/pagos/*` y Configuración › Pago en línea en
+el sistema; páginas `/pagar/[codigo]` en la tienda (PR tienda-costa-azul#14). Orden: migración (espera el sí de Luis),
+unir los dos PR y poner `SISTEMA_URL` en Vercel de la tienda (también con su sí). Prueba de Luis: "Cómo probar sin dinero
+real" de `docs/pago-en-linea.md`.
+

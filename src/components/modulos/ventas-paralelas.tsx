@@ -62,8 +62,11 @@ function ventaDesdePedido({ pedido: p, productos }: PedidoParaVender): { inicial
     `Pedido web ${p.codigo}: ${p.nombre}, ${p.telefono}`,
     p.entrega === 'domicilio' ? `Domicilio: ${p.direccion ?? ''}, ${p.barrio ?? ''}` : 'Recoge en la tienda',
     p.notas ? `Nota del cliente: ${p.notas}` : '',
+    // Pagado en línea (Wompi): el dinero llega al banco como un pago con tarjeta; la venta se registra con ese medio
+    p.pago_estado === 'aprobado' ? `Pagado en línea con Wompi ($${Number(p.pago_monto ?? 0).toLocaleString('es-CO')}, referencia ${p.pago_referencia ?? ''})` : '',
   ].filter(Boolean).join('. ')
-  return { inicial: { carrito, serviciosCarrito, observaciones, pedidoWebId: p.id }, faltan }
+  const pagado = p.pago_estado === 'aprobado'
+  return { inicial: { carrito, serviciosCarrito, observaciones, pedidoWebId: p.id, ...(pagado ? { metodoPagoUnico: 'tarjeta' as const } : {}) }, faltan }
 }
 const VACIA: ResumenVenta = { cliente: 'Mostrador', lineas: 0, total: 0 }
 

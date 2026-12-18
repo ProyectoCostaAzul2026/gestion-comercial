@@ -195,7 +195,7 @@ ambiente de pruebas que dé su soporte.
    `docs/asistente-whatsapp.md`.
 4. WhatsApp: webhook y prueba con el número de prueba de Meta. Webhook construido y detenido; la prueba con el número de
    prueba espera que Luis cree la app en Meta.
-5. Pago en línea en sandbox.
+5. Pago en línea en sandbox. Construido el 18-dic (sistema y tienda). Guía en `docs/pago-en-linea.md`.
 6. Activaciones, cada una con el sí de Luis: certificado y habilitación DIAN (o Siigo), número de WhatsApp y llaves de
    producción de Wompi.
 

@@ -42,6 +42,12 @@ export default async function ConfiguracionPage() {
       </section>
 
       <section>
+        <h2 className="mb-2 flex items-center gap-2 text-lg font-bold text-tinta">Pago en línea</h2>
+        <p className="mb-3 text-sm text-suave">Wompi para que los clientes paguen los pedidos de la tienda (en pruebas no mueve dinero).</p>
+        <Link href="/dashboard/configuracion/pagos-en-linea" className="text-enlace underline-offset-2 hover:underline">Configurar el pago en línea</Link>
+      </section>
+
+      <section>
         <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-tinta">Bonos por ventas</h2>
         <BonosVentasForm configId={(config as any)?.id ?? null} inicial={(config as any)?.bonos_ventas} />
       </section>

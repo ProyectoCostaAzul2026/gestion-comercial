@@ -1796,3 +1796,20 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
     - Los pedidos del asistente entran por el buzón `web.pedidos` con la clave pública, igual que los de la tienda (código
       `W-XXXXX`, nota "Pedido por el asistente de WhatsApp"). El estado de un pedido se consulta con la clave de servicio
       y solo si el código es del mismo teléfono.
+37. **Pago en línea con Wompi** (migración `pagos_en_linea`, SQL en `sql/pagos_en_linea.sql`, prueba en
+    `sql/pruebas_web/14_pagos_en_linea.sql`; PENDIENTE de aplicar, espera el sí de Luis):
+    - `pedidos_web` suma `pago_estado` (`sin_pago`, `pendiente`, `aprobado`, `rechazado`, `anulado`, `error`),
+      `pago_referencia` (única; una por intento: código + fecha y hora), `pago_transaccion`, `pago_monto`, `pago_metodo`,
+      `pago_ambiente` y `pago_actualizado_en`.
+    - `pagos_config` (un registro): `llave_publica` (`pub_test_` o `pub_prod_`, no es secreta) y `activo`. La leen todos
+      con sesión; la cambia el administrador. `pagos_eventos`: cada evento o consulta de Wompi con su resultado; solo la
+      lee el administrador.
+    - Vault: `wompi_integridad` y `wompi_eventos` (los guarda el administrador con `guardar_secreto_pagos`) y
+      `pagos_enlaces` (la firma de los enlaces, generada por la migración; nadie la ve). `secretos_pagos()` solo
+      `service_role`; `secretos_pagos_guardados()` muestra al administrador nombres y fechas.
+    - `preparar_pago_pedido(codigo, ambiente)` (solo `service_role`): solo pedidos (no cotizaciones) en `aceptado`,
+      `alistamiento` o `listo`, sin pago aprobado y con total; pone la referencia y devuelve el monto en centavos de la
+      base. `registrar_evento_pago(...)` (solo `service_role`): anota todo; cambia el pago solo si el checksum es válido,
+      la referencia existe y el monto es igual al total; un aprobado solo cambia con una anulación.
+    - La venta del pedido pagado se registra con el medio Tarjeta y la referencia en las observaciones (no se tocaron
+      las funciones de venta ni de caja; un medio propio "En línea" queda como decisión de Luis).
