@@ -24,6 +24,7 @@ import {
   ChevronRight, Percent, PackagePlus, ShoppingBasket, UserRound, Boxes, Ticket, Copy, MessageCircle,
 } from 'lucide-react'
 import { MedioPagoIcono } from '@/components/ui/medio-pago-icono'
+import { CobroQr, type CobroPagado } from '@/components/modulos/cobro-qr'
 import { AyudaPesoVenta } from './peso-por-unidad'
 import { useNavegacion } from '@/lib/navegacion'
 
@@ -689,6 +690,11 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
 
   const despuesDeRegistrar = async (ventaId: string, seguir: () => void) => {
     facturarAlVender(ventaId)
+    if (cobroQr) {
+      const { error: errCobro } = await supabase.rpc('vincular_venta_cobro', { p_id: cobroQr.cobroId, p_venta_id: ventaId })
+      if (errCobro) toast.warning('El cobro con QR no quedó unido a la venta', { description: `${errCobro.message}. Referencia ${cobroQr.referencia}.` })
+      setCobroQr(null)
+    }
     const { data, error } = await supabase.rpc('emitir_cupones_venta', { p_venta_id: ventaId })
     if (error) { console.warn('Cupones automáticos:', error.message); seguir(); return }
     const r = data as { cupones?: CuponEntregado[]; falta_telefono?: boolean } | null
@@ -1214,6 +1220,8 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
 
   const pesos = (n: number) => `$${Math.round(n).toLocaleString('es-CO')}`
   const medioElegido: MedioVenta = esCredito ? 'credito' : esMixto ? 'varios' : metodoPagoUnico
+  // Cobro con QR en el mostrador (Wompi o QR fijo): deja el medio elegido y la referencia en las observaciones
+  const [cobroQr, setCobroQr] = useState<CobroPagado | null>(null)
   const elegirMedio = (m: MedioVenta) => {
     if (m === 'credito') {
       if (cliente.es_cliente_generico) { toast.error('Para vender a crédito elige primero el cliente'); return }
@@ -1227,6 +1235,13 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
     setEsMixto(false)
     setMetodoPagoUnico(m)
     setPagos([{ metodo: m, monto: totalRedondeado, monto_recibido: 0, vueltas: 0 }])
+  }
+  // Con el cobro pagado, el medio de la venta queda fijo: Wompi entra como tarjeta (llega al banco como un datáfono)
+  const alPagarConQr = (p: CobroPagado) => {
+    setCobroQr(p)
+    elegirMedio(p.medioVenta)
+    const nota = p.tipo === 'wompi' ? `Cobro QR Wompi ${p.referencia}${p.metodo ? ` (${p.metodo})` : ''}` : `Cobro QR fijo ${p.medioVenta} ${p.referencia}, confirmado a mano`
+    setObservaciones(o => (o ? `${o}. ${nota}` : nota))
   }
   const recibido = pagos[0]?.monto_recibido ?? 0
   const cambiarRecibido = (r: number) =>
@@ -1853,6 +1868,16 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                   })}
                 </div>
               </fieldset>
+
+              {!esCredito && !esMixto && (
+                cobroQr ? (
+                  <p className="rounded-xl bg-superficie-2 p-3 text-sm text-entra">
+                    {cobroQr.tipo === 'wompi' ? 'Pagado con QR de Wompi' : `Pagado con QR fijo (${cobroQr.medioVenta}), confirmado a mano`}. Referencia {cobroQr.referencia}. Registra la venta sin cambiar el total ni el medio.
+                  </p>
+                ) : (
+                  <CobroQr total={totalRedondeado} onPagado={alPagarConQr} />
+                )
+              )}
 
               {medioElegido === 'efectivo' && (
                 <section className="space-y-2.5">

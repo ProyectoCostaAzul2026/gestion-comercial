@@ -42,9 +42,36 @@ mensualidad.
 Decisión pendiente de Luis: dejar los pagos en línea con el medio Tarjeta o crear en Caja un medio propio "En línea" (toca
 las pantallas y funciones de caja).
 
+## Cobro con QR en el mostrador
+
+En Nueva venta, con un solo medio, el botón «Cobrar con QR» abre el cobro en el celular de quien atiende. Hay dos formas
+para probar las dos y luego quitar la que menos convenga (nota 39 de `DATABASE.md`):
+
+- **QR de Wompi**: el celular muestra un QR por el total exacto. El cliente lo escanea y paga con Nequi, Bancolombia, PSE,
+  tarjeta o DaviPlata. El sistema lo da por pagado solo cuando llega el evento firmado de Wompi (revisa cada 3
+  segundos), lo dice en voz alta si la voz está activada y deja la venta con el medio Tarjeta y la referencia. Cobra la
+  comisión de Wompi. Usa la misma llave y los mismos secretos del pago en línea.
+- **QR fijo del negocio**: el administrador sube en Configuración › Pago en línea la foto del QR de Nequi Negocios o de
+  DaviPlata (solo fotos subidas, nunca enlaces). Es gratis, pero nadie lo confirma solo: quien atiende revisa en la app
+  del negocio que el dinero llegó y toca «Recibido»; queda a su nombre. Nunca se confirma por un pantallazo del cliente.
+
+Avisos por voz: el botón «Activar avisos de pago por voz» (en el cobro con QR y en Pedidos web) deja la voz lista en ese
+celular mientras la pestaña siga abierta; el navegador solo deja hablar después de un toque. Los pagos en línea de
+pedidos web se anuncian a todo el personal que tenga la app abierta.
+
+Seguridad: cambiar la llave, los secretos o los QR exige la verificación en dos pasos (Mi perfil › Verificación en dos
+pasos, con Google Authenticator, Microsoft Authenticator o Authy; gratis). Las rutas de pago del personal rechazan
+peticiones de otros sitios (`src/lib/seguridad/mismo-origen.ts`).
+
+Para probarlo: aplicar la migración `cobros_mostrador` (espera el sí de Luis), activar la verificación en dos pasos,
+subir un QR fijo, y en Nueva venta cobrar con cada forma. Con la llave de pruebas, el QR de Wompi se paga con la tarjeta
+4242 4242 4242 4242.
+
 ## Cómo se verificó
 
 - La firma de integridad da exacto la del ejemplo de la documentación de Wompi; el checksum de los eventos sigue sus
   pasos (el valor de su ejemplo es ilustrativo; se comparó contra openssl).
-- 7 specs del sistema (`specs/pagos.spec.ts`), 26 casos SQL en la base local (`sql/pruebas_web/14_pagos_en_linea.sql`),
+- 7 specs del sistema (`specs/pagos.spec.ts`), 27 casos SQL en la base local (`sql/pruebas_web/14_pagos_en_linea.sql`),
   5 specs y 3 pruebas de Playwright en la tienda.
+- Cobro en el mostrador: 36 casos SQL (`sql/pruebas_web/16_cobros_mostrador.sql`), specs de la voz
+  (`specs/voz.spec.ts`) y de la barrera de origen (`specs/seguridad.spec.ts`).

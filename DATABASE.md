@@ -1823,4 +1823,26 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
       `trg_autorizacion_datos_cliente` pone la hora y el autor al autorizar, no deja reescribirlos y los borra al revocar.
     - `profiles` suma `politicas_aceptadas_en` y `politicas_version`; `aceptar_politicas_sistema(version)` (cada persona,
       solo la suya y si está activa). El sistema pide aceptar la versión de `src/lib/legal.ts` (`/dashboard/legal`).
+39. **Cobro con QR en el mostrador y doble factor** (migración `cobros_mostrador`, SQL en `sql/cobros_mostrador.sql`,
+    prueba en `sql/pruebas_web/16_cobros_mostrador.sql`; PENDIENTE de aplicar, espera el sí de Luis):
+    - `cobros_mostrador`: cada cobro con QR desde Nueva venta. `tipo` `wompi` (QR del Web Checkout por el total exacto)
+      o `qr_fijo` (foto del QR de Nequi Negocios o DaviPlata, con `medio`), `monto`, `referencia` única (`M-` + 12
+      hexadecimales al azar), `estado` (`pendiente`, `aprobado`, `rechazado`, `anulado`, `error`, `vencido`, `cancelado`,
+      `confirmado_manual`), `venta_id`, `creado_por`, `confirmado_por` y `confirmado_en`, `vence_en` (10 min Wompi, 30
+      min QR fijo) y `nota`. La leen los perfiles activos; nadie la escribe directo (sin permisos de INSERT, UPDATE ni
+      DELETE para `authenticated`): solo las funciones.
+    - `crear_cobro_mostrador(tipo, monto, medio)` (personal activo; Wompi exige `pagos_config` activo con llave; QR fijo
+      exige que esté cargado; máximo 5 abiertos por persona), `cancelar_cobro_mostrador(id)` (quien lo creó o un
+      administrador), `confirmar_cobro_manual(id, nota)` (solo QR fijo pendiente y sin vencer; queda a nombre de quien
+      confirma) y `vincular_venta_cobro(id, venta)` (cobro aprobado o confirmado, una sola venta, mismo total).
+    - `registrar_evento_pago` atiende también las referencias `M-`: con checksum válido y el monto igual aprueba el cobro;
+      un pago que llega después de cancelado o vencido queda aprobado con nota "Pagado después de ...: revisar" (el
+      vigilante avisa a los administradores). Los pedidos web siguen igual.
+    - `pagos_config.qr_fijos` (jsonb, máximo uno por medio): `qr_fijos_validos` solo acepta imágenes del bucket
+      `imagenes` del propio proyecto, con `medio`, `nombre` e `imagen_url` y nada más.
+    - Doble factor: `guardar_secreto_pagos` y la política `pagos_config_editar` exigen sesión `aal2` (verificación en dos
+      pasos con app autenticadora, en Mi perfil). La tarea `pg_cron` `vencer-cobros-mostrador` (cada 5 min) vence los
+      pendientes.
+    - El pago se da por recibido solo con el evento firmado de Wompi o con la confirmación manual auditada del QR fijo;
+      nunca con un pantallazo, un SMS ni la lectura de notificaciones.
 

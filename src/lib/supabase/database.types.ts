@@ -14,6 +14,63 @@ export type Database = {
   }
   public: {
     Tables: {
+      cobros_mostrador: {
+        Row: {
+          ambiente: string | null
+          confirmado_en: string | null
+          confirmado_por: string | null
+          creado_en: string
+          creado_por: string
+          estado: string
+          id: string
+          medio: string | null
+          metodo: string | null
+          monto: number
+          nota: string | null
+          referencia: string
+          tipo: string
+          transaccion: string | null
+          vence_en: string
+          venta_id: string | null
+        }
+        Insert: {
+          ambiente?: string | null
+          confirmado_en?: string | null
+          confirmado_por?: string | null
+          creado_en?: string
+          creado_por?: string
+          estado?: string
+          id?: string
+          medio?: string | null
+          metodo?: string | null
+          monto: number
+          nota?: string | null
+          referencia: string
+          tipo: string
+          transaccion?: string | null
+          vence_en: string
+          venta_id?: string | null
+        }
+        Update: {
+          ambiente?: string | null
+          confirmado_en?: string | null
+          confirmado_por?: string | null
+          creado_en?: string
+          creado_por?: string
+          estado?: string
+          id?: string
+          medio?: string | null
+          metodo?: string | null
+          monto?: number
+          nota?: string | null
+          referencia?: string
+          tipo?: string
+          transaccion?: string | null
+          vence_en?: string
+          venta_id?: string | null
+        }
+        Relationships: []
+      }
       asistente_conversaciones: {
         Row: {
           baja: boolean
@@ -2329,6 +2386,7 @@ export type Database = {
           id: boolean
           llave_publica: string | null
           proveedor: string
+          qr_fijos: Json
         }
         Insert: {
           activo?: boolean
@@ -2336,6 +2394,7 @@ export type Database = {
           id?: boolean
           llave_publica?: string | null
           proveedor?: string
+          qr_fijos?: Json
         }
         Update: {
           activo?: boolean
@@ -2343,6 +2402,7 @@ export type Database = {
           id?: boolean
           llave_publica?: string | null
           proveedor?: string
+          qr_fijos?: Json
         }
         Relationships: []
       }
@@ -3574,6 +3634,37 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cancelar_cobro_mostrador: { Args: { p_id: string }; Returns: undefined }
+      confirmar_cobro_manual: {
+        Args: { p_id: string; p_nota?: string | null }
+        Returns: undefined
+      }
+      crear_cobro_mostrador: {
+        Args: { p_medio?: string | null; p_monto: number; p_tipo: string }
+        Returns: {
+          ambiente: string | null
+          confirmado_en: string | null
+          confirmado_por: string | null
+          creado_en: string
+          creado_por: string
+          estado: string
+          id: string
+          medio: string | null
+          metodo: string | null
+          monto: number
+          nota: string | null
+          referencia: string
+          tipo: string
+          transaccion: string | null
+          vence_en: string
+          venta_id: string | null
+        }
+      }
+      personal_activo: { Args: never; Returns: boolean }
+      vincular_venta_cobro: {
+        Args: { p_id: string; p_venta_id: string }
+        Returns: undefined
+      }
       aceptar_politicas_sistema: {
         Args: { p_version: string }
         Returns: undefined

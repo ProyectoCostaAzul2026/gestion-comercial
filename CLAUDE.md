@@ -341,6 +341,11 @@ nómina).
   políticas del equipo (datos, uso y confidencialidad, cookies) que cada persona acepta por versión; aviso para clientes
   de mostrador y autorización de datos en su ficha; datos legales del vendedor en Configuración que la tienda publica.
   Si cambia el texto de `/dashboard/legal`, subir `VERSION_POLITICAS_SISTEMA`.
+- **Cobro con QR en el mostrador** (`cobro-qr.tsx` en Nueva venta, ruta `src/app/api/pagos/mostrador`, migración
+  `cobros_mostrador`, nota 39 de `DATABASE.md`): QR de Wompi (se confirma solo con el evento firmado) o QR fijo de Nequi
+  Negocios o DaviPlata (confirmación manual a nombre de quien atiende). Voz con `src/lib/voz.ts` y `BotonVozPagos`;
+  `VigilantePagos` anuncia los pagos web. Cambiar pagos exige verificación en dos pasos (`verificacion-dos-pasos.tsx`,
+  sesión `aal2`). Las rutas de pago del personal pasan por `esMismoOrigen` (`src/lib/seguridad/mismo-origen.ts`).
 
 ## Modelo de productos y familias
 

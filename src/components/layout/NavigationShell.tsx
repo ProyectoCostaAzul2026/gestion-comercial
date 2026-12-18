@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { VigilanteVentas } from './vigilante-ventas'
+import { VigilantePagos } from './vigilante-pagos'
 import { VigilantePedidosWeb } from './vigilante-pedidos-web'
 import { AvatarPersona } from '@/components/ui/avatar-persona'
 import { usePathname, useRouter } from 'next/navigation'
@@ -230,6 +231,7 @@ export default function NavigationShell({
         <div className="contenido-gestion mx-auto w-full max-w-7xl">{children}</div>
         <VigilanteVentas usuarioId={usuarioId} />
         {rol === 'administrador' && <VigilantePedidosWeb />}
+        <VigilantePagos admin={rol === 'administrador'} />
       </main>
 
       {/* ── BARRA INFERIOR (celular): cuatro destinos y Vender en amarillo al centro; se oculta en las tareas ── */}

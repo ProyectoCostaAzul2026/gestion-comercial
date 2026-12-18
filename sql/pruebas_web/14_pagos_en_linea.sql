@@ -36,6 +36,9 @@ select pg_temp.falla('la app no anota eventos', $$select public.registrar_evento
 select pg_temp.falla('la app no lee los secretos', $$select public.secretos_pagos()$$, 'permission denied');
 select pg_temp.falla('el empleado no guarda secretos', $$select public.guardar_secreto_pagos('wompi_eventos','test_events_abc')$$, 'Solo un administrador');
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true) \g /dev/null
+select pg_temp.falla('sin verificación en dos pasos', $$select public.guardar_secreto_pagos('wompi_eventos','test_events_abc123')$$, 'verificación en dos pasos');
+-- Desde la migración cobros_mostrador, los pagos se configuran con la verificación en dos pasos
+select set_config('request.jwt.claims', '{"aal":"aal2"}', true) \g /dev/null
 select pg_temp.falla('secreto con otra forma', $$select public.guardar_secreto_pagos('wompi_eventos','hola')$$, 'no parece un secreto');
 select public.guardar_secreto_pagos('wompi_eventos', 'test_events_abc123');
 select public.guardar_secreto_pagos('wompi_integridad', 'test_integrity_xyz789');

@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { EncabezadoPagina } from '@/components/ui/encabezado-pagina'
+import { BotonVozPagos } from '@/components/ui/boton-voz-pagos'
 import { PedidosWebPanel } from '@/components/modulos/pedidos-web-panel'
 import { AvisosCelular } from '@/components/modulos/avisos-celular'
 import { bogotaEnDias } from '@/lib/fechas'
@@ -58,6 +59,7 @@ export default async function PedidosWebPage() {
           : 'Pedidos aceptados para alistar y entregar.'}
       />
       {esAdmin && <AvisosCelular />}
+      <BotonVozPagos />
       {error ? (
         <p className="rounded-2xl border border-brand-yellow/30 bg-brand-yellow/10 p-4 text-sm text-tinta">
           No se pudieron cargar los pedidos. Vuelve a intentarlo en unos minutos.

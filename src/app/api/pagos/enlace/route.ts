@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { esMismoOrigen } from '@/lib/seguridad/mismo-origen'
 import { clienteServicio } from '@/lib/avisos/enviar'
 import { leerPagos } from '@/lib/pagos/servidor'
 import { tokenEnlace, urlEnlacePago } from '@/lib/pagos/wompi'
@@ -8,6 +9,7 @@ export const dynamic = 'force-dynamic'
 
 /** Enlace de pago firmado de un pedido web aceptado (para mandarlo al cliente por WhatsApp) */
 export async function POST(req: Request) {
+  if (!esMismoOrigen(req.headers, req.url)) return NextResponse.json({ mensaje: 'Petición no permitida' }, { status: 403 })
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ mensaje: 'Inicia sesión' }, { status: 401 })

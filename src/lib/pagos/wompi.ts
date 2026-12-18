@@ -48,8 +48,9 @@ export function urlCheckout(d: DatosCheckout): string {
     'amount-in-cents': String(d.montoCentavos),
     reference: d.referencia,
     'signature:integrity': d.firma,
-    'redirect-url': d.urlRegreso,
   })
+  // En el mostrador no hay página de regreso: Wompi muestra su propio resultado en el celular del cliente
+  if (d.urlRegreso) p.set('redirect-url', d.urlRegreso)
   if (d.cliente?.correo) p.set('customer-data:email', d.cliente.correo)
   if (d.cliente?.nombre) p.set('customer-data:full-name', d.cliente.nombre)
   if (d.cliente?.telefono) {
