@@ -1,5 +1,5 @@
-import { EsqueletoPanel } from '@/components/ui/esqueleto'
+import { EsqueletoLista } from '@/components/ui/esqueleto'
 
 export default function Cargando() {
-  return <EsqueletoPanel etiqueta="Cargando el asistente de WhatsApp" />
+  return <EsqueletoLista etiqueta="Cargando las conversaciones de WhatsApp" />
 }

@@ -4,8 +4,8 @@
 
 import { filtrarCatalogo, palabrasBusqueda } from '../src/lib/asistente/catalogo.ts'
 import {
-  codigoPedido, estadoInicial, leerCantidad, precioVigente, responder,
-  type ContextoAsistente, type EstadoConversacion, type ProductoAsistente, type Salida,
+  CONFIG_POR_DEFECTO, codigoPedido, enHorario, estadoInicial, leerCantidad, leerConfigAsistente, precioVigente, responder,
+  textoAtencion, type ContextoAsistente, type EstadoConversacion, type ProductoAsistente, type Salida,
 } from '../src/lib/asistente/motor.ts'
 import { filaBuzon, nuevoCodigo } from '../src/lib/asistente/pedido.ts'
 import { cuerpoEnvio, firmaValida, leerMensajes, telefonoLocal } from '../src/lib/asistente/whatsapp-api.ts'
@@ -138,6 +138,61 @@ describe('Asistente de WhatsApp: conversación', () => {
   it('lo que no reconoce lo busca y avisa si no hay resultados', async () => {
     const r = await conversar(contexto(), ['tornillo inexistente'], conAutorizacion())
     expect(r.texto).toContain('No encontré')
+  })
+})
+
+describe('Asistente de WhatsApp: configuración del administrador', () => {
+  it('apagado: después de la autorización todo pasa a una persona y "menú" no lo despierta', async () => {
+    const ctx = contexto({ config: { ...CONFIG_POR_DEFECTO, activo: false } })
+    const r = await conversar(ctx, ['hola', { boton: 'acepto' }])
+    expect(r.acciones).toEqual(['consentimiento', 'pasar_a_persona'])
+    expect(r.estado.paso).toBe('humano')
+    expect(r.texto).toContain('persona de la tienda te responde')
+    expect(r.texto).not.toContain('menú')
+    const r2 = await conversar(ctx, ['menu'], r.estado)
+    expect(r2.salidas).toEqual([])
+  })
+
+  it('palabras propias que piden asesor y horas con persona', async () => {
+    const ctx = contexto({ config: { ...CONFIG_POR_DEFECTO, palabrasAsesor: ['cotizar obra'], horasConPersona: 2 } })
+    const r = await conversar(ctx, ['Quiero cotizar obra grande'], conAutorizacion())
+    expect(r.acciones).toEqual(['pasar_a_persona'])
+    expect(new Date(r.estado.humanoHasta!).getTime() - ctx.ahora.getTime()).toBe(2 * 3_600_000)
+  })
+
+  it('fuera del horario lo dice con el mensaje del administrador', async () => {
+    // Domingo 20 de diciembre de 2026, 10 a. m. en Bogotá
+    const domingo = new Date('2026-12-20T15:00:00Z')
+    const ctx = contexto({ ahora: domingo, config: { ...CONFIG_POR_DEFECTO, mensajeFueraHorario: 'Te escribimos el lunes temprano.' } })
+    const r = await conversar(ctx, ['asesor'], conAutorizacion())
+    expect(r.texto).toContain('Te escribimos el lunes temprano.')
+    const sinMensaje = await conversar(contexto({ ahora: domingo }), ['asesor'], conAutorizacion())
+    expect(sinMensaje.texto).toContain('fuera del horario de atención (lunes a sábado de 07:00 a 18:00)')
+  })
+
+  it('saludo propio y menú solo con las opciones encendidas', async () => {
+    const ctx = contexto({ config: { ...CONFIG_POR_DEFECTO, saludo: 'Bienvenido a la ferretería.', opciones: { ...CONFIG_POR_DEFECTO.opciones, carrito: false, estado: false } } })
+    const r = await conversar(ctx, ['hola'], conAutorizacion())
+    const lista = r.salidas[0] as Extract<Salida, { tipo: 'lista' }>
+    expect(lista.texto).toBe('Bienvenido a la ferretería.')
+    expect(lista.filas.map((f) => f.id)).toEqual(['buscar', 'horario', 'persona'])
+  })
+
+  it('horario en hora de Bogotá y lectura segura de la fila', () => {
+    const c = CONFIG_POR_DEFECTO
+    expect(enHorario(c, new Date('2026-12-17T12:00:00Z'))).toBeTrue() // jueves 7:00
+    expect(enHorario(c, new Date('2026-12-17T11:59:00Z'))).toBeFalse() // jueves 6:59
+    expect(enHorario(c, new Date('2026-12-17T23:00:00Z'))).toBeFalse() // jueves 18:00
+    expect(enHorario(c, new Date('2026-12-20T15:00:00Z'))).toBeFalse() // domingo
+    expect(textoAtencion({ ...c, diasAtencion: [1, 3, 5] })).toBe('lunes, miércoles, viernes de 07:00 a 18:00')
+    const leida = leerConfigAsistente({ activo: false, atencion_desde: '08:00:00', dias_atencion: [6, 1, 9], palabras_asesor: ['Cotizar', ''], horas_con_persona: 500, opciones: { persona: false } })
+    expect(leida.activo).toBeFalse()
+    expect(leida.atencionDesde).toBe('08:00')
+    expect(leida.diasAtencion).toEqual([1, 6])
+    expect(leida.palabrasAsesor).toEqual(['cotizar'])
+    expect(leida.horasConPersona).toBe(12)
+    expect(leida.opciones.persona).toBeFalse()
+    expect(leerConfigAsistente(null)).toEqual(CONFIG_POR_DEFECTO)
   })
 })
 

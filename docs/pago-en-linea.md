@@ -55,7 +55,7 @@ para probar las dos y luego quitar la que menos convenga (nota 39 de `DATABASE.m
   DaviPlata (solo fotos subidas, nunca enlaces). Es gratis, pero nadie lo confirma solo: quien atiende revisa en la app
   del negocio que el dinero llegó y toca «Recibido»; queda a su nombre. Nunca se confirma por un pantallazo del cliente.
 
-Avisos por voz: el botón «Activar avisos de pago por voz» (en el cobro con QR y en Pedidos web) deja la voz lista en ese
+Avisos por voz: el botón «Activar avisos por voz» (en el cobro con QR, en Pedidos web y en WhatsApp) deja la voz lista en ese
 celular mientras la pestaña siga abierta; el navegador solo deja hablar después de un toque. Los pagos en línea de
 pedidos web se anuncian a todo el personal que tenga la app abierta.
 

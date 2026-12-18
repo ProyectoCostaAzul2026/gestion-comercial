@@ -1845,4 +1845,24 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
       pendientes.
     - El pago se da por recibido solo con el evento firmado de Wompi o con la confirmación manual auditada del QR fijo;
       nunca con un pantallazo, un SMS ni la lectura de notificaciones.
+40. **Bandeja de WhatsApp y configuración del asistente** (migración `bandeja_whatsapp`, SQL en
+    `sql/bandeja_whatsapp.sql`, prueba en `sql/pruebas_web/17_bandeja_whatsapp.sql`; PENDIENTE de aplicar, espera el sí
+    de Luis; requiere `asistente_whatsapp`):
+    - `asistente_config` (un registro): `activo` (apagado, después de la autorización todo pasa a una persona), `saludo`,
+      `mensaje_fuera_horario`, `atencion_desde`/`atencion_hasta` (hora de Bogotá), `dias_atencion` (1 = lunes), `palabras_asesor`
+      (minúscula, sin tildes), `horas_con_persona` (1 a 72), `limite_dia` (10 a 1000) y `opciones` del menú. La lee el
+      personal activo; la cambia el administrador (trigger que anota `actualizado_por`). El webhook y el simulador la usan
+      con `leerConfigAsistente` (`src/lib/asistente/motor.ts`).
+    - `asistente_conversaciones` suma `atendida_por` y `atendida_desde` (quién la tomó), `pide_asesor_en` (para el aviso) y
+      `ultimo_entrante_en` (último mensaje del cliente: ventana de 24 horas). `asistente_mensajes` suma `enviado_por` y
+      `envio` (`pendiente`, `enviado`, `fallido`).
+    - Ahora todo el personal activo lee conversaciones y mensajes (antes solo el administrador); nadie las escribe directo.
+    - `tomar_conversacion(telefono)` (personal activo; no la de otro mientras dure, salvo el administrador; no si pidió
+      la baja), `devolver_conversacion(telefono)` (quien la tiene o el administrador), `preparar_respuesta_asesor(telefono,
+      texto)` (la tomó esa persona, autorizó datos, sin baja, dentro de 24 horas, hasta 2000 letras y 30 mensajes en 10
+      minutos; deja el mensaje `pendiente`) y `marcar_envio_asesor(id, ok, wamid)` (solo el pendiente propio, 5 minutos).
+      La ruta `src/app/api/whatsapp/responder` envía con las credenciales de Meta del servidor. pg_cron
+      `vencer-mensajes-asesor` deja `fallido` lo pendiente de más de 10 minutos.
+    - `abrir_turno_asistente` usa el límite configurado y anota `ultimo_entrante_en`; `cerrar_turno_asistente` marca
+      `pide_asesor_en` al pedir asesor y libera la conversación cuando el cliente vuelve al menú o pide la baja.
 

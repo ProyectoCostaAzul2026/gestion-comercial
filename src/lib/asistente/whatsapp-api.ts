@@ -121,12 +121,20 @@ export function cuerpoEnvio(telefono: string, s: Salida) {
 }
 
 export async function enviarWhatsApp(config: ConfigWhatsApp, telefono: string, s: Salida, enviar: typeof fetch = fetch): Promise<boolean> {
+  return (await enviarWhatsAppConId(config, telefono, s, enviar)).ok
+}
+
+/** Igual que enviarWhatsApp, pero devuelve el id del mensaje que da Meta (wamid) para anotarlo */
+export async function enviarWhatsAppConId(config: ConfigWhatsApp, telefono: string, s: Salida, enviar: typeof fetch = fetch): Promise<{ ok: boolean; id: string | null }> {
   const r = await enviar(`https://graph.facebook.com/${VERSION_GRAPH}/${config.telefonoId}/messages`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${config.token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(cuerpoEnvio(telefono, s)),
   })
-  return r.ok
+  if (!r.ok) return { ok: false, id: null }
+  const cuerpo = (await r.json().catch(() => null)) as { messages?: { id?: unknown }[] } | null
+  const id = cuerpo?.messages?.[0]?.id
+  return { ok: true, id: typeof id === 'string' ? id.slice(0, 200) : null }
 }
 
 /** Número colombiano de 10 dígitos (como lo guarda la tienda) desde el de WhatsApp con indicativo */

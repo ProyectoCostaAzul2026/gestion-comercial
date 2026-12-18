@@ -14,7 +14,7 @@ export function BotonVozPagos({ className = '' }: { className?: string }) {
     <button type="button" aria-pressed={voz} className={`inline-flex items-center gap-2 text-sm text-enlace ${className}`}
       onClick={() => { if (voz) desactivarVoz(); else activarVoz() }}>
       {voz ? <Volume2 className="size-4" aria-hidden /> : <VolumeX className="size-4" aria-hidden />}
-      {voz ? 'Avisos de pago por voz activados' : 'Activar avisos de pago por voz'}
+      {voz ? 'Avisos por voz activados' : 'Activar avisos por voz (pagos y WhatsApp)'}
     </button>
   )
 }

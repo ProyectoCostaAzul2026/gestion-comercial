@@ -71,8 +71,60 @@ export type Database = {
         }
         Relationships: []
       }
+      asistente_config: {
+        Row: {
+          activo: boolean
+          actualizado_en: string
+          actualizado_por: string | null
+          atencion_desde: string
+          atencion_hasta: string
+          dias_atencion: number[]
+          horas_con_persona: number
+          id: boolean
+          limite_dia: number
+          mensaje_fuera_horario: string | null
+          opciones: Json
+          palabras_asesor: string[]
+          saludo: string | null
+        }
+        Insert: {
+          activo?: boolean
+          actualizado_en?: string
+          actualizado_por?: string | null
+          atencion_desde?: string
+          atencion_hasta?: string
+          dias_atencion?: number[]
+          horas_con_persona?: number
+          id?: boolean
+          limite_dia?: number
+          mensaje_fuera_horario?: string | null
+          opciones?: Json
+          palabras_asesor?: string[]
+          saludo?: string | null
+        }
+        Update: {
+          activo?: boolean
+          actualizado_en?: string
+          actualizado_por?: string | null
+          atencion_desde?: string
+          atencion_hasta?: string
+          dias_atencion?: number[]
+          horas_con_persona?: number
+          id?: boolean
+          limite_dia?: number
+          mensaje_fuera_horario?: string | null
+          opciones?: Json
+          palabras_asesor?: string[]
+          saludo?: string | null
+        }
+        Relationships: []
+      }
       asistente_conversaciones: {
         Row: {
+          atendida_desde: string | null
+          atendida_por: string | null
+          pide_asesor_en: string | null
+          ultimo_entrante_en: string | null
           baja: boolean
           baja_en: string | null
           consentimiento: boolean | null
@@ -88,6 +140,10 @@ export type Database = {
           ultimo_mensaje_en: string | null
         }
         Insert: {
+          atendida_desde?: string | null
+          atendida_por?: string | null
+          pide_asesor_en?: string | null
+          ultimo_entrante_en?: string | null
           baja?: boolean
           baja_en?: string | null
           consentimiento?: boolean | null
@@ -103,6 +159,10 @@ export type Database = {
           ultimo_mensaje_en?: string | null
         }
         Update: {
+          atendida_desde?: string | null
+          atendida_por?: string | null
+          pide_asesor_en?: string | null
+          ultimo_entrante_en?: string | null
           baja?: boolean
           baja_en?: string | null
           consentimiento?: boolean | null
@@ -117,10 +177,20 @@ export type Database = {
           telefono?: string
           ultimo_mensaje_en?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "asistente_conversaciones_atendida_por_fkey"
+            columns: ["atendida_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       asistente_mensajes: {
         Row: {
+          enviado_por: string | null
+          envio: string | null
           contenido: Json
           creado_en: string
           direccion: string
@@ -129,6 +199,8 @@ export type Database = {
           whatsapp_id: string | null
         }
         Insert: {
+          enviado_por?: string | null
+          envio?: string | null
           contenido: Json
           creado_en?: string
           direccion: string
@@ -137,6 +209,8 @@ export type Database = {
           whatsapp_id?: string | null
         }
         Update: {
+          enviado_por?: string | null
+          envio?: string | null
           contenido?: Json
           creado_en?: string
           direccion?: string
@@ -3704,6 +3778,22 @@ export type Database = {
           p_whatsapp_id: string
         }
         Returns: Json
+      }
+      tomar_conversacion: {
+        Args: { p_telefono: string }
+        Returns: Database["public"]["Tables"]["asistente_conversaciones"]["Row"]
+      }
+      devolver_conversacion: {
+        Args: { p_telefono: string }
+        Returns: undefined
+      }
+      preparar_respuesta_asesor: {
+        Args: { p_telefono: string; p_texto: string }
+        Returns: number
+      }
+      marcar_envio_asesor: {
+        Args: { p_id: number; p_ok: boolean; p_whatsapp_id?: string }
+        Returns: undefined
       }
       borrar_conversacion_asistente: {
         Args: { p_telefono: string }

@@ -331,7 +331,10 @@ nómina).
   `/dashboard/whatsapp`, migración `asistente_whatsapp`, nota 36 de `DATABASE.md`, guía en `docs/asistente-whatsapp.md`):
   motor por reglas sin IA (autorización Ley 1581, búsqueda en `web.catalogo`, pedido al buzón `web.pedidos`, estado de
   pedido, asesor y BAJA). Detenido sin `WHATSAPP_ASISTENTE_ACTIVO=si` y las credenciales de Meta; specs en
-  `specs/asistente.spec.ts`.
+  `specs/asistente.spec.ts`. Bandeja del equipo en `/dashboard/whatsapp` (`bandeja-whatsapp.tsx`, reglas en
+  `src/lib/asistente/bandeja.ts` que replican `preparar_respuesta_asesor`; respuesta por `src/app/api/whatsapp/responder`)
+  y configuración con simulador en `/dashboard/whatsapp/asistente` (`asistente_config`, migración `bandeja_whatsapp`, nota
+  40 de `DATABASE.md`); `VigilanteWhatsApp` avisa cuando piden asesor.
 - **Pago en línea con Wompi** (`src/lib/pagos/`, rutas `src/app/api/pagos/`, Configuración › Pago en línea, migración
   `pagos_en_linea`, nota 37 de `DATABASE.md`, guía en `docs/pago-en-linea.md`): se paga después de aceptar el pedido web,
   con un enlace firmado a la tienda (`/pagar/[codigo]` en tienda-costa-azul, que pide los datos a

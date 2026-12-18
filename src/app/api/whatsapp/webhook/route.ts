@@ -3,7 +3,7 @@ import { createClient as crearClienteSupabase } from '@supabase/supabase-js'
 import { SUPABASE_CLAVE_PUBLICA, SUPABASE_URL } from '@/lib/supabase/claves'
 import { clienteServicio } from '@/lib/avisos/enviar'
 import { buscarCatalogo, negocioAsistente } from '@/lib/asistente/catalogo'
-import { estadoInicial, responder, type ContextoAsistente, type EstadoConversacion, type Respuesta } from '@/lib/asistente/motor'
+import { estadoInicial, leerConfigAsistente, responder, type ContextoAsistente, type EstadoConversacion, type Respuesta } from '@/lib/asistente/motor'
 import { crearPedidoBuzon } from '@/lib/asistente/pedido'
 import { configWhatsApp, enviarWhatsApp, firmaValida, leerMensajes, telefonoLocal } from '@/lib/asistente/whatsapp-api'
 
@@ -44,8 +44,13 @@ export async function POST(req: Request) {
   }
   if (!mensajes.length) return NextResponse.json({ estado: 'ok' })
 
-  const { data: conf } = await servicio.from('configuracion_negocio').select('web_url').limit(1).maybeSingle()
+  const [{ data: conf }, { data: filaConfig }] = await Promise.all([
+    servicio.from('configuracion_negocio').select('web_url').limit(1).maybeSingle(),
+    // Configuración del administrador (migración bandeja_whatsapp); sin ella, los valores por defecto
+    servicio.from('asistente_config').select('*').maybeSingle(),
+  ])
   const negocio = await negocioAsistente(publico, (conf as { web_url?: string | null } | null)?.web_url ?? null)
+  const configAsistente = leerConfigAsistente(filaConfig)
 
   for (const m of mensajes) {
     const { data: turno, error } = await servicio.rpc('abrir_turno_asistente', {
@@ -57,6 +62,7 @@ export async function POST(req: Request) {
     const tel10 = telefonoLocal(m.telefono)
     const ctx: ContextoAsistente = {
       negocio,
+      config: configAsistente,
       ahora: new Date(),
       buscar: (texto) => buscarCatalogo(publico, texto),
       estadoPedido: async (codigo) => {
