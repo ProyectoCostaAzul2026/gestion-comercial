@@ -157,7 +157,7 @@ export function AgotadosTable({ productos, proveedores }: Props) {
 
   const handleWhatsApp = () => {
     const proveedor = proveedores.find(p => p.id === filtroProveedor)
-    const texto = textoPedido('Ferroeléctricos Costa Azul', listaPedido.map(p => ({
+    const texto = textoPedido('Ferreléctricos Costa Azul', listaPedido.map(p => ({
       codigo: p.codigo, nombre: p.nombre, medida: p.unidad_medida, marca: p.marca, cantidad: p.cantidad_pedir,
     })))
     if (!listaPedido.some(p => p.cantidad_pedir > 0)) { toast.error('No hay cantidades por pedir'); return }

@@ -90,7 +90,7 @@ function FormularioAcceso({ aviso, recuperar, enlaceVencido }: {
       <div className="acceso-panel">
         <div className="acceso-marca">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-costa-azul.webp" alt="Ferroeléctricos Costa Azul" width={1200} height={400} />
+          <img src="/logo-costa-azul.webp" alt="Ferreléctricos Costa Azul" width={1200} height={400} />
         </div>
         <div className="acceso-formulario">
           <Flexometro />
@@ -146,7 +146,7 @@ function FormularioAcceso({ aviso, recuperar, enlaceVencido }: {
               </button>
             </form>
           )}
-          <p className="mt-5 text-center text-sm text-suave">Ferroeléctricos Costa Azul, Bogotá</p>
+          <p className="mt-5 text-center text-sm text-suave">Ferreléctricos Costa Azul, Bogotá</p>
         </div>
       </div>
     </main>

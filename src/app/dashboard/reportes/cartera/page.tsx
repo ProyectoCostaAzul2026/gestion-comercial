@@ -58,7 +58,7 @@ export default async function CarteraPage() {
         subtitulo="Lo que te deben y lo que debes, según los días de mora" />
       <CarteraPanel
         hoy={hoy}
-        negocio={negocio?.nombre ?? 'Ferroeléctricos Costa Azul'}
+        negocio={negocio?.nombre ?? 'Ferreléctricos Costa Azul'}
         clientes={armarCartera(docsClientes, hoy)}
         proveedores={armarCartera(docsProveedores, hoy)}
       />

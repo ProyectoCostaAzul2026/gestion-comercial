@@ -100,7 +100,7 @@ function Letrero({ className = '' }: { className?: string }) {
   return (
     <span className={`block rounded-md bg-letrero px-1.5 py-1 ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo-costa-azul.webp" alt="Ferroeléctricos Costa Azul" width={1200} height={400} className="h-auto w-full" />
+      <img src="/logo-costa-azul.webp" alt="Ferreléctricos Costa Azul" width={1200} height={400} className="h-auto w-full" />
     </span>
   )
 }

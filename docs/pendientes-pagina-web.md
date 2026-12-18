@@ -159,8 +159,7 @@ al día, tareas automáticas sin fallas en 7 días, sin errores vigentes en Verc
   hecho en el sistema PR #49, falta unir.
 - Media: el panel de Página web falló 13 veces el 16-dic entre 10:54 y 10:56 p. m. en una vista previa
   ("PESTANAS.some is not a function"); no se repitió y lo cubre el arreglo de Codex del 17-dic. Vigilar.
-- Baja: unificar el nombre del negocio (base "Ferrelectricos", tienda "Ferroeléctricos", notas "Ferreléctricos") y
-  "Bogota" sin tilde. Decide Luis el nombre oficial.
+- Baja: corregir la tilde de "Bogotá" en los datos del negocio.
 - Baja: la imagen de un banner apunta a tienda-costa-azul.vercel.app; cambiarla con el dominio propio.
 - Baja: subir actions/checkout y setup-node de la tienda a la versión que no depende de Node 20.
 - Baja: unir las dos políticas de lectura de pedidos_web; limpiar 33 índices sin uso, tablas de respaldo sin clave

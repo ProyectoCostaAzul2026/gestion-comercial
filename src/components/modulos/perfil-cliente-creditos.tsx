@@ -310,7 +310,7 @@ export function PerfilClienteCreditos({ creditos, cliente, negocio }: {
   const recordar = () => {
     if (!cliente) return
     const texto = textoRecordatorioCredito(
-      negocio || 'Ferroeléctricos Costa Azul',
+      negocio || 'Ferreléctricos Costa Azul',
       cliente.nombre,
       activos.map(c => ({ ticket: c.ventas?.numero_ticket ?? null, saldo: Number(c.saldo_pendiente), vence: c.fecha_pago_programada })),
       hoyBogota(),
