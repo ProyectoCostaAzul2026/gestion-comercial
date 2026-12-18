@@ -4,7 +4,7 @@ import type { MetadataRoute } from 'next'
 // Se llama Costa Azul Gestión para no confundirla con la app de la tienda, que se llama Costa Azul Tienda.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Costa Azul Gestión · Ferroeléctricos Costa Azul',
+    name: 'Costa Azul Gestión · Ferreléctricos Costa Azul',
     short_name: 'Costa Azul Gestión',
     description: 'Sistema de gestión comercial',
     start_url: '/dashboard',

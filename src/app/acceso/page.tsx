@@ -25,7 +25,7 @@ export default async function Acceso({ searchParams }: { searchParams: Promise<{
       <div className="acceso-panel">
         <div className="acceso-marca">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-costa-azul.webp" alt="Ferroeléctricos Costa Azul" width={780} height={260} />
+          <img src="/logo-costa-azul.webp" alt="Ferreléctricos Costa Azul" width={780} height={260} />
         </div>
         <div className="acceso-formulario">
           <Flexometro />

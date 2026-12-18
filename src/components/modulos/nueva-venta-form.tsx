@@ -2026,7 +2026,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
         descripcion={entregados && entregados.cupones.length > 0 ? 'Entrégaselo para su próxima compra: dícteselo, escríbelo en el recibo o mándalo por WhatsApp.' : undefined}>
         <div className="space-y-3">
           {entregados?.cupones.map(c => {
-            const enlace = enlaceWhatsApp(c.telefono, textoCuponWhatsApp('Ferroeléctricos Costa Azul', c))
+            const enlace = enlaceWhatsApp(c.telefono, textoCuponWhatsApp('Ferreléctricos Costa Azul', c))
             return (
               <div key={c.codigo} className="space-y-2 rounded-xl border border-linea bg-superficie-2 p-3">
                 <p className="cifra text-2xl font-bold tracking-wider text-tinta">{c.codigo}</p>

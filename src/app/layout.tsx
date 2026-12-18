@@ -31,7 +31,7 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: "Costa Azul Gestión · Ferroeléctricos Costa Azul",
+  title: "Costa Azul Gestión · Ferreléctricos Costa Azul",
   description: "Sistema de gestión comercial",
   applicationName: "Costa Azul Gestión",
   appleWebApp: { capable: true, title: "Costa Azul Gestión", statusBarStyle: "black-translucent" },

@@ -20,8 +20,8 @@ export function EnlaceAcceso({ enlace, nombre, telefono, nuevo = false }: {
   const [copiado, setCopiado] = useState(false)
   const primerNombre = nombre.trim().split(/\s+/)[0] || ''
   const texto = nuevo
-    ? `Hola ${primerNombre}, ya tienes usuario en el sistema de Ferroeléctricos Costa Azul. Entra a este enlace para crear tu contraseña: ${enlace}`
-    : `Hola ${primerNombre}, entra a este enlace para crear tu nueva contraseña del sistema de Ferroeléctricos Costa Azul: ${enlace}`
+    ? `Hola ${primerNombre}, ya tienes usuario en el sistema de Ferreléctricos Costa Azul. Entra a este enlace para crear tu contraseña: ${enlace}`
+    : `Hola ${primerNombre}, entra a este enlace para crear tu nueva contraseña del sistema de Ferreléctricos Costa Azul: ${enlace}`
   const whatsapp = enlaceWhatsApp(telefono, texto) ?? `https://wa.me/?text=${encodeURIComponent(texto)}`
 
   const copiar = async () => {
