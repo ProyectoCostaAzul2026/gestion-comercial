@@ -19,7 +19,7 @@ Se paga después de que la tienda acepta para no cobrar productos agotados ni do
 
 ## Cómo probar sin dinero real (sandbox de Wompi)
 
-1. Aplicar la migración `pagos_en_linea` (espera el sí de Luis).
+1. La migración `pagos_en_linea` ya está aplicada (18-dic).
 2. Crear una cuenta gratis en Wompi (comercios.wompi.co) y entrar al modo de pruebas. En Desarrolladores están la llave
    pública `pub_test_...`, el secreto de integridad `test_integrity_...` y el de eventos `test_events_...`.
 3. En el sistema, Configuración › Pago en línea: pegar la llave pública y los dos secretos, marcar "Ofrecer el pago en

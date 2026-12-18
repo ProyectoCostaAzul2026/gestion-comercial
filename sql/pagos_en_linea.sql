@@ -6,6 +6,8 @@
 -- Secretos: `wompi_integridad` y `wompi_eventos` los pega el administrador desde el panel de Wompi; `pagos_enlaces` (la
 -- firma de los enlaces) se genera aquí dentro y nadie la ve.
 --
+-- Aplicada en la base real el 18-dic con el sí de Luis (migración pagos_en_linea).
+--
 -- Deshacer: ver el final.
 
 begin;

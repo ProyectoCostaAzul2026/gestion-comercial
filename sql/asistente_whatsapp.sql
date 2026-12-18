@@ -6,6 +6,8 @@
 -- Ley 1581 de 2012: se guarda la autorización con fecha y el texto aceptado; "BAJA" deja de escribirle al número;
 -- `borrar_conversacion_asistente` borra los datos de un número que lo pida; los mensajes se borran solos a los 180 días.
 --
+-- Aplicada en la base real el 18-dic con el sí de Luis (migración asistente_whatsapp).
+--
 -- Deshacer: ver el final.
 
 begin;

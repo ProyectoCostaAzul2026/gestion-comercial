@@ -20,8 +20,8 @@ de WhatsApp) y el webhook en `src/app/api/whatsapp/webhook/route.ts`.
 En el sistema, Más › Asistente de WhatsApp (solo administrador) hay un simulador con el catálogo real: escribir "hola",
 aceptar, buscar "codo pvc 1/2", elegir, escribir la cantidad, "Enviar pedido", "Recoger en tienda", el nombre y
 confirmar. El simulador no crea pedidos ni envía mensajes; muestra en gris lo que haría (guardar la autorización, crear el
-pedido, pasar a una persona, dar de baja). Para la migración `asistente_whatsapp` (conversaciones reales) espera el sí de
-Luis; el simulador funciona sin ella.
+pedido, pasar a una persona, dar de baja). La migración `asistente_whatsapp` (conversaciones reales) ya está aplicada
+(18-dic).
 
 ## Cómo conectarlo (gratis con el número de prueba de Meta)
 

@@ -27,7 +27,7 @@ enciende "Emitir sola al vender", además se factura al registrar la venta, sin 
 
 ## Cómo probar hoy, sin costo
 
-1. Aplicar la migración `factura_electronica_emision` (espera el sí de Luis).
+1. La migración `factura_electronica_emision` ya está aplicada (18-dic).
 2. En Configuración › Factura electrónica: revisar los datos del negocio (se llenan con los de Configuración), tocar
    "Crear numeración de prueba (PRUE y NCP)" y guardar con el conector "Simulado".
 3. En Clientes, abrir un cliente y llenar su documento y "Para la factura electrónica" (tipo de documento, persona,

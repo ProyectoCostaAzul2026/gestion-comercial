@@ -1758,7 +1758,7 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
       porcentaje. `web.pedidos.cupon` lleva el código y `recibir_pedido` lo vuelve a validar y cobra; cada línea queda
       con `cupon` y `precio_sin_cupon`, y `pedidos_web` guarda `cupon_codigo`, `cupon_id` y `descuento_cupon`.
 35. **Factura electrónica de venta** (migración `factura_electronica_emision`, SQL en `sql/factura_electronica_emision.sql`,
-    prueba en `sql/pruebas_web/12_factura_electronica.sql`; PENDIENTE de aplicar, espera el sí de Luis):
+    prueba en `sql/pruebas_web/12_factura_electronica.sql`; aplicada el 18-dic con el sí de Luis):
     - `clientes` suma `tipo_documento` (tabla 13.2.1 de la DIAN, por defecto 13 cédula), `dv`, `tipo_persona`,
       `responsabilidad_fiscal` (R-99-PN por defecto), `responsable_iva` y `municipio_codigo` (DANE).
     - `facturacion_config` (un registro, `id = true`): `conector` (`simulado`, `dian`, `siigo`), `ambiente` (`pruebas`,
@@ -1784,7 +1784,7 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
     - El XML, el CUFE, la firma XAdES y los envíos viven en `src/lib/facturacion/` y `src/app/api/facturacion/` (ver
       `docs/factura-electronica.md`).
 36. **Asistente de WhatsApp** (migración `asistente_whatsapp`, SQL en `sql/asistente_whatsapp.sql`, prueba en
-    `sql/pruebas_web/13_asistente_whatsapp.sql`; PENDIENTE de aplicar, espera el sí de Luis):
+    `sql/pruebas_web/13_asistente_whatsapp.sql`; aplicada el 18-dic con el sí de Luis):
     - `asistente_conversaciones` (clave `telefono` con indicativo): `nombre` de WhatsApp, `estado` (jsonb del motor:
       paso, carrito, resultados...), `consentimiento` con `consentimiento_en` y el texto aceptado (Ley 1581), `baja`,
       `humano_hasta` (atiende una persona), `mensajes_dia`/`dia` (límite diario) y `ultimo_mensaje_en`.
@@ -1797,7 +1797,7 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
       `W-XXXXX`, nota "Pedido por el asistente de WhatsApp"). El estado de un pedido se consulta con la clave de servicio
       y solo si el código es del mismo teléfono.
 37. **Pago en línea con Wompi** (migración `pagos_en_linea`, SQL en `sql/pagos_en_linea.sql`, prueba en
-    `sql/pruebas_web/14_pagos_en_linea.sql`; PENDIENTE de aplicar, espera el sí de Luis):
+    `sql/pruebas_web/14_pagos_en_linea.sql`; aplicada el 18-dic con el sí de Luis):
     - `pedidos_web` suma `pago_estado` (`sin_pago`, `pendiente`, `aprobado`, `rechazado`, `anulado`, `error`),
       `pago_referencia` (única; una por intento: código + fecha y hora), `pago_transaccion`, `pago_monto`, `pago_metodo`,
       `pago_ambiente` y `pago_actualizado_en`.

@@ -9,6 +9,8 @@
 --
 -- Requiere vault (Supabase Vault). No cambia ventas, devoluciones ni las RPC de venta.
 --
+-- Aplicada en la base real el 18-dic con el sí de Luis (migración factura_electronica_emision).
+--
 -- Deshacer: ver el final.
 
 begin;

@@ -394,22 +394,21 @@ parte de los productos hasta quedar por debajo del valor: en "Últimos cupones e
 ### Sistema: factura electrónica (simulada, DIAN y Siigo detenidos)
 
 `sql/factura_electronica_emision.sql` (probada en la base local: 53 casos), motor en `src/lib/facturacion/`, pantalla en
-el detalle de la venta y en Configuración › Factura electrónica, datos fiscales en la ficha del cliente. Orden: primero
-la migración (espera el sí de Luis), después unir el PR; sin la migración, el detalle de la venta avisa que falta y la
-ficha del cliente no muestra los datos fiscales. Prueba de Luis: los pasos de "Cómo probar hoy" en
+el detalle de la venta y en Configuración › Factura electrónica, datos fiscales en la ficha del cliente. Migración aplicada y
+PR unido el 18-dic con el sí de Luis. Prueba de Luis: los pasos de "Cómo probar hoy" en
 `docs/factura-electronica.md`.
 
 ### Sistema: asistente de WhatsApp (simulador; conexión con Meta detenida)
 
 `sql/asistente_whatsapp.sql` (probada en la base local: 18 casos), motor en `src/lib/asistente/`, simulador en Más ›
-Asistente de WhatsApp y webhook en `/api/whatsapp/webhook`. Orden: la migración espera el sí de Luis; el simulador
-funciona sin ella. Prueba de Luis: "Cómo probar hoy" de `docs/asistente-whatsapp.md`; para la conexión real, "Cómo
+Asistente de WhatsApp y webhook en `/api/whatsapp/webhook`. Migración aplicada y PR unido el 18-dic con el
+sí de Luis. Prueba de Luis: "Cómo probar hoy" de `docs/asistente-whatsapp.md`; para la conexión real, "Cómo
 conectarlo".
 
 ### Sistema y tienda: pago en línea con Wompi (sandbox)
 
 `sql/pagos_en_linea.sql` (probada en la base local: 26 casos), rutas `/api/pagos/*` y Configuración › Pago en línea en
-el sistema; páginas `/pagar/[codigo]` en la tienda (PR tienda-costa-azul#14). Orden: migración (espera el sí de Luis),
-unir los dos PR y poner `SISTEMA_URL` en Vercel de la tienda (también con su sí). Prueba de Luis: "Cómo probar sin dinero
+el sistema; páginas `/pagar/[codigo]` en la tienda (PR tienda-costa-azul#14). Migración aplicada, PR unidos y
+`SISTEMA_URL` en Vercel de la tienda el 18-dic con el sí de Luis. Prueba de Luis: "Cómo probar sin dinero
 real" de `docs/pago-en-linea.md`.
 
