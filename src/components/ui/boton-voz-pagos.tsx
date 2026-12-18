@@ -11,7 +11,7 @@ import { activarVoz, alCambiarVoz, desactivarVoz, vozActivada } from '@/lib/voz'
 export function BotonVozPagos({ className = '' }: { className?: string }) {
   const voz = useSyncExternalStore(alCambiarVoz, vozActivada, () => false)
   return (
-    <button type="button" aria-pressed={voz} className={`inline-flex items-center gap-2 text-sm text-enlace ${className}`}
+    <button type="button" aria-pressed={voz} className={`inline-flex min-h-11 items-center gap-2 text-left text-sm font-semibold text-enlace [&_svg]:shrink-0 ${className}`}
       onClick={() => { if (voz) desactivarVoz(); else activarVoz() }}>
       {voz ? <Volume2 className="size-4" aria-hidden /> : <VolumeX className="size-4" aria-hidden />}
       {voz ? 'Avisos por voz activados' : 'Activar avisos por voz (pagos y WhatsApp)'}

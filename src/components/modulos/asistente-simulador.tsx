@@ -66,7 +66,7 @@ export function AsistenteSimulador({ web, falta, config = CONFIG_POR_DEFECTO }: 
       toast.error('El asistente falló', { description: e instanceof Error ? e.message : '' })
     } finally {
       setOcupado(false)
-      requestAnimationFrame(() => fondo.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }))
+      requestAnimationFrame(() => fondo.current?.scrollIntoView({ block: 'nearest' }))
     }
   }
 
@@ -79,21 +79,32 @@ export function AsistenteSimulador({ web, falta, config = CONFIG_POR_DEFECTO }: 
 
 
   return (
-    <div className="space-y-6">
+    <div id="simulador" className="scroll-mt-20 space-y-4 wrap-anywhere">
       {falta.length > 0 && (
         <div className="flex gap-2 rounded-xl bg-superficie-2 p-3 text-sm text-aviso">
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <p>Conexión con WhatsApp no disponible todavía. Falta en Vercel: {falta.join('; ')}. Mientras tanto, el simulador funciona con el catálogo real.</p>
+          <details><summary className="cursor-pointer font-semibold">WhatsApp sin conectar · Ver requisitos</summary>
+            <ul className="list-disc pl-4 pt-2 text-suave">{falta.map(f => <li key={f}>{f}</li>)}</ul>
+          </details>
         </div>
       )}
 
       <section className="overflow-hidden rounded-2xl border border-linea bg-superficie">
         <div className="flex items-center justify-between gap-2 border-b border-linea px-4 py-2">
           <p className="font-semibold text-tinta">Simulador</p>
-          <Button variant="outline" size="sm" onClick={reiniciar}><RotateCcw className="size-4" aria-hidden /> Reiniciar</Button>
+          <Button variant="outline" className="h-11" disabled={ocupado} onClick={reiniciar}><RotateCcw className="size-4" aria-hidden /> Reiniciar</Button>
         </div>
         <div className="max-h-[60vh] min-h-72 space-y-2 overflow-y-auto bg-fondo p-3" aria-live="polite">
-          {burbujas.length === 0 && <p className="py-8 text-center text-sm text-suave">Escribe como si fueras un cliente: «hola», «codo pvc 1/2», «horario»...</p>}
+          {burbujas.length === 0 && (
+            <div className="mx-auto max-w-sm space-y-3 py-6 text-center">
+              <h3 className="font-bold text-tinta">Prueba una conversación</h3>
+              <p className="text-sm text-suave">Usa la configuración guardada y el catálogo real. No envía mensajes ni crea pedidos.</p>
+              <div className="flex flex-wrap justify-center gap-2">
+                {['Hola', 'Horario', 'Codo PVC 1/2', 'Asesor'].map(ejemplo =>
+                  <Button key={ejemplo} variant="outline" disabled={ocupado} onClick={() => enviar({ tipo: 'texto', texto: ejemplo }, ejemplo)}>{ejemplo}</Button>)}
+              </div>
+            </div>
+          )}
           {burbujas.map((b, i) => {
             if (b.de === 'cliente') return <div key={i} className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-accion/20 px-3 py-2 text-sm text-tinta whitespace-pre-wrap">{b.texto}</div>
             if (b.de === 'sistema') return <p key={i} className="mx-auto max-w-[90%] rounded-lg bg-superficie-2 px-2 py-1 text-center text-xs text-suave">{b.texto}</p>

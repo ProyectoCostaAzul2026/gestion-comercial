@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation'
 import { CheckCircle2, CircleAlert, Copy, KeyRound, Loader2, QrCode } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import type { Json } from '@/lib/supabase/database.types'
+import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -93,53 +94,87 @@ export function PagosEnLineaConfig({ config, guardados, estado, urlEventos, tien
     router.refresh()
   }
 
-  return (
-    <div className="space-y-6">
-      {!dosPasos && <ConfirmarIdentidad />}
-      <section className="space-y-2 rounded-2xl bg-superficie p-4 text-sm">
-        {estado.disponible
-          ? <p className="flex items-center gap-2 text-entra"><CheckCircle2 className="size-4" aria-hidden />Listo para cobrar {ambiente === 'pruebas' ? 'en pruebas (sin dinero real)' : 'en producción'}{activo ? '' : ', falta encenderlo'}.</p>
-          : <p className="text-aviso"><CircleAlert className="mr-1 inline size-4" aria-hidden />No disponible todavía. Falta {estado.falta.filter((f) => !f.startsWith('activar')).join('; ')}.</p>}
-        <p className="text-suave">Cómo funciona: cuando la tienda acepta un pedido web, en su detalle aparece «Enviar enlace de pago». El cliente paga en la página de Wompi y el pedido queda «Pagado en línea» cuando llega el aviso firmado de Wompi. Al convertirlo en venta, se registra con el medio Tarjeta.</p>
-        {!tienda && <p className="text-aviso">Falta la dirección de la tienda web en Configuración › Página web.</p>}
-      </section>
+  const [vista, setVista] = useState('Wompi')
+  const produccion = ambienteDeLlave(config.llave_publica ?? '') === 'produccion'
+  const listo = estado.disponible && config.activo && !!tienda
 
-      <section className="space-y-3 rounded-2xl bg-superficie p-4">
-        <h2 className="text-lg font-bold text-tinta">Wompi</h2>
+  return (
+    <div className="space-y-4">
+      <section className="space-y-2 rounded-2xl border border-linea bg-superficie p-4 text-sm">
+        <div className="flex items-center gap-3">
+          <div className={`grid size-11 shrink-0 place-items-center rounded-xl ${listo ? 'bg-entra/10 text-entra' : 'bg-aviso/10 text-aviso'}`}>
+            {listo ? <CheckCircle2 aria-hidden /> : <CircleAlert aria-hidden />}
+          </div>
+          <div>
+            <h2 className="text-base font-bold text-tinta">{listo ? produccion ? 'Cobros reales activos' : 'Wompi en pruebas' : 'Wompi inactivo'}</h2>
+            <p className="text-suave">{listo ? produccion ? 'Se cobra dinero real.' : 'Las pruebas no mueven dinero.' : estado.disponible && tienda ? 'Activa el pago en línea y guarda.' : 'Completa la configuración para cobrar.'}</p>
+          </div>
+        </div>
+        {(!estado.disponible || !tienda) && (
+          <details className="border-t border-linea">
+            <summary className="cursor-pointer pt-3 pb-1 font-semibold text-enlace">Ver requisitos pendientes</summary>
+            <ul className="list-disc space-y-1 pl-5 text-suave">
+              {estado.falta.map(f => <li key={f}>{f}</li>)}
+              {!tienda && <li>Dirección de la tienda en Configuración › Página web.</li>}
+            </ul>
+          </details>
+        )}
+      </section>
+      {!dosPasos && <ConfirmarIdentidad />}
+      <nav aria-label="Configurar pagos" className="grid grid-cols-3 gap-1 rounded-2xl border border-linea bg-superficie p-1">
+        {['Wompi', 'QR fijos', 'Secretos'].map(nombre => (
+          <button key={nombre} type="button" onClick={() => setVista(nombre)} aria-pressed={vista === nombre}
+            className="min-h-11 rounded-xl text-sm font-semibold text-suave aria-pressed:bg-accion aria-pressed:text-sobre-accion">{nombre}</button>
+        ))}
+      </nav>
+      <section hidden={vista !== 'Wompi'} className="space-y-4 rounded-2xl border border-linea bg-superficie p-4">
+        <h2 className="text-lg font-bold text-tinta">Pagos con Wompi</h2>
         <div>
           <Label htmlFor="llave">Llave pública</Label>
-          <Input id="llave" value={llave} onChange={(e) => setLlave(e.target.value)} placeholder="pub_test_..." autoComplete="off" />
+          <Input id="llave" readOnly={!dosPasos} value={llave} onChange={(e) => setLlave(e.target.value)} placeholder="pub_test_..." autoComplete="off" />
           <p className="mt-1 text-xs text-tenue">{ambiente === 'pruebas' ? 'Llave de pruebas: Wompi no cobra de verdad.' : ambiente === 'produccion' ? 'Llave de producción: cobra de verdad (2,65 % + $700 + IVA por pago aprobado).' : 'Está en el panel de Wompi › Desarrolladores.'}</p>
         </div>
-        <label className="flex items-center gap-2 text-sm text-tinta">
-          <input type="checkbox" checked={activo} onChange={(e) => setActivo(e.target.checked)} /> Ofrecer el pago en línea
+        <label className="flex min-h-11 items-center justify-between gap-2 text-sm font-semibold text-tinta">
+          Ofrecer el pago en línea <Switch checked={activo} onCheckedChange={setActivo} disabled={!dosPasos} />
         </label>
-        <Button disabled={!dosPasos || guardando === 'config'} onClick={guardar}>{guardando === 'config' && <Loader2 className="size-4 animate-spin" aria-hidden />} Guardar</Button>
+        <Button className="w-full" disabled={!dosPasos || guardando === 'config'} onClick={guardar}>{guardando === 'config' && <Loader2 className="size-4 animate-spin" aria-hidden />} Guardar Wompi</Button>
         <div className="space-y-1 rounded-xl bg-superficie-2 p-3 text-sm">
           <p className="font-semibold text-tinta">URL de eventos para el panel de Wompi</p>
           <div className="flex items-center gap-2">
             <code className="flex-1 break-all text-xs text-suave">{urlEventos}</code>
-            <Button variant="outline" size="sm" aria-label="Copiar la URL de eventos" onClick={() => navigator.clipboard?.writeText(urlEventos).then(() => toast.success('Copiada'))}><Copy className="size-4" aria-hidden /></Button>
+            <Button variant="outline" className="size-11" aria-label="Copiar la URL de eventos" onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(urlEventos)
+                toast.success('URL copiada')
+              } catch {
+                toast.error('No se pudo copiar. Selecciona la URL y cópiala manualmente.')
+              }
+            }}><Copy className="size-4" aria-hidden /></Button>
           </div>
         </div>
+        <details className="text-sm text-suave">
+          <summary className="cursor-pointer py-2 font-semibold text-enlace">Cómo se registra el pago</summary>
+          Cuando aceptes el pedido, elige «Enviar enlace de pago». Tras la confirmación de Wompi aparecerá «Pagado en línea». Al convertir el pedido en venta, el sistema registrará el medio Tarjeta.
+        </details>
       </section>
 
-      <section className="space-y-3 rounded-2xl bg-superficie p-4">
+      <section hidden={vista !== 'QR fijos'} className="space-y-4 rounded-2xl border border-linea bg-superficie p-4">
         <h2 className="flex items-center gap-2 text-lg font-bold text-tinta"><QrCode className="size-5" aria-hidden />Cobro con QR en el mostrador</h2>
-        <p className="text-sm text-suave">En Nueva venta, el botón «Cobrar con QR» muestra en el celular de quien atiende un código para que el cliente pague. Hay dos formas, para probar las dos y quedarse con la que más convenga:</p>
-        <div className="space-y-2 text-sm">
+        <p className="text-sm text-suave">En Nueva venta, elige «Cobrar con QR». El cliente escanea el código desde tu pantalla.</p>
+        <details className="space-y-2 text-sm">
+          <summary className="cursor-pointer py-2 font-semibold text-enlace">Comparar los dos tipos de QR</summary>
           <div className="rounded-xl bg-superficie-2 p-3"><p className="font-semibold text-tinta">QR de Wompi</p><p className="text-suave">{USO_METODOS.wompi} Usa la llave y los secretos de esta página.</p></div>
           <div className="rounded-xl bg-superficie-2 p-3"><p className="font-semibold text-tinta">QR fijo del negocio</p><p className="text-suave">{USO_METODOS.qr_fijo} Sube abajo la foto del QR que da la app de Nequi Negocios o de DaviPlata.</p></div>
-        </div>
+        </details>
         {MEDIOS_QR.map((m) => (
           <CampoImagen key={m.medio} etiqueta={`QR fijo de ${m.etiqueta}`} carpeta="negocio" forma="logo" enlaceDeRespaldo={false}
             ayudaEnlace="Solo se acepta la foto subida: los enlaces de otras páginas no se guardan."
             valor={qr[m.medio]} onCambio={(v) => setQr((x) => ({ ...x, [m.medio]: v }))} deshabilitado={!dosPasos} />
         ))}
-        <Button disabled={!dosPasos || guardando === 'qr'} onClick={guardarQr}>{guardando === 'qr' && <Loader2 className="size-4 animate-spin" aria-hidden />} Guardar QR</Button>
+        <Button className="w-full" disabled={!dosPasos || guardando === 'qr'} onClick={guardarQr}>{guardando === 'qr' && <Loader2 className="size-4 animate-spin" aria-hidden />} Guardar QR</Button>
       </section>
 
-      <section className="space-y-3 rounded-2xl bg-superficie p-4">
+      <section hidden={vista !== 'Secretos'} className="space-y-4 rounded-2xl border border-linea bg-superficie p-4">
         <h2 className="text-lg font-bold text-tinta">Secretos</h2>
         {SECRETOS.map((s) => {
           const g = guardados.find((x) => x.nombre === s.nombre)
@@ -148,7 +183,7 @@ export function PagosEnLineaConfig({ config, guardados, estado, urlEventos, tien
               <Label htmlFor={s.nombre}><KeyRound className="mr-1 inline size-4" aria-hidden />{s.etiqueta}</Label>
               <p className="text-xs text-tenue">{s.ayuda} {g ? `Guardado el ${g.actualizado.slice(0, 10)}.` : 'Sin guardar.'}</p>
               <div className="flex gap-2">
-                <Input id={s.nombre} type="password" autoComplete="off" value={secretos[s.nombre] ?? ''} onChange={(e) => setSecretos((x) => ({ ...x, [s.nombre]: e.target.value }))} />
+                <Input id={s.nombre} type="password" readOnly={!dosPasos} autoComplete="off" value={secretos[s.nombre] ?? ''} onChange={(e) => setSecretos((x) => ({ ...x, [s.nombre]: e.target.value }))} />
                 <Button variant="outline" disabled={!dosPasos || !secretos[s.nombre] || guardando === s.nombre} onClick={() => guardarSecreto(s.nombre)}>Guardar</Button>
               </div>
             </div>

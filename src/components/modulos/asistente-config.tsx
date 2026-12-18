@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -55,12 +56,17 @@ export function AsistenteConfigForm({ inicial, limiteDia }: { inicial: ConfigAsi
   }
 
   return (
-    <section className="space-y-4 rounded-2xl bg-superficie p-4">
-      <h2 className="text-lg font-bold text-tinta">Configuración</h2>
-
-      <label className="flex items-start gap-3 text-sm text-tinta">
-        <input type="checkbox" className="mt-1" checked={c.activo} onChange={(e) => cambiar('activo', e.target.checked)} />
-        <span><span className="font-semibold">Asistente encendido.</span> Apagado, pide la autorización de datos y pasa toda conversación a la bandeja para que la atienda una persona.</span>
+    <section className="min-w-0 space-y-4 rounded-2xl border border-linea bg-superficie p-4 [&_fieldset]:min-w-0">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-lg font-bold text-tinta">Configuración</h2>
+        <a href="#simulador" className="inline-flex min-h-11 items-center text-sm font-semibold text-enlace">Ir al simulador</a>
+      </div>
+      <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-superficie-2 p-3 text-sm text-suave">
+        <span>
+          <span className="mb-1 block font-bold text-tinta">{c.activo ? 'Asistente encendido' : 'Asistente apagado'}</span>
+          {c.activo ? 'Responde según el menú y el horario configurados.' : 'Pide autorización de datos y pasa los chats al equipo.'}
+        </span>
+        <Switch checked={c.activo} onCheckedChange={v => cambiar('activo', v)} />
       </label>
 
       <div className="space-y-1">
@@ -71,16 +77,16 @@ export function AsistenteConfigForm({ inicial, limiteDia }: { inicial: ConfigAsi
 
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold text-tinta">Horario de atención de personas</legend>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
           {DIAS.map(([n, nombre]) => {
             const activo = c.diasAtencion.includes(n)
             return (
-              <Button key={n} type="button" size="sm" variant={activo ? 'default' : 'outline'} aria-pressed={activo}
+              <Button key={n} type="button" className="h-11 px-1" variant={activo ? 'default' : 'outline'} aria-pressed={activo}
                 onClick={() => cambiar('diasAtencion', activo ? c.diasAtencion.filter((d) => d !== n) : [...c.diasAtencion, n].sort())}>{nombre}</Button>
             )
           })}
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid gap-2 min-[370px]:grid-cols-2">
           <div><Label htmlFor="desde">Desde</Label><Input id="desde" type="time" value={c.atencionDesde} onChange={(e) => cambiar('atencionDesde', e.target.value)} /></div>
           <div><Label htmlFor="hasta">Hasta</Label><Input id="hasta" type="time" value={c.atencionHasta} onChange={(e) => cambiar('atencionHasta', e.target.value)} /></div>
         </div>
@@ -96,7 +102,7 @@ export function AsistenteConfigForm({ inicial, limiteDia }: { inicial: ConfigAsi
         <p className="text-xs text-tenue">Separadas por coma. Se guardan en minúscula y sin tildes.</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid gap-2 min-[370px]:grid-cols-2">
         <div>
           <Label htmlFor="horas">Horas con persona</Label>
           <Input id="horas" type="number" min={1} max={72} value={c.horasConPersona} onChange={(e) => cambiar('horasConPersona', Math.min(72, Math.max(1, Math.round(Number(e.target.value) || 1))))} />
@@ -112,14 +118,14 @@ export function AsistenteConfigForm({ inicial, limiteDia }: { inicial: ConfigAsi
       <fieldset className="space-y-1">
         <legend className="text-sm font-semibold text-tinta">Opciones del menú</legend>
         {OPCIONES.map(([k, nombre]) => (
-          <label key={k} className="flex items-center gap-2 text-sm text-tinta">
-            <input type="checkbox" checked={c.opciones[k]} onChange={(e) => cambiar('opciones', { ...c.opciones, [k]: e.target.checked })} /> {nombre}
+          <label key={k} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-superficie-2 px-3 text-sm text-tinta">
+            <input className="size-5 accent-accion" type="checkbox" checked={c.opciones[k]} onChange={(e) => cambiar('opciones', { ...c.opciones, [k]: e.target.checked })} /> {nombre}
           </label>
         ))}
         <p className="text-xs text-tenue">Escribir «asesor» siempre funciona, aunque quites la opción del menú.</p>
       </fieldset>
 
-      <Button disabled={guardando} onClick={guardar}>{guardando && <Loader2 className="size-4 animate-spin" aria-hidden />} Guardar</Button>
+      <Button className="w-full" disabled={guardando} onClick={guardar}>{guardando && <Loader2 className="size-4 animate-spin" aria-hidden />} Guardar</Button>
     </section>
   )
 }

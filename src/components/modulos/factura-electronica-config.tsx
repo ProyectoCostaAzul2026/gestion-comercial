@@ -35,11 +35,11 @@ const SECRETOS: { nombre: string; etiqueta: string; ayuda: string; archivo?: boo
   { nombre: 'siigo_llave', etiqueta: 'Llave de acceso de la API de Siigo', ayuda: 'Siigo Nube > Alianzas > Mis credenciales.' },
 ]
 
-const campo = 'h-10 w-full rounded-lg border border-linea bg-fondo px-3 text-sm text-tinta'
+const campo = 'h-12 min-w-0 w-full rounded-xl border border-linea-fuerte bg-superficie-2 px-3 text-base text-tinta'
 
 function Seccion({ titulo, children, descripcion }: { titulo: string; descripcion?: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-3 rounded-2xl bg-superficie p-4">
+    <section className="space-y-4 rounded-2xl border border-linea bg-superficie p-4 sm:p-5 [&_label]:leading-snug [&_button]:h-auto [&_button]:min-h-11 [&_button]:whitespace-normal [&_button]:py-2">
       <div>
         <h2 className="text-lg font-bold text-tinta">{titulo}</h2>
         {descripcion && <p className="text-sm text-suave">{descripcion}</p>}
@@ -186,21 +186,30 @@ export function FacturaElectronicaConfig({ config, resoluciones, guardados, nego
 
   return (
     <div className="space-y-6">
-      <Seccion titulo="Cómo se emite" descripcion="El simulado arma y firma la factura completa para probar, sin validez fiscal. Los otros dos quedan detenidos hasta tener lo que les falta.">
-        <div className="space-y-2">
+      <Seccion titulo="Cómo se emite" descripcion="El modo simulado crea facturas de prueba sin validez fiscal. Para emitir con la DIAN o Siigo, completa los requisitos del conector.">
+        <fieldset className="min-w-0 space-y-2">
+          <legend className="sr-only">Conector de facturación</legend>
           {(['simulado', 'dian', 'siigo'] as Conector[]).map((c) => (
-            <label key={c} className="flex cursor-pointer items-start gap-3 rounded-xl border border-linea p-3">
-              <input type="radio" name="conector" className="mt-1" checked={conector === c} onChange={() => setConector(c)} />
-              <span className="flex-1">
-                <span className="font-medium text-tinta">{ETIQUETA_CONECTOR[c]}</span>
+            <label key={c} className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-linea p-3 has-checked:border-accion has-checked:bg-accion/5">
+              <input type="radio" name="conector" className="size-5 shrink-0 accent-accion" checked={conector === c} onChange={() => setConector(c)} />
+              <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-1.5">
+                <span className="text-sm font-semibold text-tinta">{ETIQUETA_CONECTOR[c]}</span>
                 {estado[c].disponible
-                  ? <span className="mt-0.5 flex items-center gap-1 text-sm text-entra"><CheckCircle2 className="size-4" aria-hidden /> Listo</span>
-                  : <span className="mt-0.5 block text-sm text-aviso"><CircleAlert className="mr-1 inline size-4" aria-hidden />No disponible todavía. Falta {estado[c].falta.join('; ')}.</span>}
+                  ? <span className="flex items-center gap-1 text-xs font-semibold text-entra"><CheckCircle2 className="size-4" aria-hidden /> Listo</span>
+                  : <span className="flex items-center gap-1 text-xs font-semibold text-aviso"><CircleAlert className="size-4" aria-hidden />{estado[c].falta.length} {estado[c].falta.length === 1 ? 'pendiente' : 'pendientes'}</span>}
               </span>
             </label>
           ))}
-        </div>
-        <div className="grid grid-cols-2 gap-3">
+        </fieldset>
+        {!estado[conector].disponible && (
+          <details key={conector} className="rounded-xl bg-superficie-2 px-3 text-sm">
+            <summary className="cursor-pointer py-3 font-semibold text-tinta">Ver requisitos pendientes</summary>
+            <ul className="list-disc space-y-1 pb-3 pl-5 text-suave wrap-anywhere">
+              {estado[conector].falta.map((f) => <li key={f}>{f}</li>)}
+            </ul>
+          </details>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="ambiente">Ambiente de la DIAN</Label>
             <select id="ambiente" className={campo} value={ambiente} onChange={(e) => setAmbiente(e.target.value as typeof ambiente)}>
@@ -208,8 +217,8 @@ export function FacturaElectronicaConfig({ config, resoluciones, guardados, nego
               <option value="produccion">Producción</option>
             </select>
           </div>
-          <label className="flex items-end gap-2 pb-2 text-sm text-tinta">
-            <input type="checkbox" checked={emitirAlVender} onChange={(e) => setEmitirAlVender(e.target.checked)} />
+          <label className="flex min-h-11 items-center gap-3 text-sm text-tinta">
+            <input className="size-5 shrink-0 accent-accion" type="checkbox" checked={emitirAlVender} onChange={(e) => setEmitirAlVender(e.target.checked)} />
             Emitir sola al vender, cuando se marca la casilla de factura
           </label>
         </div>
@@ -261,7 +270,7 @@ export function FacturaElectronicaConfig({ config, resoluciones, guardados, nego
       </Seccion>
 
       <Seccion titulo="Siigo Nube (respaldo)" descripcion="Identificadores que da la API de Siigo (comprobantes, vendedor, formas de pago). Se llenan cuando haya credenciales.">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 min-[400px]:grid-cols-2 sm:grid-cols-3">
           {([
             ['comprobanteFactura', 'Comprobante de factura'], ['comprobanteNota', 'Comprobante de nota crédito'], ['vendedor', 'Vendedor'],
             ['pago_efectivo', 'Pago en efectivo'], ['pago_tarjeta', 'Pago con tarjeta'], ['pago_transferencia', 'Pago por transferencia'],
@@ -313,7 +322,7 @@ export function FacturaElectronicaConfig({ config, resoluciones, guardados, nego
           ))}
         </div>
         <Button variant="outline" disabled={guardando === 'resolucion'} onClick={numeracionDePrueba}>Crear numeración de prueba (PRUE y NCP)</Button>
-        <div className="grid grid-cols-2 gap-3 rounded-xl border border-linea p-3 sm:grid-cols-3">
+        <div className="grid gap-3 rounded-xl border border-linea p-3 min-[480px]:grid-cols-2 sm:grid-cols-3">
           <div><Label htmlFor="n-amb">Ambiente</Label>
             <select id="n-amb" className={campo} value={nueva.ambiente} onChange={(e) => setNueva((n) => ({ ...n, ambiente: e.target.value }))}>
               <option value="pruebas">Pruebas</option><option value="produccion">Producción</option>
@@ -332,7 +341,7 @@ export function FacturaElectronicaConfig({ config, resoluciones, guardados, nego
           <div><Label htmlFor="n-d">Desde</Label><Input id="n-d" inputMode="numeric" value={nueva.desde} onChange={(e) => setNueva((n) => ({ ...n, desde: e.target.value }))} /></div>
           <div><Label htmlFor="n-h">Hasta</Label><Input id="n-h" inputMode="numeric" value={nueva.hasta} onChange={(e) => setNueva((n) => ({ ...n, hasta: e.target.value }))} /></div>
           <div><Label htmlFor="n-s">Siguiente número</Label><Input id="n-s" inputMode="numeric" placeholder={nueva.desde} value={nueva.siguiente} onChange={(e) => setNueva((n) => ({ ...n, siguiente: e.target.value }))} /></div>
-          <Button className="col-span-2 sm:col-span-3" disabled={guardando === 'resolucion' || !nueva.hasta} onClick={() => crearResolucion()}>Guardar numeración (reemplaza la activa)</Button>
+          <Button className="col-span-full" disabled={guardando === 'resolucion' || !nueva.hasta} onClick={() => crearResolucion()}>Guardar numeración (reemplaza la activa)</Button>
         </div>
       </Seccion>
 
