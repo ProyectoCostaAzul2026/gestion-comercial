@@ -1813,3 +1813,71 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
       la referencia existe y el monto es igual al total; un aprobado solo cambia con una anulación.
     - La venta del pedido pagado se registra con el medio Tarjeta y la referencia en las observaciones (no se tocaron
       las funciones de venta ni de caja; un medio propio "En línea" queda como decisión de Luis).
+38. **Parte legal** (migración `legal_tienda_y_sistema`, SQL en `sql/legal_tienda_y_sistema.sql`, prueba en
+    `sql/pruebas_web/15_legal.sql`; aplicada el 18-dic con el sí de Luis):
+    - `configuracion_negocio` suma `razon_social`, `matricula_mercantil` y `correo_pqr`; `web_copia.refrescar_negocio`
+      copia a `web.negocio.legal` (jsonb) la razón social, el NIT, la dirección, la ciudad, el teléfono, el correo y la
+      matrícula: la Ley 1480 (artículo 50) exige mostrarlos en la tienda. Excepción aprobada por Luis el 18-dic a "sin NIT
+      ni correo en la web" (`docs/acta-decisiones-web.md`).
+    - `clientes` suma `autoriza_datos_en`, `autoriza_datos_por` y `autoriza_datos_canal` (Ley 1581). El trigger
+      `trg_autorizacion_datos_cliente` pone la hora y el autor al autorizar, no deja reescribirlos y los borra al revocar.
+    - `profiles` suma `politicas_aceptadas_en` y `politicas_version`; `aceptar_politicas_sistema(version)` (cada persona,
+      solo la suya y si está activa). El sistema pide aceptar la versión de `src/lib/legal.ts` (`/dashboard/legal`).
+39. **Cobro con QR en el mostrador y doble factor** (migración `cobros_mostrador`, SQL en `sql/cobros_mostrador.sql`,
+    prueba en `sql/pruebas_web/16_cobros_mostrador.sql`; aplicada el 18-dic con el sí de Luis, con la política de
+    `pagos_config` reescrita en `cobros_mostrador_politica_aal2` para que `auth.jwt()` se evalúe una vez):
+    - `cobros_mostrador`: cada cobro con QR desde Nueva venta. `tipo` `wompi` (QR del Web Checkout por el total exacto)
+      o `qr_fijo` (foto del QR de Nequi Negocios o DaviPlata, con `medio`), `monto`, `referencia` única (`M-` + 12
+      hexadecimales al azar), `estado` (`pendiente`, `aprobado`, `rechazado`, `anulado`, `error`, `vencido`, `cancelado`,
+      `confirmado_manual`), `venta_id`, `creado_por`, `confirmado_por` y `confirmado_en`, `vence_en` (10 min Wompi, 30
+      min QR fijo) y `nota`. La leen los perfiles activos; nadie la escribe directo (sin permisos de INSERT, UPDATE ni
+      DELETE para `authenticated`): solo las funciones.
+    - `crear_cobro_mostrador(tipo, monto, medio)` (personal activo; Wompi exige `pagos_config` activo con llave; QR fijo
+      exige que esté cargado; máximo 5 abiertos por persona), `cancelar_cobro_mostrador(id)` (quien lo creó o un
+      administrador), `confirmar_cobro_manual(id, nota)` (solo QR fijo pendiente y sin vencer; queda a nombre de quien
+      confirma) y `vincular_venta_cobro(id, venta)` (cobro aprobado o confirmado, una sola venta, mismo total).
+    - `registrar_evento_pago` atiende también las referencias `M-`: con checksum válido y el monto igual aprueba el cobro;
+      un pago que llega después de cancelado o vencido queda aprobado con nota "Pagado después de ...: revisar" (el
+      vigilante avisa a los administradores). Los pedidos web siguen igual.
+    - `pagos_config.qr_fijos` (jsonb, máximo uno por medio): `qr_fijos_validos` solo acepta imágenes del bucket
+      `imagenes` del propio proyecto, con `medio`, `nombre` e `imagen_url` y nada más.
+    - Doble factor: `guardar_secreto_pagos` y la política `pagos_config_editar` exigen sesión `aal2` (verificación en dos
+      pasos con app autenticadora, en Mi perfil). La tarea `pg_cron` `vencer-cobros-mostrador` (cada 5 min) vence los
+      pendientes.
+    - El pago se da por recibido solo con el evento firmado de Wompi o con la confirmación manual auditada del QR fijo;
+      nunca con un pantallazo, un SMS ni la lectura de notificaciones.
+40. **Bandeja de WhatsApp y configuración del asistente** (migración `bandeja_whatsapp`, SQL en
+    `sql/bandeja_whatsapp.sql`, prueba en `sql/pruebas_web/17_bandeja_whatsapp.sql`; aplicada el 18-dic con el sí de
+    Luis):
+    - `asistente_config` (un registro): `activo` (apagado, después de la autorización todo pasa a una persona), `saludo`,
+      `mensaje_fuera_horario`, `atencion_desde`/`atencion_hasta` (hora de Bogotá), `dias_atencion` (1 = lunes), `palabras_asesor`
+      (minúscula, sin tildes), `horas_con_persona` (1 a 72), `limite_dia` (10 a 1000) y `opciones` del menú. La lee el
+      personal activo; la cambia el administrador (trigger que anota `actualizado_por`). El webhook y el simulador la usan
+      con `leerConfigAsistente` (`src/lib/asistente/motor.ts`).
+    - `asistente_conversaciones` suma `atendida_por` y `atendida_desde` (quién la tomó), `pide_asesor_en` (para el aviso) y
+      `ultimo_entrante_en` (último mensaje del cliente: ventana de 24 horas). `asistente_mensajes` suma `enviado_por` y
+      `envio` (`pendiente`, `enviado`, `fallido`).
+    - Ahora todo el personal activo lee conversaciones y mensajes (antes solo el administrador); nadie las escribe directo.
+    - `tomar_conversacion(telefono)` (personal activo; no la de otro mientras dure, salvo el administrador; no si pidió
+      la baja), `devolver_conversacion(telefono)` (quien la tiene o el administrador), `preparar_respuesta_asesor(telefono,
+      texto)` (la tomó esa persona, autorizó datos, sin baja, dentro de 24 horas, hasta 2000 letras y 30 mensajes en 10
+      minutos; deja el mensaje `pendiente`) y `marcar_envio_asesor(id, ok, wamid)` (solo el pendiente propio, 5 minutos).
+      La ruta `src/app/api/whatsapp/responder` envía con las credenciales de Meta del servidor. pg_cron
+      `vencer-mensajes-asesor` deja `fallido` lo pendiente de más de 10 minutos.
+    - `abrir_turno_asistente` usa el límite configurado y anota `ultimo_entrante_en`; `cerrar_turno_asistente` marca
+      `pide_asesor_en` al pedir asesor y libera la conversación cuando el cliente vuelve al menú o pide la baja.
+41. **Clave del cliente y pago al enviar el pedido** (migración `pedidos_clave_cliente`, SQL en
+    `sql/pedidos_clave_cliente.sql`, prueba en `sql/pruebas_web/18_pedidos_clave_cliente.sql`; aplicada el 18-dic con
+    el sí de Luis):
+    - La tienda crea para cada pedido una clave aleatoria de 256 bits que solo tiene el cliente (su navegador o su
+      cuenta, en otro proyecto de Supabase). `web.pedidos.clave_hash` (anon puede insertarla) lleva su SHA-256; el
+      disparador `trg_a_clave_pedido` la guarda en la variable de la transacción `costa.clave_pedido` antes de
+      `trg_recibir_pedido` (orden alfabético) y `trg_pedidos_web_clave` la pone en `pedidos_web.clave_hash`. La función
+      del buzón no se tocó.
+    - `pedido_pagable(pedido)`: `si` si está aceptado, en alistamiento o listo (como antes) o si es un pedido `recibido`
+      con clave, de menos de 2 horas, sin productos por fracción, con cada producto activo y con existencias, y con costo
+      de domicilio cuando aplica; si no `esperar`, `pagado`, `cerrado` o `sin_total`. `preparar_pago_pedido` usa esa regla.
+    - `estado_pedidos_cliente(lista)` y `verificar_pago_cliente(codigo, clave)` (solo `service_role`): comparan la huella
+      y devuelven estado, entrega, total, pago y si se puede pagar, sin datos personales. Los llama la ruta
+      `src/app/api/tienda/pedidos` (acciones `estado` y `pagar`; `pagar` firma el enlace de siempre a `/pagar/[codigo]`).
+

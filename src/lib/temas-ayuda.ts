@@ -9,6 +9,42 @@ export interface TemaAyuda {
 export const TEMAS_AYUDA: TemaAyuda[] = [
   // ============ GENERAL ============
   {
+    id: 'cobrar-con-qr',
+    categoria: 'Ventas',
+    titulo: 'Cobrar con QR desde el celular',
+    soloAdmin: false,
+    secciones: [
+      {
+        pasos: [
+          'En Nueva venta, con un solo medio de pago (no crédito ni varios), toca «Cobrar con QR».',
+          'QR de Wompi: muestra un código por el total exacto. El cliente lo escanea y paga con Nequi, Bancolombia, PSE, tarjeta o DaviPlata. La venta se da por pagada sola cuando Wompi lo confirma; no hay que revisar nada.',
+          'QR fijo del negocio (Nequi o DaviPlata): el cliente escanea el QR del negocio y escribe el valor. Revisa en la app del negocio que el dinero llegó y toca «Recibido»: la confirmación queda a tu nombre.',
+          'Nunca des un pago por recibido por un pantallazo o un mensaje del cliente: pueden ser falsos.',
+          'Con «Activar avisos por voz» el celular dice en voz alta cada pago confirmado. Hay que activarlo una vez cada vez que se abre la app.',
+          'Después del pago, registra la venta sin cambiar el total ni el medio: el cobro queda unido a la venta.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'atender-whatsapp',
+    categoria: 'Clientes',
+    titulo: 'Atender clientes por WhatsApp',
+    soloAdmin: false,
+    secciones: [
+      {
+        pasos: [
+          'Entra a WhatsApp. En «Por atender» están los clientes que pidieron un asesor (el que más espera, arriba) y las conversaciones que atiendes tú.',
+          'Abre la conversación y toca «Tomar conversación»: el asistente deja de responder y queda a tu nombre. Nadie más la puede tomar mientras tanto (solo un administrador).',
+          'Responde desde el cuadro de abajo. WhatsApp solo deja escribir dentro de las 24 horas siguientes al último mensaje del cliente; la app muestra cuánto tiempo queda.',
+          'No pidas claves, códigos ni datos de tarjetas. Para cobrar, manda el enlace de pago de la tienda o cobra en la tienda.',
+          'Cuando termines, toca «Devolver al asistente». Si el cliente escribe «menú», también vuelve al asistente.',
+          'La app avisa cuando un cliente pide un asesor y cuando te escribe un cliente que atiendes, aunque estés en otra pantalla.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'registrar-venta',
     categoria: 'Ventas',
     titulo: 'Registrar una venta',

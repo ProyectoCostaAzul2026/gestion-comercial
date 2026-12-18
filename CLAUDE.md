@@ -331,12 +331,24 @@ nómina).
   `/dashboard/whatsapp`, migración `asistente_whatsapp`, nota 36 de `DATABASE.md`, guía en `docs/asistente-whatsapp.md`):
   motor por reglas sin IA (autorización Ley 1581, búsqueda en `web.catalogo`, pedido al buzón `web.pedidos`, estado de
   pedido, asesor y BAJA). Detenido sin `WHATSAPP_ASISTENTE_ACTIVO=si` y las credenciales de Meta; specs en
-  `specs/asistente.spec.ts`.
+  `specs/asistente.spec.ts`. Bandeja del equipo en `/dashboard/whatsapp` (`bandeja-whatsapp.tsx`, reglas en
+  `src/lib/asistente/bandeja.ts` que replican `preparar_respuesta_asesor`; respuesta por `src/app/api/whatsapp/responder`)
+  y configuración con simulador en `/dashboard/whatsapp/asistente` (`asistente_config`, migración `bandeja_whatsapp`, nota
+  40 de `DATABASE.md`); `VigilanteWhatsApp` avisa cuando piden asesor.
 - **Pago en línea con Wompi** (`src/lib/pagos/`, rutas `src/app/api/pagos/`, Configuración › Pago en línea, migración
   `pagos_en_linea`, nota 37 de `DATABASE.md`, guía en `docs/pago-en-linea.md`): se paga después de aceptar el pedido web,
   con un enlace firmado a la tienda (`/pagar/[codigo]` en tienda-costa-azul, que pide los datos a
   `/api/pagos/wompi/preparar`); el monto sale de la base y el pago se confirma con el evento firmado de Wompi. En pruebas
   (`pub_test_`) no mueve dinero. Specs en `specs/pagos.spec.ts`.
+- **Parte legal** (`/dashboard/legal`, `src/lib/legal.ts`, migración `legal_tienda_y_sistema`, nota 38 de `DATABASE.md`):
+  políticas del equipo (datos, uso y confidencialidad, cookies) que cada persona acepta por versión; aviso para clientes
+  de mostrador y autorización de datos en su ficha; datos legales del vendedor en Configuración que la tienda publica.
+  Si cambia el texto de `/dashboard/legal`, subir `VERSION_POLITICAS_SISTEMA`.
+- **Cobro con QR en el mostrador** (`cobro-qr.tsx` en Nueva venta, ruta `src/app/api/pagos/mostrador`, migración
+  `cobros_mostrador`, nota 39 de `DATABASE.md`): QR de Wompi (se confirma solo con el evento firmado) o QR fijo de Nequi
+  Negocios o DaviPlata (confirmación manual a nombre de quien atiende). Voz con `src/lib/voz.ts` y `BotonVozPagos`;
+  `VigilantePagos` anuncia los pagos web. Cambiar pagos exige verificación en dos pasos (`verificacion-dos-pasos.tsx`,
+  sesión `aal2`). Las rutas de pago del personal pasan por `esMismoOrigen` (`src/lib/seguridad/mismo-origen.ts`).
 
 ## Modelo de productos y familias
 
@@ -372,6 +384,10 @@ nómina).
   precios con un margen y el redondeo de `escala-precios.ts` ($50 bajo $1.000, $100 desde $1.000) y guarda con
   `aplicar_escala_precios`. Es una tabla con alertas y tiene su propia página, `inventario/[id]/grupo/precios` (botón
   "Precios" del grupo; la página del grupo queda para orden y pesos; datos con `src/lib/grupo-medidas-servidor.ts`).
+- **Pago al enviar y cuentas de clientes** (migración `pedidos_clave_cliente`, nota 41 de `DATABASE.md`, ruta
+  `src/app/api/tienda/pedidos`, guía en `docs/cuentas-clientes.md`): cada pedido web lleva una clave del cliente (la base
+  guarda su SHA-256); con ella la tienda consulta el estado y pide el enlace de pago. Las cuentas de clientes viven en un
+  proyecto de Supabase aparte (esquema en `sql/cuentas/cuentas.sql` del repositorio de la tienda); nunca en esta base.
 - **Peso por unidad** (`productos.peso_unitario_g`, gramos, opcional y solo informativo): con él la app calcula cuánto
   deben pesar N unidades y cuántas unidades hay en un peso, en Nueva venta, en Editar producto ("Contar por peso" en
   bodega y almacén: peso total menos el recipiente, dividido por el peso de una unidad; al guardar, ese stock queda y

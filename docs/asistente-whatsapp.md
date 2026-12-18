@@ -15,9 +15,22 @@ Los pedidos entran a Pedidos web por la misma puerta que los de la tienda: la ba
 todo, así que los precios del chat son una guía. El código está en `src/lib/asistente/` (motor, catálogo, pedido y API
 de WhatsApp) y el webhook en `src/app/api/whatsapp/webhook/route.ts`.
 
+## Bandeja atendida por el equipo (desde el 18-dic, migración `bandeja_whatsapp`)
+
+En Más › WhatsApp (todo el equipo) están las conversaciones del número. «Por atender» muestra a quien pidió un asesor (el
+que más espera, arriba) y las que atiende cada quien. Una persona toma la conversación (el asistente calla y queda a su
+nombre), responde desde el sistema dentro de las 24 horas siguientes al último mensaje del cliente (regla de WhatsApp:
+después solo con plantillas aprobadas, que cobran) y la devuelve al asistente. La app avisa, con voz si está activada,
+cuando alguien pide un asesor y cuando escribe un cliente que uno atiende. El número del cliente no va en la dirección de
+la página, para que no quede en registros. El administrador borra los datos de un número que lo pida (Ley 1581).
+
+En Más › WhatsApp › Asistente (administrador) se configura: encendido o apagado, saludo, días y horas de atención,
+mensaje fuera de horario, palabras que piden asesor, horas con persona, límite diario por número y opciones del menú. El
+simulador usa esa misma configuración.
+
 ## Cómo probar hoy, sin costo
 
-En el sistema, Más › Asistente de WhatsApp (solo administrador) hay un simulador con el catálogo real: escribir "hola",
+En el sistema, Más › WhatsApp › Asistente (solo administrador) hay un simulador con el catálogo real: escribir "hola",
 aceptar, buscar "codo pvc 1/2", elegir, escribir la cantidad, "Enviar pedido", "Recoger en tienda", el nombre y
 confirmar. El simulador no crea pedidos ni envía mensajes; muestra en gris lo que haría (guardar la autorización, crear el
 pedido, pasar a una persona, dar de baja). La migración `asistente_whatsapp` (conversaciones reales) ya está aplicada

@@ -6,7 +6,7 @@ export interface PedidoRecibido { id: string; codigo: string; tipo: string; nomb
  * vistos = ids de la revisión anterior (null en la primera revisión de la sesión: nada es nuevo todavía).
  * Devuelve los pedidos nuevos y la lista de ids a guardar para la próxima revisión.
  */
-export function nuevosPedidos(vistos: string[] | null, recibidos: PedidoRecibido[]): { nuevos: PedidoRecibido[]; ids: string[] } {
+export function nuevosPedidos<T extends { id: string } = PedidoRecibido>(vistos: string[] | null, recibidos: T[]): { nuevos: T[]; ids: string[] } {
   const ids = recibidos.map(p => p.id)
   if (vistos === null) return { nuevos: [], ids }
   const antes = new Set(vistos)

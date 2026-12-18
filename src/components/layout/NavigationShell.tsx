@@ -2,6 +2,8 @@
 
 import Link from 'next/link'
 import { VigilanteVentas } from './vigilante-ventas'
+import { VigilantePagos } from './vigilante-pagos'
+import { VigilanteWhatsApp } from './vigilante-whatsapp'
 import { VigilantePedidosWeb } from './vigilante-pedidos-web'
 import { AvatarPersona } from '@/components/ui/avatar-persona'
 import { usePathname, useRouter } from 'next/navigation'
@@ -9,7 +11,7 @@ import { Suspense, useEffect, useState } from 'react'
 import {
   Home, Package, Users, ShoppingCart, Wallet, Truck, UserCog,
   BarChart3, LogOut, Settings, Calendar, DollarSign, BookOpen,
-  Menu, X, HelpCircle, ClipboardCheck, Plus, ShieldCheck, ListChecks, Globe, ClipboardList, BadgePercent, Tags, Boxes, Ticket, MessageCircle,
+  Menu, X, HelpCircle, ClipboardCheck, Plus, ShieldCheck, ListChecks, Globe, ClipboardList, BadgePercent, Tags, Boxes, Ticket, MessageCircle, Scale,
 } from 'lucide-react'
 import { GRUPOS_NAV, navItems, rutaActiva, type NavItem } from '@/lib/permissions'
 import { createClient } from '@/lib/supabase/client'
@@ -18,7 +20,7 @@ import { BarraProgreso } from './barra-progreso'
 
 const iconMap: Record<string, React.ElementType> = {
   Home, Package, Users, ShoppingCart, Wallet, Truck, UserCog,
-  BarChart3, Settings, Calendar, DollarSign, BookOpen, HelpCircle, ClipboardCheck, ShieldCheck, ListChecks, Globe, ClipboardList, BadgePercent, Tags, Boxes, Ticket, MessageCircle,
+  BarChart3, Settings, Calendar, DollarSign, BookOpen, HelpCircle, ClipboardCheck, ShieldCheck, ListChecks, Globe, ClipboardList, BadgePercent, Tags, Boxes, Ticket, MessageCircle, Scale,
 }
 
 const RUTA_VENDER = '/dashboard/ventas/nueva'
@@ -230,6 +232,8 @@ export default function NavigationShell({
         <div className="contenido-gestion mx-auto w-full max-w-7xl">{children}</div>
         <VigilanteVentas usuarioId={usuarioId} />
         {rol === 'administrador' && <VigilantePedidosWeb />}
+        <VigilantePagos admin={rol === 'administrador'} />
+        <VigilanteWhatsApp usuarioId={usuarioId} />
       </main>
 
       {/* ── BARRA INFERIOR (celular): cuatro destinos y Vender en amarillo al centro; se oculta en las tareas ── */}

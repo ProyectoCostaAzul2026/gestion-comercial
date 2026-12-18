@@ -52,3 +52,8 @@ returns uuid language sql as $$ insert into vault.secrets(secret, name, descript
 create or replace function vault.update_secret(secret_id uuid, new_secret text default null, new_name text default null,
   new_description text default null) returns void language sql as
 $$ update vault.secrets set secret = coalesce(new_secret, secret), updated_at = now() where id = secret_id $$;
+
+-- auth.jwt() de mentiras: los reclamos de la sesión (aal para la verificación en dos pasos)
+create or replace function auth.jwt() returns jsonb language sql stable as
+$$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+grant execute on function auth.jwt() to anon, authenticated, service_role;

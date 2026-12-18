@@ -14,8 +14,117 @@ export type Database = {
   }
   public: {
     Tables: {
+      cobros_mostrador: {
+        Row: {
+          ambiente: string | null
+          confirmado_en: string | null
+          confirmado_por: string | null
+          creado_en: string
+          creado_por: string
+          estado: string
+          id: string
+          medio: string | null
+          metodo: string | null
+          monto: number
+          nota: string | null
+          referencia: string
+          tipo: string
+          transaccion: string | null
+          vence_en: string
+          venta_id: string | null
+        }
+        Insert: {
+          ambiente?: string | null
+          confirmado_en?: string | null
+          confirmado_por?: string | null
+          creado_en?: string
+          creado_por?: string
+          estado?: string
+          id?: string
+          medio?: string | null
+          metodo?: string | null
+          monto: number
+          nota?: string | null
+          referencia: string
+          tipo: string
+          transaccion?: string | null
+          vence_en: string
+          venta_id?: string | null
+        }
+        Update: {
+          ambiente?: string | null
+          confirmado_en?: string | null
+          confirmado_por?: string | null
+          creado_en?: string
+          creado_por?: string
+          estado?: string
+          id?: string
+          medio?: string | null
+          metodo?: string | null
+          monto?: number
+          nota?: string | null
+          referencia?: string
+          tipo?: string
+          transaccion?: string | null
+          vence_en?: string
+          venta_id?: string | null
+        }
+        Relationships: []
+      }
+      asistente_config: {
+        Row: {
+          activo: boolean
+          actualizado_en: string
+          actualizado_por: string | null
+          atencion_desde: string
+          atencion_hasta: string
+          dias_atencion: number[]
+          horas_con_persona: number
+          id: boolean
+          limite_dia: number
+          mensaje_fuera_horario: string | null
+          opciones: Json
+          palabras_asesor: string[]
+          saludo: string | null
+        }
+        Insert: {
+          activo?: boolean
+          actualizado_en?: string
+          actualizado_por?: string | null
+          atencion_desde?: string
+          atencion_hasta?: string
+          dias_atencion?: number[]
+          horas_con_persona?: number
+          id?: boolean
+          limite_dia?: number
+          mensaje_fuera_horario?: string | null
+          opciones?: Json
+          palabras_asesor?: string[]
+          saludo?: string | null
+        }
+        Update: {
+          activo?: boolean
+          actualizado_en?: string
+          actualizado_por?: string | null
+          atencion_desde?: string
+          atencion_hasta?: string
+          dias_atencion?: number[]
+          horas_con_persona?: number
+          id?: boolean
+          limite_dia?: number
+          mensaje_fuera_horario?: string | null
+          opciones?: Json
+          palabras_asesor?: string[]
+          saludo?: string | null
+        }
+        Relationships: []
+      }
       asistente_conversaciones: {
         Row: {
+          atendida_desde: string | null
+          atendida_por: string | null
+          pide_asesor_en: string | null
+          ultimo_entrante_en: string | null
           baja: boolean
           baja_en: string | null
           consentimiento: boolean | null
@@ -31,6 +140,10 @@ export type Database = {
           ultimo_mensaje_en: string | null
         }
         Insert: {
+          atendida_desde?: string | null
+          atendida_por?: string | null
+          pide_asesor_en?: string | null
+          ultimo_entrante_en?: string | null
           baja?: boolean
           baja_en?: string | null
           consentimiento?: boolean | null
@@ -46,6 +159,10 @@ export type Database = {
           ultimo_mensaje_en?: string | null
         }
         Update: {
+          atendida_desde?: string | null
+          atendida_por?: string | null
+          pide_asesor_en?: string | null
+          ultimo_entrante_en?: string | null
           baja?: boolean
           baja_en?: string | null
           consentimiento?: boolean | null
@@ -60,10 +177,20 @@ export type Database = {
           telefono?: string
           ultimo_mensaje_en?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "asistente_conversaciones_atendida_por_fkey"
+            columns: ["atendida_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       asistente_mensajes: {
         Row: {
+          enviado_por: string | null
+          envio: string | null
           contenido: Json
           creado_en: string
           direccion: string
@@ -72,6 +199,8 @@ export type Database = {
           whatsapp_id: string | null
         }
         Insert: {
+          enviado_por?: string | null
+          envio?: string | null
           contenido: Json
           creado_en?: string
           direccion: string
@@ -80,6 +209,8 @@ export type Database = {
           whatsapp_id?: string | null
         }
         Update: {
+          enviado_por?: string | null
+          envio?: string | null
           contenido?: Json
           creado_en?: string
           direccion?: string
@@ -557,6 +688,9 @@ export type Database = {
       clientes: {
         Row: {
           activo: boolean
+          autoriza_datos_canal: string | null
+          autoriza_datos_en: string | null
+          autoriza_datos_por: string | null
           created_at: string
           direccion: string | null
           dv: string | null
@@ -575,6 +709,9 @@ export type Database = {
         }
         Insert: {
           activo?: boolean
+          autoriza_datos_canal?: string | null
+          autoriza_datos_en?: string | null
+          autoriza_datos_por?: string | null
           created_at?: string
           direccion?: string | null
           dv?: string | null
@@ -593,6 +730,9 @@ export type Database = {
         }
         Update: {
           activo?: boolean
+          autoriza_datos_canal?: string | null
+          autoriza_datos_en?: string | null
+          autoriza_datos_por?: string | null
           created_at?: string
           direccion?: string | null
           dv?: string | null
@@ -615,6 +755,7 @@ export type Database = {
         Row: {
           bonos_ventas: Json
           ciudad: string | null
+          correo_pqr: string | null
           direccion: string | null
           email: string | null
           horario_atencion: string | null
@@ -623,6 +764,7 @@ export type Database = {
           logo_subido: string | null
           logo_url: string | null
           margen_default: number | null
+          matricula_mercantil: string | null
           max_descuento_porcentaje: number | null
           mensaje_pie: string | null
           monto_base_caja_menor: number
@@ -630,17 +772,18 @@ export type Database = {
           monto_inicial_sencillo: number
           nit: string | null
           nombre: string
+          razon_social: string | null
           redes_sociales: Json
           regimen: string | null
           telefono: string | null
           updated_at: string
-          web_domicilios: Json
-          web_horario: Json | null
           web_aviso: Json | null
           web_banners: Json
-          web_inicio: Json
           web_categorias: Json
           web_dias_especiales: Json
+          web_domicilios: Json
+          web_horario: Json | null
+          web_inicio: Json
           web_ubicacion: Json | null
           web_url: string | null
           whatsapp_negocio: string | null
@@ -648,6 +791,7 @@ export type Database = {
         Insert: {
           bonos_ventas?: Json
           ciudad?: string | null
+          correo_pqr?: string | null
           direccion?: string | null
           email?: string | null
           horario_atencion?: string | null
@@ -656,6 +800,7 @@ export type Database = {
           logo_subido?: string | null
           logo_url?: string | null
           margen_default?: number | null
+          matricula_mercantil?: string | null
           max_descuento_porcentaje?: number | null
           mensaje_pie?: string | null
           monto_base_caja_menor?: number
@@ -663,17 +808,18 @@ export type Database = {
           monto_inicial_sencillo?: number
           nit?: string | null
           nombre?: string
+          razon_social?: string | null
           redes_sociales?: Json
           regimen?: string | null
           telefono?: string | null
           updated_at?: string
-          web_domicilios?: Json
-          web_horario?: Json | null
           web_aviso?: Json | null
           web_banners?: Json
-          web_inicio?: Json
           web_categorias?: Json
           web_dias_especiales?: Json
+          web_domicilios?: Json
+          web_horario?: Json | null
+          web_inicio?: Json
           web_ubicacion?: Json | null
           web_url?: string | null
           whatsapp_negocio?: string | null
@@ -681,6 +827,7 @@ export type Database = {
         Update: {
           bonos_ventas?: Json
           ciudad?: string | null
+          correo_pqr?: string | null
           direccion?: string | null
           email?: string | null
           horario_atencion?: string | null
@@ -689,6 +836,7 @@ export type Database = {
           logo_subido?: string | null
           logo_url?: string | null
           margen_default?: number | null
+          matricula_mercantil?: string | null
           max_descuento_porcentaje?: number | null
           mensaje_pie?: string | null
           monto_base_caja_menor?: number
@@ -696,17 +844,18 @@ export type Database = {
           monto_inicial_sencillo?: number
           nit?: string | null
           nombre?: string
+          razon_social?: string | null
           redes_sociales?: Json
           regimen?: string | null
           telefono?: string | null
           updated_at?: string
-          web_domicilios?: Json
-          web_horario?: Json | null
           web_aviso?: Json | null
           web_banners?: Json
-          web_inicio?: Json
           web_categorias?: Json
           web_dias_especiales?: Json
+          web_domicilios?: Json
+          web_horario?: Json | null
+          web_inicio?: Json
           web_ubicacion?: Json | null
           web_url?: string | null
           whatsapp_negocio?: string | null
@@ -2311,6 +2460,7 @@ export type Database = {
           id: boolean
           llave_publica: string | null
           proveedor: string
+          qr_fijos: Json
         }
         Insert: {
           activo?: boolean
@@ -2318,6 +2468,7 @@ export type Database = {
           id?: boolean
           llave_publica?: string | null
           proveedor?: string
+          qr_fijos?: Json
         }
         Update: {
           activo?: boolean
@@ -2325,6 +2476,7 @@ export type Database = {
           id?: boolean
           llave_publica?: string | null
           proveedor?: string
+          qr_fijos?: Json
         }
         Relationships: []
       }
@@ -2517,6 +2669,8 @@ export type Database = {
           foto_url: string | null
           id: string
           nombre_completo: string
+          politicas_aceptadas_en: string | null
+          politicas_version: string | null
           rol: string
           salario_base: number | null
           telefono: string | null
@@ -2531,6 +2685,8 @@ export type Database = {
           foto_url?: string | null
           id?: string
           nombre_completo: string
+          politicas_aceptadas_en?: string | null
+          politicas_version?: string | null
           rol?: string
           salario_base?: number | null
           telefono?: string | null
@@ -2545,6 +2701,8 @@ export type Database = {
           foto_url?: string | null
           id?: string
           nombre_completo?: string
+          politicas_aceptadas_en?: string | null
+          politicas_version?: string | null
           rol?: string
           salario_base?: number | null
           telefono?: string | null
@@ -3550,6 +3708,41 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cancelar_cobro_mostrador: { Args: { p_id: string }; Returns: undefined }
+      confirmar_cobro_manual: {
+        Args: { p_id: string; p_nota?: string | null }
+        Returns: undefined
+      }
+      crear_cobro_mostrador: {
+        Args: { p_medio?: string | null; p_monto: number; p_tipo: string }
+        Returns: {
+          ambiente: string | null
+          confirmado_en: string | null
+          confirmado_por: string | null
+          creado_en: string
+          creado_por: string
+          estado: string
+          id: string
+          medio: string | null
+          metodo: string | null
+          monto: number
+          nota: string | null
+          referencia: string
+          tipo: string
+          transaccion: string | null
+          vence_en: string
+          venta_id: string | null
+        }
+      }
+      personal_activo: { Args: never; Returns: boolean }
+      vincular_venta_cobro: {
+        Args: { p_id: string; p_venta_id: string }
+        Returns: undefined
+      }
+      aceptar_politicas_sistema: {
+        Args: { p_version: string }
+        Returns: undefined
+      }
       guardar_secreto_pagos: {
         Args: { p_nombre: string; p_valor: string }
         Returns: undefined
@@ -3585,6 +3778,30 @@ export type Database = {
           p_whatsapp_id: string
         }
         Returns: Json
+      }
+      estado_pedidos_cliente: {
+        Args: { p_pedidos: Json }
+        Returns: Json
+      }
+      verificar_pago_cliente: {
+        Args: { p_clave: string; p_codigo: string }
+        Returns: Json
+      }
+      tomar_conversacion: {
+        Args: { p_telefono: string }
+        Returns: Database["public"]["Tables"]["asistente_conversaciones"]["Row"]
+      }
+      devolver_conversacion: {
+        Args: { p_telefono: string }
+        Returns: undefined
+      }
+      preparar_respuesta_asesor: {
+        Args: { p_telefono: string; p_texto: string }
+        Returns: number
+      }
+      marcar_envio_asesor: {
+        Args: { p_id: number; p_ok: boolean; p_whatsapp_id?: string }
+        Returns: undefined
       }
       borrar_conversacion_asistente: {
         Args: { p_telefono: string }
@@ -4475,6 +4692,7 @@ export type Database = {
           horario: Json | null
           horario_atencion: string | null
           id: number
+          legal: Json
           logo_url: string | null
           nombre: string
           redes_sociales: Json
@@ -4494,6 +4712,7 @@ export type Database = {
           horario?: Json | null
           horario_atencion?: string | null
           id?: number
+          legal?: Json
           logo_url?: string | null
           nombre: string
           redes_sociales?: Json
@@ -4513,6 +4732,7 @@ export type Database = {
           horario?: Json | null
           horario_atencion?: string | null
           id?: number
+          legal?: Json
           logo_url?: string | null
           nombre?: string
           redes_sociales?: Json

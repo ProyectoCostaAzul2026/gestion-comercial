@@ -20,6 +20,10 @@ export default async function EditarClientePage({
     .eq('id', id)
     .single()
   const conDatosFiscales = !fiscales.error
+  // Autorización de datos (migración legal_tienda_y_sistema), leída aparte para no romper la ficha sin esa migración
+  const autorizacion = conDatosFiscales
+    ? await supabase.from('clientes').select('autoriza_datos_en').eq('id', id).single()
+    : { error: true, data: null }
   const { data: cliente, error } = conDatosFiscales
     ? fiscales
     : await supabase.from('clientes').select('id, nombre, telefono, email, nit_cc, direccion, notas, es_cliente_generico').eq('id', id).single()
@@ -43,7 +47,7 @@ export default async function EditarClientePage({
             El cliente de mostrador es un registro del sistema y no se puede editar.
           </p>
         ) : (
-          <ClienteForm cliente={cliente} conDatosFiscales={conDatosFiscales} />
+          <ClienteForm cliente={{ ...cliente, ...(autorizacion.error ? {} : autorizacion.data) }} conDatosFiscales={conDatosFiscales} conAutorizacion={!autorizacion.error} />
         )}
       </div>
     </div>

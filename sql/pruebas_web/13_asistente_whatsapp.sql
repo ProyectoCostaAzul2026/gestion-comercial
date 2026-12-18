@@ -42,7 +42,9 @@ reset role;
 -- 2. Lectura y borrado
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', true) \g /dev/null
-select pg_temp.igual('el empleado no ve conversaciones', (select count(*) from public.asistente_conversaciones), 0::bigint);
+-- Antes de bandeja_whatsapp solo el administrador las veía; después, todo el personal activo (atiende la bandeja)
+select pg_temp.igual('el empleado ve conversaciones solo con la bandeja', (select count(*) from public.asistente_conversaciones),
+  (select case when exists (select 1 from pg_policies where policyname = 'asistente_conversaciones_personal') then 2 else 0 end)::bigint);
 select pg_temp.falla('el empleado no borra', $$select public.borrar_conversacion_asistente('573004445566')$$, 'Solo un administrador');
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true) \g /dev/null
 select pg_temp.igual('el administrador las ve', (select count(*) from public.asistente_conversaciones), 2::bigint);

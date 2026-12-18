@@ -87,6 +87,78 @@ export interface ContextoAsistente {
   /** Crea el pedido y devuelve su código, o el mensaje de la base si lo rechaza */
   crearPedido?: (p: PedidoAsistente) => Promise<{ ok: true; codigo: string } | { ok: false; mensaje: string }>
   ahora: Date
+  /** Configuración del administrador (tabla asistente_config); sin ella, los valores por defecto */
+  config?: ConfigAsistente
+}
+
+export interface OpcionesMenu { buscar: boolean; carrito: boolean; estado: boolean; horario: boolean; persona: boolean }
+
+export interface ConfigAsistente {
+  /** Apagado: después de la autorización, todo pasa a una persona */
+  activo: boolean
+  saludo: string | null
+  mensajeFueraHorario: string | null
+  /** "HH:MM", hora de Bogotá */
+  atencionDesde: string
+  atencionHasta: string
+  /** 1 = lunes ... 7 = domingo */
+  diasAtencion: number[]
+  /** Palabras extra que piden asesor, en minúscula y sin tildes */
+  palabrasAsesor: string[]
+  horasConPersona: number
+  opciones: OpcionesMenu
+}
+
+export const CONFIG_POR_DEFECTO: ConfigAsistente = {
+  activo: true, saludo: null, mensajeFueraHorario: null, atencionDesde: '07:00', atencionHasta: '18:00',
+  diasAtencion: [1, 2, 3, 4, 5, 6], palabrasAsesor: [], horasConPersona: 12,
+  opciones: { buscar: true, carrito: true, estado: true, horario: true, persona: true },
+}
+
+const HORA = /^([01]\d|2[0-3]):[0-5]\d/
+
+/** Lee la fila de asistente_config con cuidado: lo que no venga bien toma el valor por defecto */
+export function leerConfigAsistente(fila: unknown): ConfigAsistente {
+  const f = (fila && typeof fila === 'object' ? fila : {}) as Record<string, unknown>
+  const d = CONFIG_POR_DEFECTO
+  const texto = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 300) : null)
+  const hora = (v: unknown, def: string) => (typeof v === 'string' && HORA.test(v) ? v.slice(0, 5) : def)
+  const dias = Array.isArray(f.dias_atencion) ? f.dias_atencion.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 7) : []
+  const palabras = Array.isArray(f.palabras_asesor) ? f.palabras_asesor.map((p) => normalizar(String(p))).filter(Boolean).slice(0, 20) : []
+  const horas = Number(f.horas_con_persona)
+  const op = (f.opciones && typeof f.opciones === 'object' ? f.opciones : {}) as Record<string, unknown>
+  return {
+    activo: f.activo !== false,
+    saludo: texto(f.saludo),
+    mensajeFueraHorario: texto(f.mensaje_fuera_horario),
+    atencionDesde: hora(f.atencion_desde, d.atencionDesde),
+    atencionHasta: hora(f.atencion_hasta, d.atencionHasta),
+    diasAtencion: dias.length ? [...new Set(dias)].sort() : d.diasAtencion,
+    palabrasAsesor: palabras,
+    horasConPersona: Number.isInteger(horas) && horas >= 1 && horas <= 72 ? horas : d.horasConPersona,
+    opciones: {
+      buscar: op.buscar !== false, carrito: op.carrito !== false, estado: op.estado !== false,
+      horario: op.horario !== false, persona: op.persona !== false,
+    },
+  }
+}
+
+const DIAS = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
+
+/** ¿Está la tienda en horario de atención? (hora de Bogotá, UTC-5 sin horario de verano) */
+export function enHorario(c: ConfigAsistente, ahora: Date): boolean {
+  const bogota = new Date(ahora.getTime() - 5 * 3_600_000)
+  const dia = bogota.getUTCDay() === 0 ? 7 : bogota.getUTCDay()
+  const hhmm = `${String(bogota.getUTCHours()).padStart(2, '0')}:${String(bogota.getUTCMinutes()).padStart(2, '0')}`
+  return c.diasAtencion.includes(dia) && hhmm >= c.atencionDesde && hhmm < c.atencionHasta
+}
+
+/** "lunes a sábado de 07:00 a 18:00" */
+export function textoAtencion(c: ConfigAsistente): string {
+  const d = c.diasAtencion
+  const seguidos = d.every((n, i) => i === 0 || n === d[i - 1] + 1)
+  const dias = d.length === 7 ? 'todos los días' : d.length === 1 ? `los ${DIAS[d[0]]}` : seguidos ? `${DIAS[d[0]]} a ${DIAS[d[d.length - 1]]}` : d.map((n) => DIAS[n]).join(', ')
+  return `${dias} de ${c.atencionDesde} a ${c.atencionHasta}`
 }
 
 export interface Respuesta {
@@ -96,7 +168,8 @@ export interface Respuesta {
 }
 
 export const VERSION_AUTORIZACION = 'asistente-2026-12-17'
-export const HORAS_CON_PERSONA = 12
+/** Horas con persona por defecto (la configuración del administrador puede cambiarlas) */
+export const HORAS_CON_PERSONA = CONFIG_POR_DEFECTO.horasConPersona
 const MAX_LINEAS = 30
 
 export function estadoInicial(): EstadoConversacion {
@@ -142,17 +215,18 @@ function nombreProducto(p: { nombre: string; medida: string | null }): string {
   return p.medida ? `${p.nombre} ${p.medida}` : p.nombre
 }
 
-function menu(texto = '¿En qué te ayudo?'): Salida {
-  return {
-    tipo: 'lista', texto, boton: 'Ver opciones',
-    filas: [
-      { id: 'buscar', titulo: 'Buscar un producto', descripcion: 'Precio y si hay disponible' },
-      { id: 'carrito', titulo: 'Mi pedido', descripcion: 'Ver lo que llevas y enviarlo' },
-      { id: 'estado', titulo: 'Estado de un pedido', descripcion: 'Con el código W-XXXXX' },
-      { id: 'horario', titulo: 'Horario y ubicación' },
-      { id: 'persona', titulo: 'Hablar con una persona' },
-    ],
-  }
+const FILAS_MENU: { id: keyof OpcionesMenu; titulo: string; descripcion?: string }[] = [
+  { id: 'buscar', titulo: 'Buscar un producto', descripcion: 'Precio y si hay disponible' },
+  { id: 'carrito', titulo: 'Mi pedido', descripcion: 'Ver lo que llevas y enviarlo' },
+  { id: 'estado', titulo: 'Estado de un pedido', descripcion: 'Con el código W-XXXXX' },
+  { id: 'horario', titulo: 'Horario y ubicación' },
+  { id: 'persona', titulo: 'Hablar con una persona' },
+]
+
+function menu(texto = '¿En qué te ayudo?', opciones: OpcionesMenu = CONFIG_POR_DEFECTO.opciones): Salida {
+  const filas = FILAS_MENU.filter((f) => opciones[f.id])
+  // Si el administrador quitó todas, al menos queda hablar con una persona
+  return { tipo: 'lista', texto, boton: 'Ver opciones', filas: filas.length ? filas : FILAS_MENU.filter((f) => f.id === 'persona') }
 }
 
 function resumenCarrito(c: LineaCarrito[]): string {
@@ -165,11 +239,12 @@ function botonesCarrito(texto: string): Salida {
   return { tipo: 'botones', texto, botones: [{ id: 'buscar', titulo: 'Agregar otro' }, { id: 'terminar', titulo: 'Enviar pedido' }, { id: 'vaciar', titulo: 'Vaciar' }] }
 }
 
-function intencion(t: string): string | null {
+function intencion(t: string, palabrasAsesor: string[] = []): string | null {
   const n = normalizar(t)
   if (/^(baja|stop|parar|no mas mensajes|no me escriban)$/.test(n)) return 'baja'
   if (/^(menu|inicio|hola|buenas|buenos dias|buenas tardes|buenas noches|holi|ola)\b/.test(n)) return 'menu'
   if (/\b(asesor|persona|humano|vendedor|alguien)\b/.test(n)) return 'persona'
+  if (palabrasAsesor.some((p) => ` ${n} `.includes(` ${p} `))) return 'persona'
   if (/\b(horario|ubicacion|direccion|donde quedan|donde estan|abren|cierran)\b/.test(n)) return 'horario'
   if (/^(mi pedido|ver pedido|carrito|mi lista)$/.test(n)) return 'carrito'
   if (/\b(estado|seguimiento)\b/.test(n)) return 'estado'
@@ -206,7 +281,20 @@ export async function responder(entrada: Entrada, estadoPrevio: EstadoConversaci
   const fin = (): Respuesta => ({ salidas, estado, acciones })
   const texto = entrada.tipo === 'texto' ? entrada.texto.trim() : ''
   const boton = entrada.tipo === 'boton' ? entrada.id : null
-  const quiere = boton ?? (texto ? intencion(texto) : null)
+  const cfg = ctx.config ?? CONFIG_POR_DEFECTO
+  const menuCfg = (t?: string) => menu(t, cfg.opciones)
+  const quiere = boton ?? (texto ? intencion(texto, cfg.palabrasAsesor) : null)
+  const saludo = (normal: string) => cfg.saludo ?? normal
+  // Pasa la conversación a una persona: el asistente calla mientras dure el tiempo configurado
+  const pasarAPersona = (intro: string) => {
+    estado.paso = 'humano'
+    estado.humanoHasta = new Date(ctx.ahora.getTime() + cfg.horasConPersona * 3_600_000).toISOString()
+    acciones.push({ tipo: 'pasar_a_persona' })
+    const cuando = enHorario(cfg, ctx.ahora)
+      ? 'Una persona de la tienda te responde en unos minutos.'
+      : (cfg.mensajeFueraHorario ?? `Ahora estamos fuera del horario de atención (${textoAtencion(cfg)}): una persona te responde apenas abramos.`)
+    salidas.push({ tipo: 'texto', texto: `${intro}${cuando}${cfg.activo ? ' Para volver al asistente escribe "menú".' : ''}` })
+  }
 
   // De baja: no se le vuelve a escribir (ni siquiera para confirmar otra vez)
   if (estado.paso === 'baja') return fin()
@@ -220,7 +308,7 @@ export async function responder(entrada: Entrada, estadoPrevio: EstadoConversaci
   // Atiende una persona: el asistente no responde hasta que pase el tiempo o se pida el menú
   if (estado.paso === 'humano') {
     const vigente = estado.humanoHasta && new Date(estado.humanoHasta).getTime() > ctx.ahora.getTime()
-    const pideMenu = boton === 'menu' || /^menu$/.test(normalizar(texto))
+    const pideMenu = cfg.activo && (boton === 'menu' || /^menu$/.test(normalizar(texto)))
     if (vigente && !pideMenu) return fin()
     estado.paso = 'menu'
     estado.humanoHasta = null
@@ -233,7 +321,11 @@ export async function responder(entrada: Entrada, estadoPrevio: EstadoConversaci
       estado.consentimiento = true
       estado.paso = 'menu'
       acciones.push({ tipo: 'consentimiento', acepta: true, texto: `${VERSION_AUTORIZACION}: ${texto}` })
-      salidas.push(menu(`¡Gracias! Soy el asistente de ${ctx.negocio.nombre}. Escribe el producto que buscas (por ejemplo "tubo pvc 1/2") o elige una opción.`))
+      if (!cfg.activo) {
+        pasarAPersona('¡Gracias! ')
+        return fin()
+      }
+      salidas.push(menuCfg(saludo(`¡Gracias! Soy el asistente de ${ctx.negocio.nombre}. Escribe el producto que buscas (por ejemplo "tubo pvc 1/2") o elige una opción.`)))
       return fin()
     }
     if (boton === 'no_acepto') {
@@ -249,21 +341,24 @@ export async function responder(entrada: Entrada, estadoPrevio: EstadoConversaci
     return fin()
   }
 
+  // Asistente apagado por el administrador: todo lo atiende una persona
+  if (!cfg.activo) {
+    pasarAPersona('Hola. ')
+    return fin()
+  }
+
   // Opciones generales, en cualquier paso
   switch (quiere) {
     case 'menu':
       estado.paso = 'menu'
-      salidas.push(menu(`Hola, soy el asistente de ${ctx.negocio.nombre}. Escribe el producto que buscas o elige una opción.`))
+      salidas.push(menuCfg(saludo(`Hola, soy el asistente de ${ctx.negocio.nombre}. Escribe el producto que buscas o elige una opción.`)))
       return fin()
     case 'persona':
-      estado.paso = 'humano'
-      estado.humanoHasta = new Date(ctx.ahora.getTime() + HORAS_CON_PERSONA * 3_600_000).toISOString()
-      acciones.push({ tipo: 'pasar_a_persona' })
-      salidas.push({ tipo: 'texto', texto: 'Te comunico con una persona de la tienda; te responde en el horario de atención. Para volver al asistente escribe "menú".' })
+      pasarAPersona('Te comunico con una persona de la tienda. ')
       return fin()
     case 'horario':
       salidas.push({ tipo: 'texto', texto: horarioTexto(ctx) })
-      salidas.push(menu())
+      salidas.push(menuCfg())
       estado.paso = 'menu'
       return fin()
     case 'buscar':
@@ -272,12 +367,12 @@ export async function responder(entrada: Entrada, estadoPrevio: EstadoConversaci
       return fin()
     case 'carrito':
       estado.paso = 'carrito'
-      salidas.push(estado.carrito.length ? botonesCarrito(resumenCarrito(estado.carrito)) : menu('Tu pedido está vacío. Escribe el producto que buscas.'))
+      salidas.push(estado.carrito.length ? botonesCarrito(resumenCarrito(estado.carrito)) : menuCfg('Tu pedido está vacío. Escribe el producto que buscas.'))
       return fin()
     case 'vaciar':
       estado.carrito = []
       estado.paso = 'menu'
-      salidas.push(menu('Listo, vacié tu pedido.'))
+      salidas.push(menuCfg('Listo, vacié tu pedido.'))
       return fin()
     case 'estado':
       estado.paso = 'pedido_codigo'
@@ -297,7 +392,7 @@ export async function responder(entrada: Entrada, estadoPrevio: EstadoConversaci
     const p = await ctx.estadoPedido(codigo)
     estado.paso = 'menu'
     salidas.push({ tipo: 'texto', texto: p ? `El pedido ${codigo} está ${ESTADOS_PEDIDO[p.estado] ?? p.estado}. Total: ${pesos(p.total)}.` : `No encontré el pedido ${codigo} con este número de WhatsApp.` })
-    salidas.push(menu())
+    salidas.push(menuCfg())
     return fin()
   }
 
@@ -307,7 +402,7 @@ export async function responder(entrada: Entrada, estadoPrevio: EstadoConversaci
   if (eleccion !== null) {
     const p = estado.resultados[eleccion]
     if (!p) {
-      salidas.push(menu('Esa opción ya no está. Busca otra vez el producto.'))
+      salidas.push(menuCfg('Esa opción ya no está. Busca otra vez el producto.'))
       return fin()
     }
     if (p.disponibilidad === 'agotado') {
@@ -358,7 +453,7 @@ export async function responder(entrada: Entrada, estadoPrevio: EstadoConversaci
     case 'entrega': {
       if (boton === 'terminar' || (estado.paso === 'entrega' && !boton)) {
         if (!estado.carrito.length) {
-          salidas.push(menu('Tu pedido está vacío. Escribe el producto que buscas.'))
+          salidas.push(menuCfg('Tu pedido está vacío. Escribe el producto que buscas.'))
           return fin()
         }
         estado.paso = 'entrega'
@@ -481,7 +576,7 @@ export async function responder(entrada: Entrada, estadoPrevio: EstadoConversaci
     return fin()
   }
 
-  salidas.push(menu('No te entendí. Escribe el producto que buscas o elige una opción.'))
+  salidas.push(menuCfg('No te entendí. Escribe el producto que buscas o elige una opción.'))
   estado.paso = 'menu'
   return fin()
 }

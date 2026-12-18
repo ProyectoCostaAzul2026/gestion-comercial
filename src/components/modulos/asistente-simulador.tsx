@@ -1,46 +1,33 @@
 'use client'
 
 // Simulador del asistente de WhatsApp: el mismo motor del webhook, con el catálogo real de la tienda, pero sin enviar
-// nada ni crear pedidos. Sirve para probar las respuestas y enseñar al personal. Debajo, las conversaciones reales
-// (cuando el número esté conectado) con la opción de borrar los datos de un número que lo pida.
+// nada ni crear pedidos. Sirve para probar las respuestas (con la configuración guardada) y enseñar al personal. Las
+// conversaciones reales se atienden en la bandeja (/dashboard/whatsapp).
 
 import { useMemo, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { CircleAlert, List, MapPin, RotateCcw, Send, Trash2, UserRound } from 'lucide-react'
+import { CircleAlert, List, MapPin, RotateCcw, Send } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { confirmar } from '@/components/ui/confirmar'
 import { toast } from '@/lib/avisos'
 import { buscarCatalogo, negocioAsistente } from '@/lib/asistente/catalogo'
-import { estadoInicial, responder, type Accion, type ContextoAsistente, type Entrada, type EstadoConversacion, type Salida } from '@/lib/asistente/motor'
-
-export interface ConversacionReal {
-  telefono: string
-  nombre: string | null
-  consentimiento: boolean | null
-  baja: boolean
-  humano_hasta: string | null
-  ultimo_mensaje_en: string | null
-  mensajes_dia: number
-}
+import { CONFIG_POR_DEFECTO, estadoInicial, responder, type Accion, type ConfigAsistente, type ContextoAsistente, type Entrada, type EstadoConversacion, type Salida } from '@/lib/asistente/motor'
 
 type Burbuja =
   | { de: 'cliente'; texto: string }
   | { de: 'asistente'; salida: Salida }
   | { de: 'sistema'; texto: string }
 
-function describirAccion(a: Accion): string {
+function describirAccion(a: Accion, horas: number): string {
   switch (a.tipo) {
     case 'consentimiento': return a.acepta ? 'Se guarda la autorización de datos con fecha y texto.' : 'El cliente no autorizó: no se le atiende por el chat.'
     case 'crear_pedido': return `Se crearía el pedido (${a.pedido.items.length} productos, ${a.pedido.entrega === 'domicilio' ? 'domicilio' : 'recoger'}) en Pedidos web. En el simulador no se crea.`
-    case 'pasar_a_persona': return 'La conversación pasa a una persona por 12 horas: el asistente deja de responder.'
+    case 'pasar_a_persona': return `La conversación pasa a la bandeja por ${horas} horas: el asistente deja de responder y la app avisa al equipo.`
     case 'baja': return 'El número queda de baja: no se le vuelve a escribir.'
   }
 }
 
-export function AsistenteSimulador({ web, falta, conversaciones }: { web: string | null; falta: string[]; conversaciones: ConversacionReal[] | null }) {
-  const router = useRouter()
+export function AsistenteSimulador({ web, falta, config = CONFIG_POR_DEFECTO }: { web: string | null; falta: string[]; config?: ConfigAsistente }) {
   const supabase = useMemo(() => createClient(), [])
   const [estado, setEstado] = useState<EstadoConversacion>(estadoInicial())
   const [burbujas, setBurbujas] = useState<Burbuja[]>([])
@@ -59,6 +46,7 @@ export function AsistenteSimulador({ web, falta, conversaciones }: { web: string
       negocio.current ??= await negocioAsistente(supabase, web)
       const ctx: ContextoAsistente = {
         negocio: negocio.current,
+        config,
         ahora: new Date(),
         buscar: (t) => buscarCatalogo(supabase, t),
         estadoPedido: async (codigo) => {
@@ -71,7 +59,7 @@ export function AsistenteSimulador({ web, falta, conversaciones }: { web: string
       setBurbujas((b) => [
         ...b,
         ...r.salidas.map((salida): Burbuja => ({ de: 'asistente', salida })),
-        ...r.acciones.map((a): Burbuja => ({ de: 'sistema', texto: describirAccion(a) })),
+        ...r.acciones.map((a): Burbuja => ({ de: 'sistema', texto: describirAccion(a, config.horasConPersona) })),
         ...(r.salidas.length === 0 ? [{ de: 'sistema' as const, texto: 'El asistente no responde (atiende una persona o el número está de baja).' }] : []),
       ])
     } catch (e) {
@@ -88,18 +76,7 @@ export function AsistenteSimulador({ web, falta, conversaciones }: { web: string
     setListaAbierta(null)
   }
 
-  async function borrar(c: ConversacionReal) {
-    const ok = await confirmar({
-      titulo: 'Borrar los datos de este número',
-      mensaje: `Se borran los mensajes, el nombre y la autorización de ${c.telefono}. Si pidió la baja, se guarda solo esa marca para no volver a escribirle.`,
-      tono: 'peligro', textoConfirmar: 'Borrar',
-    })
-    if (!ok) return
-    const { error } = await supabase.rpc('borrar_conversacion_asistente', { p_telefono: c.telefono })
-    if (error) return toast.error('No se borró', { description: error.message })
-    toast.success('Datos borrados')
-    router.refresh()
-  }
+
 
   return (
     <div className="space-y-6">
@@ -169,30 +146,6 @@ export function AsistenteSimulador({ web, falta, conversaciones }: { web: string
         </form>
       </section>
 
-      <section className="space-y-2">
-        <h2 className="text-lg font-bold text-tinta">Conversaciones reales</h2>
-        {conversaciones === null ? (
-          <p className="text-sm text-suave">Falta activar el asistente en la base de datos (migración asistente_whatsapp).</p>
-        ) : conversaciones.length === 0 ? (
-          <p className="text-sm text-suave">Todavía no hay conversaciones: el número no está conectado.</p>
-        ) : (
-          <ul className="divide-y divide-linea rounded-2xl bg-superficie">
-            {conversaciones.map((c) => (
-              <li key={c.telefono} className="flex items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="truncate font-medium text-tinta"><UserRound className="mr-1 inline size-4" aria-hidden />{c.nombre ?? 'Sin nombre'} · {c.telefono}</p>
-                  <p className="text-xs text-suave">
-                    {c.baja ? 'De baja' : c.consentimiento ? 'Autorizó sus datos' : 'Sin autorización'}
-                    {c.humano_hasta && new Date(c.humano_hasta) > new Date() ? ' · Lo atiende una persona' : ''}
-                    {c.ultimo_mensaje_en ? ` · Último mensaje ${new Date(c.ultimo_mensaje_en).toLocaleString('es-CO', { timeZone: 'America/Bogota' })}` : ''}
-                  </p>
-                </div>
-                <Button variant="outline" size="sm" aria-label={`Borrar los datos de ${c.telefono}`} onClick={() => borrar(c)}><Trash2 className="size-4" aria-hidden /></Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </div>
   )
 }

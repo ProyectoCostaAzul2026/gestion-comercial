@@ -84,6 +84,7 @@ export const navItems: NavItem[] = [
   { label: 'Recepción', href: '/dashboard/recepcion', icon: 'ClipboardCheck', grupo: 'Operación' },
   { label: 'Clientes', href: '/dashboard/clientes', icon: 'Users', grupo: 'Operación' },
   { label: 'Pedidos web', href: '/dashboard/pedidos-web', icon: 'ClipboardList', grupo: 'Operación' },
+  { label: 'WhatsApp', href: '/dashboard/whatsapp', icon: 'MessageCircle', grupo: 'Operación' },
   { label: 'Tareas', href: '/dashboard/tareas', icon: 'ListChecks', grupo: 'Equipo' },
   // Empleados reúne Equipo, Horario y permisos, y Nómina; el empleado solo entra a Horario y permisos
   { label: 'Empleados', href: '/dashboard/empleados', icon: 'UserCog', grupo: 'Equipo', soloAdmin: true },
@@ -98,8 +99,8 @@ export const navItems: NavItem[] = [
   { label: 'Cupones', href: '/dashboard/cupones', icon: 'Ticket', grupo: 'Administración', soloAdmin: true },
   { label: 'Bitácora', href: '/dashboard/bitacora', icon: 'ShieldCheck', grupo: 'Sistema', soloAdmin: true },
   { label: 'Página web', href: '/dashboard/pagina-web', icon: 'Globe', grupo: 'Sistema', soloAdmin: true },
-  { label: 'Asistente de WhatsApp', href: '/dashboard/whatsapp', icon: 'MessageCircle', grupo: 'Sistema', soloAdmin: true },
   { label: 'Instrucciones', href: '/dashboard/instrucciones', icon: 'HelpCircle', grupo: 'Sistema' },
+  { label: 'Políticas y términos', href: '/dashboard/legal', icon: 'Scale', grupo: 'Sistema' },
   { label: 'Configuración', href: '/dashboard/configuracion', icon: 'Settings', grupo: 'Sistema', soloAdmin: true },
 ]
 
@@ -137,5 +138,5 @@ export const RUTAS_SOLO_ADMIN = [
   '/dashboard/listas-precios',
   '/dashboard/kits',
   '/dashboard/cupones',
-  '/dashboard/whatsapp',
+  '/dashboard/whatsapp/asistente',
 ]

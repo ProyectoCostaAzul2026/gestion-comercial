@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
 import { COOKIE_TEMA, leerTema } from '@/lib/tema'
 import { MiPerfilForm } from '@/components/modulos/mi-perfil-form'
+import { VerificacionDosPasos } from '@/components/modulos/verificacion-dos-pasos'
 
 export default async function MiPerfilPage() {
   const supabase = await createClient()
@@ -24,6 +25,7 @@ export default async function MiPerfilPage() {
         <p className="mt-0.5 text-xs text-steel-300">Tu información de cuenta</p>
       </div>
       <MiPerfilForm perfil={perfil as any} temaInicial={leerTema((await cookies()).get(COOKIE_TEMA)?.value)} />
+      <div className="mt-6 max-w-md"><VerificacionDosPasos /></div>
     </div>
   )
 }

@@ -1,0 +1,20 @@
+'use client'
+
+import { useSyncExternalStore } from 'react'
+import { Volume2, VolumeX } from 'lucide-react'
+import { activarVoz, alCambiarVoz, desactivarVoz, vozActivada } from '@/lib/voz'
+
+/**
+ * Enciende o apaga los avisos de pago en voz alta en este celular. El navegador solo deja hablar después de un toque de
+ * la persona, por eso hay que activarlo una vez por sesión.
+ */
+export function BotonVozPagos({ className = '' }: { className?: string }) {
+  const voz = useSyncExternalStore(alCambiarVoz, vozActivada, () => false)
+  return (
+    <button type="button" aria-pressed={voz} className={`inline-flex items-center gap-2 text-sm text-enlace ${className}`}
+      onClick={() => { if (voz) desactivarVoz(); else activarVoz() }}>
+      {voz ? <Volume2 className="size-4" aria-hidden /> : <VolumeX className="size-4" aria-hidden />}
+      {voz ? 'Avisos por voz activados' : 'Activar avisos por voz (pagos y WhatsApp)'}
+    </button>
+  )
+}
