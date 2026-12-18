@@ -38,8 +38,8 @@ Lista viva de lo que falta. Se actualiza al cerrar cada tarea. Última revisión
     Cada administrador, una sola vez: instalar Google Authenticator en el celular (gratis; sirven también Microsoft
     Authenticator o Authy), entrar al sistema, ir a Mi perfil › Verificación en dos pasos › Activar, escanear el QR con la
     app y escribir el código que muestra. Después, en Configuración › Pago en línea se escribe el código del momento.
-    Se activa cuando se una el PR de esta etapa (la pantalla para activarla viene en él). Mientras ningún administrador la
-    active, nadie puede cambiar la configuración de pagos. Si se pierde el celular, otro administrador no puede quitarla:
+    La pantalla para activarla ya está en producción (PR unido el 18-dic). Mientras ningún administrador la active, nadie
+    puede cambiar la configuración de pagos. Si se pierde el celular, otro administrador no puede quitarla:
     se quita desde el panel de Supabase (Authentication › Users › el usuario › MFA factors).
 14. **Lo demás de los cobros, el chat y las cuentas** (todo aplicado en la base el 18-dic): subir los QR fijos de Nequi
     Negocios y DaviPlata en Configuración › Pago en línea; cada persona del equipo acepta las políticas nuevas al entrar;

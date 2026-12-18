@@ -202,6 +202,10 @@ nómina).
   teclas y toques caen donde los anota `demo/grabar.js` en `src/eventos.json`). Pasos en su `README.md`.
 - `src/app/manifest.ts` e íconos `public/icono-*.png`: la app se puede instalar en la pantalla de inicio del celular con
   el nombre **Costa Azul Gestión** (fondo amarillo); la tienda web instalable se llama Costa Azul (fondo azul).
+- **Actualizar la app** (`src/components/layout/actualizar-app.tsx`, `src/lib/version-app.ts`, `/api/version`): cada
+  despliegue lleva su marca (`env.VERSION_APP` en `next.config.ts`: id del despliegue de Vercel o el commit). La app
+  compara la suya con la publicada al abrir, al volver y cada 10 minutos; si cambió, avisa y marca «Más». El botón
+  «Actualizar la app» va en el menú junto a Salir y pregunta antes en las tareas. La tienda tiene lo mismo en su pie.
 - `src/proxy.ts`: exige sesión en `/dashboard`, cierra la sesión si el perfil está inactivo y manda a los
   empleados fuera de las rutas de administrador.
 - `DATABASE.md`: tablas, RPC, índices y políticas RLS (al día al 2026-11-19; `database.types.ts` regenerado ese día). Mantenerlo actualizado.

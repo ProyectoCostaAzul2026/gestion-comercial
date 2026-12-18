@@ -17,6 +17,7 @@ import { GRUPOS_NAV, navItems, rutaActiva, type NavItem } from '@/lib/permission
 import { createClient } from '@/lib/supabase/client'
 import { registrarRuta, tomarRefresco } from '@/lib/navegacion'
 import { BarraProgreso } from './barra-progreso'
+import { BotonActualizarApp, useVersionNueva } from './actualizar-app'
 
 const iconMap: Record<string, React.ElementType> = {
   Home, Package, Users, ShoppingCart, Wallet, Truck, UserCog,
@@ -43,11 +44,14 @@ function InsigniaRol({ rol, corta = false }: { rol: string; corta?: boolean }) {
 }
 
 /** Lista del menú por grupos: la usan el menú lateral del PC y el panel "Más" del celular */
-function ListaMenu({ items, pathname, onNavegar, onSalir, lateral = false }: {
+function ListaMenu({ items, pathname, onNavegar, onSalir, versionNueva, enTarea, lateral = false }: {
   items: NavItem[]
   pathname: string
   onNavegar?: () => void
   onSalir: () => void
+  /** Hay una versión nueva publicada: el botón «Actualizar la app» lo marca */
+  versionNueva: boolean
+  enTarea: boolean
   /** Menú lateral del PC: fondo tinta en los dos modos */
   lateral?: boolean
 }) {
@@ -83,6 +87,7 @@ function ListaMenu({ items, pathname, onNavegar, onSalir, lateral = false }: {
           </div>
         )
       })}
+      <BotonActualizarApp nueva={versionNueva} enTarea={enTarea} lateral={lateral} />
       <button
         onClick={onSalir}
         className={`mt-1 flex min-h-11 w-full items-center gap-3 rounded-[10px] px-3 py-2 text-[15px] font-medium transition-colors ${
@@ -144,6 +149,7 @@ export default function NavigationShell({
   }, [pathname, router])
   const cerrar = () => setDrawerOpen(false)
   const tarea = esTarea(pathname)
+  const versionNueva = useVersionNueva(tarea)
 
   // Bloquear scroll del body cuando el panel "Más" está abierto
   useEffect(() => {
@@ -201,7 +207,7 @@ export default function NavigationShell({
             <Plus size={20} strokeWidth={2.5} /> Vender
           </Link>
         </div>
-        <ListaMenu items={visibleItems} pathname={pathname} onSalir={handleLogout} lateral />
+        <ListaMenu items={visibleItems} pathname={pathname} onSalir={handleLogout} versionNueva={versionNueva} enTarea={tarea} lateral />
         <div className="mx-3 border-t border-white/10 px-1 py-3">
           <Persona foto={fotoUrl} nombre={nombre} rol={rol} lateral />
           <p className="mt-2 px-1 text-xs italic text-sidebar-foreground">By: Luis Ortiz</p>
@@ -252,8 +258,11 @@ export default function NavigationShell({
             {pestañas.slice(2).map(pestaña)}
             <button type="button" onClick={() => setDrawerOpen(true)} aria-expanded={drawerOpen} aria-label="Más, abrir el menú completo"
               className={`flex flex-1 flex-col items-center justify-center gap-1 text-[13px] transition-colors active:bg-velo/5 ${!enPestaña || drawerOpen ? 'font-bold text-brand-yellow' : 'font-medium text-suave'}`}>
-              <Menu size={24} strokeWidth={!enPestaña ? 2.25 : 1.75} />
-              Más
+              <span className="relative">
+                <Menu size={24} strokeWidth={!enPestaña ? 2.25 : 1.75} />
+                {versionNueva && <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-sale ring-2 ring-superficie" aria-hidden />}
+              </span>
+              Más{versionNueva && <span className="sr-only">, hay una versión nueva de la app</span>}
             </button>
           </div>
         </nav>
@@ -285,7 +294,7 @@ export default function NavigationShell({
             <X size={20} />
           </button>
         </div>
-        <ListaMenu items={visibleItems} pathname={pathname} onNavegar={cerrar} onSalir={handleLogout} />
+        <ListaMenu items={visibleItems} pathname={pathname} onNavegar={cerrar} onSalir={handleLogout} versionNueva={versionNueva} enTarea={tarea} />
       </div>
       </>)}
     </div>
