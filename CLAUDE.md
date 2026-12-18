@@ -327,6 +327,11 @@ nómina).
   credenciales y `FACTURACION_SIIGO_ACTIVA=si`). Secretos en Vault, nunca en el código. El XML no usa librerías: árbol
   propio con forma canónica (`xml.ts`); se verificó contra el XSD de OASIS y con lxml/openssl. Toda regla nueva lleva su
   spec en `specs/facturacion.spec.ts`. El negocio no es responsable de IVA: la factura sale sin IVA discriminado.
+- **Asistente de WhatsApp** (`src/lib/asistente/`, webhook `src/app/api/whatsapp/webhook`, simulador
+  `/dashboard/whatsapp`, migración `asistente_whatsapp`, nota 36 de `DATABASE.md`, guía en `docs/asistente-whatsapp.md`):
+  motor por reglas sin IA (autorización Ley 1581, búsqueda en `web.catalogo`, pedido al buzón `web.pedidos`, estado de
+  pedido, asesor y BAJA). Detenido sin `WHATSAPP_ASISTENTE_ACTIVO=si` y las credenciales de Meta; specs en
+  `specs/asistente.spec.ts`.
 
 ## Modelo de productos y familias
 

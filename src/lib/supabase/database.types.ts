@@ -14,6 +14,89 @@ export type Database = {
   }
   public: {
     Tables: {
+      asistente_conversaciones: {
+        Row: {
+          baja: boolean
+          baja_en: string | null
+          consentimiento: boolean | null
+          consentimiento_en: string | null
+          consentimiento_texto: string | null
+          creada_en: string
+          dia: string
+          estado: Json
+          humano_hasta: string | null
+          mensajes_dia: number
+          nombre: string | null
+          telefono: string
+          ultimo_mensaje_en: string | null
+        }
+        Insert: {
+          baja?: boolean
+          baja_en?: string | null
+          consentimiento?: boolean | null
+          consentimiento_en?: string | null
+          consentimiento_texto?: string | null
+          creada_en?: string
+          dia?: string
+          estado?: Json
+          humano_hasta?: string | null
+          mensajes_dia?: number
+          nombre?: string | null
+          telefono: string
+          ultimo_mensaje_en?: string | null
+        }
+        Update: {
+          baja?: boolean
+          baja_en?: string | null
+          consentimiento?: boolean | null
+          consentimiento_en?: string | null
+          consentimiento_texto?: string | null
+          creada_en?: string
+          dia?: string
+          estado?: Json
+          humano_hasta?: string | null
+          mensajes_dia?: number
+          nombre?: string | null
+          telefono?: string
+          ultimo_mensaje_en?: string | null
+        }
+        Relationships: []
+      }
+      asistente_mensajes: {
+        Row: {
+          contenido: Json
+          creado_en: string
+          direccion: string
+          id: number
+          telefono: string
+          whatsapp_id: string | null
+        }
+        Insert: {
+          contenido: Json
+          creado_en?: string
+          direccion: string
+          id?: number
+          telefono: string
+          whatsapp_id?: string | null
+        }
+        Update: {
+          contenido?: Json
+          creado_en?: string
+          direccion?: string
+          id?: number
+          telefono?: string
+          whatsapp_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "asistente_mensajes_telefono_fkey"
+            columns: ["telefono"]
+            isOneToOne: false
+            referencedRelation: "asistente_conversaciones"
+            referencedColumns: ["telefono"]
+          },
+        ]
+      }
       _prisma_migrations: {
         Row: {
           applied_steps_count: number
@@ -3377,6 +3460,24 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      abrir_turno_asistente: {
+        Args: {
+          p_entrada: Json
+          p_limite_dia?: number
+          p_nombre: string | null
+          p_telefono: string
+          p_whatsapp_id: string
+        }
+        Returns: Json
+      }
+      borrar_conversacion_asistente: {
+        Args: { p_telefono: string }
+        Returns: undefined
+      }
+      cerrar_turno_asistente: {
+        Args: { p_acciones: Json; p_estado: Json; p_salidas: Json; p_telefono: string }
+        Returns: undefined
+      }
       borrar_facturas_simuladas: { Args: never; Returns: number }
       guardar_secreto_facturacion: {
         Args: { p_nombre: string; p_valor: string }

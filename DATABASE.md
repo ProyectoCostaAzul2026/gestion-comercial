@@ -1783,3 +1783,16 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
       solo nombres y fecha) y `secretos_facturacion()` (solo `service_role`).
     - El XML, el CUFE, la firma XAdES y los envíos viven en `src/lib/facturacion/` y `src/app/api/facturacion/` (ver
       `docs/factura-electronica.md`).
+36. **Asistente de WhatsApp** (migración `asistente_whatsapp`, SQL en `sql/asistente_whatsapp.sql`, prueba en
+    `sql/pruebas_web/13_asistente_whatsapp.sql`; PENDIENTE de aplicar, espera el sí de Luis):
+    - `asistente_conversaciones` (clave `telefono` con indicativo): `nombre` de WhatsApp, `estado` (jsonb del motor:
+      paso, carrito, resultados...), `consentimiento` con `consentimiento_en` y el texto aceptado (Ley 1581), `baja`,
+      `humano_hasta` (atiende una persona), `mensajes_dia`/`dia` (límite diario) y `ultimo_mensaje_en`.
+    - `asistente_mensajes`: lo que entra (con `whatsapp_id` único, así un reintento de Meta no se procesa dos veces) y lo
+      que sale. Se borran solos a los 180 días (pg_cron `purgar-mensajes-asistente`, 8:20 UTC).
+    - Solo el administrador lee las dos tablas. Escriben `abrir_turno_asistente` y `cerrar_turno_asistente`, solo
+      `service_role` (el webhook). `borrar_conversacion_asistente(telefono)` (administrador) borra los datos de un número;
+      si pidió la baja queda solo esa marca.
+    - Los pedidos del asistente entran por el buzón `web.pedidos` con la clave pública, igual que los de la tienda (código
+      `W-XXXXX`, nota "Pedido por el asistente de WhatsApp"). El estado de un pedido se consulta con la clave de servicio
+      y solo si el código es del mismo teléfono.

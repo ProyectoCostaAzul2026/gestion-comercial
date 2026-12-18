@@ -191,8 +191,10 @@ ambiente de pruebas que dé su soporte.
 1. Factura: datos fiscales, motor con el conector simulado, UBL, CUFE, firma con certificado de prueba, PDF y pantalla.
    Construido el 17-dic (Siigo Nube confirmado; solo se factura a quien la pide). Guía en `docs/factura-electronica.md`.
 2. Factura: conector DIAN y conector Siigo, los dos detenidos. Construidos el 17-dic, detenidos como se planeó.
-3. WhatsApp: motor por reglas, simulador y seguridad.
-4. WhatsApp: webhook y prueba con el número de prueba de Meta.
+3. WhatsApp: motor por reglas, simulador y seguridad. Construido el 17-dic (número nuevo del negocio). Guía en
+   `docs/asistente-whatsapp.md`.
+4. WhatsApp: webhook y prueba con el número de prueba de Meta. Webhook construido y detenido; la prueba con el número de
+   prueba espera que Luis cree la app en Meta.
 5. Pago en línea en sandbox.
 6. Activaciones, cada una con el sí de Luis: certificado y habilitación DIAN (o Siigo), número de WhatsApp y llaves de
    producción de Wompi.

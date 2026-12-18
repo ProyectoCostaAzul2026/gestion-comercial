@@ -399,3 +399,10 @@ la migración (espera el sí de Luis), después unir el PR; sin la migración, e
 ficha del cliente no muestra los datos fiscales. Prueba de Luis: los pasos de "Cómo probar hoy" en
 `docs/factura-electronica.md`.
 
+### Sistema: asistente de WhatsApp (simulador; conexión con Meta detenida)
+
+`sql/asistente_whatsapp.sql` (probada en la base local: 18 casos), motor en `src/lib/asistente/`, simulador en Más ›
+Asistente de WhatsApp y webhook en `/api/whatsapp/webhook`. Orden: la migración espera el sí de Luis; el simulador
+funciona sin ella. Prueba de Luis: "Cómo probar hoy" de `docs/asistente-whatsapp.md`; para la conexión real, "Cómo
+conectarlo".
+
