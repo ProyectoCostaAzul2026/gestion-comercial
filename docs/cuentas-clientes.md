@@ -25,8 +25,8 @@ Fecha: 2026-12-18. Plan en `docs/plan-cobros-clientes-legal.md`; datos en la not
 ## Cómo activarlo (todo gratis; cada paso espera el sí de Luis)
 
 1. Migración `pedidos_clave_cliente` en la base del sistema: aplicada el 18-dic.
-2. Crear un proyecto nuevo de Supabase en el plan gratuito (por ejemplo `costa-azul-cuentas`, región São Paulo) y correr
-   en su editor SQL el archivo `sql/cuentas/cuentas.sql` del repositorio de la tienda.
+2. Proyecto de cuentas: creado el 19-dic (`costa-azul-cuentas`, São Paulo, plan gratis, ref `dlalorpmkyrvjmqtrpun`) con
+   `sql/cuentas/cuentas.sql` aplicado (migración `cuentas_clientes`).
 3. En ese proyecto, Authentication:
    - Email: activar el código de un solo uso (OTP) y cambiar la plantilla para que muestre `{{ .Token }}`.
    - SMTP propio (el correo gratis de Supabase solo llega al equipo): Resend o Brevo en su plan gratis.

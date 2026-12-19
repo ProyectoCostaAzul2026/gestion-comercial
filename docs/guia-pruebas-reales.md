@@ -25,7 +25,7 @@ dinero) y cancela los pedidos web de prueba. Las facturas simuladas se borran co
 | Pago en línea (Wompi) | Sin llave ni secretos | Administrador configura | Gratis en pruebas |
 | Cobro con QR de Wompi | Depende de la llave de Wompi | Vendedor cobra | Gratis en pruebas |
 | QR fijo Nequi o DaviPlata | Sin QR cargados | Vendedor cobra; administrador sube el QR | Gratis |
-| Cuentas de clientes y pago al enviar | Sin proyecto de cuentas | Cliente de la tienda | Gratis para probar |
+| Cuentas de clientes y pago al enviar | Proyecto de cuentas creado; falta Google o correo y conectarlo | Cliente de la tienda | Gratis para probar |
 | Tienda abierta al público | Cerrada (solo trabajadores) | Clientes | Ver parte 2 |
 
 ## Parte 1. Gratis, solo con configuración (en este orden)
@@ -154,19 +154,27 @@ Dónde se configura: la dirección, la clave publicable, Google y la clave de si
 (Configuración › Cuentas de clientes). El correo, la clave secreta de Turnstile y Google se ponen una vez en el panel
 del proyecto de cuentas.
 
-Pasos (esperan tu sí para crear el proyecto):
-1. Crear un proyecto nuevo de Supabase en el plan gratis (es el segundo y último proyecto gratis de la cuenta) y correr
-   `sql/cuentas/cuentas.sql` del repositorio de la tienda en su editor SQL. Lo puedo hacer yo con tu sí.
-2. Google (gratis): crear el cliente OAuth en Google Cloud, ponerlo en el proyecto de cuentas (Authentication ›
-   Providers › Google) y agregar `https://tienda-costa-azul.vercel.app/cuenta/google` en URL Configuration.
-3. Turnstile (gratis): crear el sitio en Cloudflare; la clave secreta va en el proyecto de cuentas (Authentication ›
-   Bot protection) y la de sitio en el sistema.
-4. En el sistema: Configuración › Cuentas de clientes: pegar la dirección y la clave publicable del proyecto nuevo,
-   encender Google y guardar.
+Proyecto creado el 19-dic: `costa-azul-cuentas` (São Paulo, plan gratis), con las tablas de `sql/cuentas/cuentas.sql`
+ya aplicadas y revisadas (cada cliente ve solo lo suyo; sin sesión no se toca nada). Dirección
+`https://dlalorpmkyrvjmqtrpun.supabase.co` y clave publicable `sb_publishable_z1PBHmP8m9zHyEsNCN6GSQ_4qfWDnCx`
+(valores públicos: la tienda los usa a la vista).
+
+Pasos que siguen (en el panel de Supabase, proyecto costa-azul-cuentas):
+1. Authentication › URL Configuration: Site URL `https://tienda-costa-azul.vercel.app` y, en Redirect URLs,
+   `https://tienda-costa-azul.vercel.app/cuenta/google`.
+2. Google (gratis, la forma más rápida de probar): en Google Cloud crear la pantalla de consentimiento y un cliente
+   OAuth de tipo "Aplicación web" con el URI de redirección que muestra Supabase en Authentication › Providers ›
+   Google; pegar ahí el ID y el secreto del cliente y encender Google.
+3. Turnstile (gratis): crear el sitio en Cloudflare para `tienda-costa-azul.vercel.app`; la clave secreta va en
+   Authentication › Bot protection (Turnstile) y la de sitio en el sistema.
+4. En el sistema: Configuración › Cuentas de clientes: pegar la dirección y la clave publicable de arriba, la clave de
+   sitio de Turnstile, encender Google y guardar. Desde ese momento la tienda ofrece las cuentas.
 5. Probar: entrar con Google en la tienda, hacer un pedido para recoger con productos con existencias y tocar "Pagar
-   ahora en línea" con la tarjeta de prueba de Wompi.
-6. El código al correo necesita un servicio de correo (Brevo o Resend, gratis). Para que llegue bien a cualquier
-   persona hace falta un dominio propio (parte 2); mientras tanto, Google basta para probar.
+   ahora en línea" con la tarjeta de prueba de Wompi (necesita el paso 6 de esta guía).
+6. Código al correo (opcional): el correo gratis de Supabase solo llega a los miembros del equipo y sin un servicio
+   propio no deja cambiar la plantilla. Hay que poner un SMTP (Brevo o Resend, gratis) en Authentication › Emails y
+   cambiar las plantillas "Magic Link" y "Confirm signup" para que muestren `{{ .Token }}`. Para que llegue bien a
+   cualquier persona hace falta un dominio propio (parte 2).
 
 ### 9. Detalles de la tienda antes de abrirla
 
