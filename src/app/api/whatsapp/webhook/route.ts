@@ -5,15 +5,17 @@ import { clienteServicio } from '@/lib/avisos/enviar'
 import { buscarCatalogo, negocioAsistente } from '@/lib/asistente/catalogo'
 import { estadoInicial, leerConfigAsistente, responder, type ContextoAsistente, type EstadoConversacion, type Respuesta } from '@/lib/asistente/motor'
 import { crearPedidoBuzon } from '@/lib/asistente/pedido'
-import { configWhatsApp, enviarWhatsApp, firmaValida, leerMensajes, telefonoLocal } from '@/lib/asistente/whatsapp-api'
+import { enviarWhatsApp, firmaValida, leerMensajes, telefonoLocal } from '@/lib/asistente/whatsapp-api'
+import { leerConexionWhatsApp } from '@/lib/asistente/conexion-servidor'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 30
 
-/** Meta verifica el webhook con el token que se escribió al conectarlo */
-export function GET(req: Request) {
+/** Meta verifica el webhook con el token que se escribió al conectarlo (Configuración del asistente o Vercel) */
+export async function GET(req: Request) {
   const p = new URL(req.url).searchParams
-  const token = process.env.WHATSAPP_TOKEN_VERIFICACION
+  const { config } = await leerConexionWhatsApp()
+  const token = config?.tokenVerificacion
   if (p.get('hub.mode') === 'subscribe' && token && p.get('hub.verify_token') === token) {
     return new NextResponse(p.get('hub.challenge') ?? '', { headers: { 'Content-Type': 'text/plain' } })
   }
@@ -21,13 +23,14 @@ export function GET(req: Request) {
 }
 
 /**
- * Mensajes de WhatsApp. Detenido sin WHATSAPP_ASISTENTE_ACTIVO=si y las credenciales: responde 200 y no hace nada.
+ * Mensajes de WhatsApp. Detenido sin la conexión encendida y sus credenciales (Configuración del asistente; las
+ * variables de Vercel quedan de respaldo): responde 200 y no hace nada.
  * Con todo listo: verifica la firma de Meta, anota el turno (una vez por mensaje, con límite diario por número),
  * responde con el motor por reglas y guarda el estado.
  */
 export async function POST(req: Request) {
   const cuerpo = await req.text()
-  const { config } = configWhatsApp(process.env)
+  const { config } = await leerConexionWhatsApp()
   if (!config) return NextResponse.json({ estado: 'no_disponible' })
   if (!(await firmaValida(cuerpo, req.headers.get('x-hub-signature-256'), config.secretoApp))) {
     return new NextResponse('Firma no válida', { status: 401 })

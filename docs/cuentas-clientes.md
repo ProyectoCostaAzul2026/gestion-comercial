@@ -33,8 +33,9 @@ Fecha: 2026-12-18. Plan en `docs/plan-cobros-clientes-legal.md`; datos en la not
    - Bot protection: Cloudflare Turnstile con su clave secreta (la de sitio va en Vercel).
    - Opcional, Google: crear el cliente OAuth en Google Cloud y ponerlo en Providers > Google; en URL Configuration,
      agregar `https://<tienda>/cuenta/google` a las direcciones permitidas.
-4. En Vercel, proyecto de la tienda: `CUENTAS_SUPABASE_URL`, `CUENTAS_SUPABASE_PUBLISHABLE_KEY` (la `sb_publishable_`
-   del proyecto nuevo), `TURNSTILE_SITE_KEY` y, si se activó Google, `CUENTAS_GOOGLE=si`.
+4. En el sistema (desde el 19-dic): Configuración › Cuentas de clientes: la dirección y la clave publicable
+   (`sb_publishable_`) del proyecto nuevo, la clave de sitio de Turnstile y encender Google. Las variables de Vercel
+   `CUENTAS_*` y `TURNSTILE_SITE_KEY` de la tienda quedan de respaldo.
 
 Mientras falte algo, la tienda funciona sin cuentas: `/cuenta` dice que estarán disponibles pronto y el pedido entra
 igual. Sin la migración, el pedido entra sin clave (sin pago al enviar ni Mis pedidos).

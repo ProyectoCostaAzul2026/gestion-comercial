@@ -1,8 +1,9 @@
 // Emisión en el servidor (Route Handlers): lee la factura preparada, los secretos (solo con la clave de servicio), arma
 // y firma el XML y lo manda por el conector de la configuración. Nunca corre en el navegador.
 //
-// Cortes: el conector `dian` necesita certificado, identificador, PIN, clave técnica y FACTURACION_DIAN_ACTIVA=si; el
-// conector `siigo` necesita credenciales, la configuración de Siigo y FACTURACION_SIIGO_ACTIVA=si. Si falta algo,
+// Cortes: el conector `dian` necesita certificado, identificador, PIN, clave técnica y el envío real encendido en
+// Configuración (o FACTURACION_DIAN_ACTIVA=si en Vercel); el conector `siigo` necesita credenciales, la configuración de
+// Siigo y su envío real encendido (o FACTURACION_SIIGO_ACTIVA=si). Si falta algo,
 // `disponibilidad` lo dice y no se reserva número ni se envía nada.
 
 import forge from 'node-forge'
@@ -43,7 +44,7 @@ export function disponibilidad(config: ConfigFacturacion, secretos: Secretos): {
   if (config.conector === 'simulado') return { disponible: emisor.length === 0, falta: emisor }
   if (config.conector === 'dian') {
     const d = dianDisponible({
-      activa: process.env.FACTURACION_DIAN_ACTIVA === 'si',
+      activa: !!config.dian_activa || process.env.FACTURACION_DIAN_ACTIVA === 'si',
       certificado: !!secretos.fe_certificado && !!secretos.fe_certificado_clave,
       softwareId: config.software_id,
       pin: !!secretos.fe_software_pin,
@@ -54,7 +55,7 @@ export function disponibilidad(config: ConfigFacturacion, secretos: Secretos): {
     return { disponible: d.disponible && emisor.length === 0, falta: [...emisor, ...d.falta] }
   }
   const s = siigoDisponible({
-    activa: process.env.FACTURACION_SIIGO_ACTIVA === 'si',
+    activa: !!config.siigo_activa || process.env.FACTURACION_SIIGO_ACTIVA === 'si',
     usuario: !!secretos.siigo_usuario,
     llave: !!secretos.siigo_llave,
     config: config.siigo ?? {},
@@ -66,7 +67,7 @@ type Servicio = SupabaseClient
 
 export async function leerConfigYSecretos(servicio: Servicio): Promise<{ config: ConfigFacturacion; secretos: Secretos }> {
   const [{ data: config, error }, { data: secretos }] = await Promise.all([
-    servicio.from('facturacion_config').select('conector, ambiente, emisor, software_id, test_set_id, siigo, emitir_al_vender').maybeSingle(),
+    servicio.from('facturacion_config').select('*').maybeSingle(),
     servicio.rpc('secretos_facturacion'),
   ])
   if (error || !config) throw new Error('Falta activar la factura electrónica en la base de datos (migración factura_electronica_emision)')

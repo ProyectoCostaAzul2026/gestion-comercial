@@ -327,14 +327,16 @@ nómina).
   `factura_electronica_emision`, nota 35 de `DATABASE.md`, guía en `docs/factura-electronica.md`): la base reserva el
   número y guarda la foto de la venta; el servidor arma el XML UBL 2.1, el CUFE (SHA-384), la firma XAdES-EPES y lo
   manda por el conector de Configuración › Factura electrónica: `simulado` (prueba completa sin validez), `dian`
-  (software propio, detenido sin certificado y `FACTURACION_DIAN_ACTIVA=si`) o `siigo` (respaldo, detenido sin
-  credenciales y `FACTURACION_SIIGO_ACTIVA=si`). Secretos en Vault, nunca en el código. El XML no usa librerías: árbol
+  (software propio, detenido sin certificado y sin «Envío real» encendido en Configuración, columna `dian_activa`) o
+  `siigo` (respaldo, `siigo_activa`); las variables `FACTURACION_*_ACTIVA` de Vercel quedan de respaldo. Secretos en Vault, nunca en el código. El XML no usa librerías: árbol
   propio con forma canónica (`xml.ts`); se verificó contra el XSD de OASIS y con lxml/openssl. Toda regla nueva lleva su
   spec en `specs/facturacion.spec.ts`. El negocio no es responsable de IVA: la factura sale sin IVA discriminado.
 - **Asistente de WhatsApp** (`src/lib/asistente/`, webhook `src/app/api/whatsapp/webhook`, simulador
   `/dashboard/whatsapp`, migración `asistente_whatsapp`, nota 36 de `DATABASE.md`, guía en `docs/asistente-whatsapp.md`):
   motor por reglas sin IA (autorización Ley 1581, búsqueda en `web.catalogo`, pedido al buzón `web.pedidos`, estado de
-  pedido, asesor y BAJA). Detenido sin `WHATSAPP_ASISTENTE_ACTIVO=si` y las credenciales de Meta; specs en
+  pedido, asesor y BAJA). Detenido sin la conexión encendida y las credenciales de Meta, que se guardan en
+  Configuración › WhatsApp (tabla `whatsapp_conexion` y Vault, `src/lib/asistente/conexion-servidor.ts`; las variables
+  `WHATSAPP_*` de Vercel quedan de respaldo); specs en
   `specs/asistente.spec.ts`. Bandeja del equipo en `/dashboard/whatsapp` (`bandeja-whatsapp.tsx`, reglas en
   `src/lib/asistente/bandeja.ts` que replican `preparar_respuesta_asesor`; respuesta por `src/app/api/whatsapp/responder`)
   y configuración con simulador en `/dashboard/whatsapp/asistente` (`asistente_config`, migración `bandeja_whatsapp`, nota
@@ -392,6 +394,9 @@ nómina).
   `src/app/api/tienda/pedidos`, guía en `docs/cuentas-clientes.md`): cada pedido web lleva una clave del cliente (la base
   guarda su SHA-256); con ella la tienda consulta el estado y pide el enlace de pago. Las cuentas de clientes viven en un
   proyecto de Supabase aparte (esquema en `sql/cuentas/cuentas.sql` del repositorio de la tienda); nunca en esta base.
+  Sus datos públicos se configuran en Configuración › Cuentas de clientes (`configuracion_negocio.cuentas_clientes`, que
+  `web_copia` copia a `web.negocio.cuentas`; migración `integraciones_configurables`, nota 42 de `DATABASE.md`).
+  Guía para probar todo con configuración real: `docs/guia-pruebas-reales.md`.
 - **Peso por unidad** (`productos.peso_unitario_g`, gramos, opcional y solo informativo): con él la app calcula cuánto
   deben pesar N unidades y cuántas unidades hay en un peso, en Nueva venta, en Editar producto ("Contar por peso" en
   bodega y almacén: peso total menos el recipiente, dividido por el peso de una unidad; al guardar, ese stock queda y

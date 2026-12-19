@@ -71,6 +71,33 @@ export type Database = {
         }
         Relationships: []
       }
+      whatsapp_conexion: {
+        Row: {
+          actualizado_en: string
+          actualizado_por: string | null
+          avisos_activo: boolean
+          conectado: boolean
+          id: boolean
+          telefono_id: string | null
+        }
+        Insert: {
+          actualizado_en?: string
+          actualizado_por?: string | null
+          avisos_activo?: boolean
+          conectado?: boolean
+          id?: boolean
+          telefono_id?: string | null
+        }
+        Update: {
+          actualizado_en?: string
+          actualizado_por?: string | null
+          avisos_activo?: boolean
+          conectado?: boolean
+          id?: boolean
+          telefono_id?: string | null
+        }
+        Relationships: []
+      }
       asistente_config: {
         Row: {
           activo: boolean
@@ -753,6 +780,7 @@ export type Database = {
       }
       configuracion_negocio: {
         Row: {
+          cuentas_clientes: Json
           bonos_ventas: Json
           ciudad: string | null
           correo_pqr: string | null
@@ -789,6 +817,7 @@ export type Database = {
           whatsapp_negocio: string | null
         }
         Insert: {
+          cuentas_clientes?: Json
           bonos_ventas?: Json
           ciudad?: string | null
           correo_pqr?: string | null
@@ -825,6 +854,7 @@ export type Database = {
           whatsapp_negocio?: string | null
         }
         Update: {
+          cuentas_clientes?: Json
           bonos_ventas?: Json
           ciudad?: string | null
           correo_pqr?: string | null
@@ -1193,6 +1223,8 @@ export type Database = {
       }
       facturacion_config: {
         Row: {
+          dian_activa: boolean
+          siigo_activa: boolean
           actualizado_en: string
           ambiente: string
           conector: string
@@ -1204,6 +1236,8 @@ export type Database = {
           test_set_id: string | null
         }
         Insert: {
+          dian_activa?: boolean
+          siigo_activa?: boolean
           actualizado_en?: string
           ambiente?: string
           conector?: string
@@ -1215,6 +1249,8 @@ export type Database = {
           test_set_id?: string | null
         }
         Update: {
+          dian_activa?: boolean
+          siigo_activa?: boolean
           actualizado_en?: string
           ambiente?: string
           conector?: string
@@ -3786,6 +3822,18 @@ export type Database = {
       verificar_pago_cliente: {
         Args: { p_clave: string; p_codigo: string }
         Returns: Json
+      }
+      guardar_secreto_whatsapp: {
+        Args: { p_nombre: string; p_valor: string }
+        Returns: undefined
+      }
+      secretos_whatsapp: {
+        Args: never
+        Returns: Json
+      }
+      secretos_whatsapp_guardados: {
+        Args: never
+        Returns: { actualizado: string; nombre: string }[]
       }
       tomar_conversacion: {
         Args: { p_telefono: string }

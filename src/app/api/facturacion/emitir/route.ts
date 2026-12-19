@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { esMismoOrigen } from '@/lib/seguridad/mismo-origen'
 import { createClient } from '@/lib/supabase/server'
 import { clienteServicio } from '@/lib/avisos/enviar'
 import { disponibilidad, leerConfigYSecretos, procesarFactura } from '@/lib/facturacion/servidor'
@@ -19,6 +20,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
  * anulación. La base reserva el número con la sesión de quien pide; el servidor firma y envía con la clave de servicio.
  */
 export async function POST(req: Request) {
+  if (!esMismoOrigen(req.headers, req.url)) return NextResponse.json({ mensaje: 'Petición no permitida' }, { status: 403 })
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ estado: 'error', mensajes: ['Inicia sesión'] }, { status: 401 })

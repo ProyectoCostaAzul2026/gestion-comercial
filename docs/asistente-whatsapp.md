@@ -41,12 +41,14 @@ pedido, pasar a una persona, dar de baja). La migración `asistente_whatsapp` (c
 1. Crear una cuenta en Meta for Developers (developers.facebook.com) con el Facebook del negocio, crear una app de tipo
    "Empresa" y agregarle el producto WhatsApp. Meta da un número de prueba gratis que puede escribir hasta a 5 celulares
    registrados, sin método de pago.
-2. En Vercel (proyecto del sistema) agregar como variables Sensitive: `WHATSAPP_TOKEN` (token de acceso; para pruebas
-   el temporal de 24 horas, después uno permanente de un usuario del sistema), `WHATSAPP_TELEFONO_ID` (identificador del
-   número), `WHATSAPP_SECRETO_APP` (Configuración de la app › Básica › Clave secreta), `WHATSAPP_TOKEN_VERIFICACION`
-   (una frase larga inventada) y `WHATSAPP_ASISTENTE_ACTIVO=si`. Volver a desplegar.
-3. En Meta, WhatsApp › Configuración › Webhook: URL `https://gestion-comercial-alpha.vercel.app/api/whatsapp/webhook`,
-   el mismo token de verificación, y suscribirse al campo `messages`.
+2. En el sistema (desde el 19-dic, migración `integraciones_configurables`): Configuración › WhatsApp, con la
+   verificación en dos pasos. Pegar el identificador del número y el token de acceso (para pruebas el temporal de 24
+   horas, que se cambia aquí sin desplegar; después uno permanente de un usuario del sistema), la clave secreta de la app
+   (Configuración de la app › Básica) y generar el token de verificación. Encender la conexión. Las variables de Vercel
+   `WHATSAPP_*` siguen sirviendo de respaldo, pero ya no hacen falta.
+3. En Meta, WhatsApp › Configuración › Webhook: la URL que muestra el sistema
+   (`https://gestion-comercial-alpha.vercel.app/api/whatsapp/webhook`), el mismo token de verificación, y suscribirse al
+   campo `messages`.
 4. Registrar hasta 5 celulares del equipo como destinatarios de prueba y escribir al número de prueba.
 5. Para el número nuevo del negocio: agregarlo en WhatsApp Manager (no puede estar activo en la app de WhatsApp),
    verificar el portafolio de empresa en Meta y pedir el nombre visible. Desde ahí Meta cobra por mensaje según su tabla

@@ -52,7 +52,8 @@ Lo único que cuesta es el certificado de firma digital (unos $116.000 a $210.00
 3. En Configuración › Factura electrónica: escribir el identificador del software y el TestSetId; en "Datos secretos"
    guardar el PIN, la clave técnica de pruebas, el certificado y su clave; crear la numeración de pruebas con el prefijo,
    la resolución y el rango que da el portal; elegir "Directo con la DIAN" y el ambiente "Pruebas".
-4. En Vercel, agregar la variable `FACTURACION_DIAN_ACTIVA` con el valor `si` y volver a desplegar.
+4. En la misma página, «Envío real › Directo con la DIAN» (desde el 19-dic; pide la verificación en dos pasos). La
+   variable `FACTURACION_DIAN_ACTIVA=si` de Vercel sigue sirviendo de respaldo.
 5. Emitir el set de pruebas que pide el portal (facturas, una nota crédito y una nota débito) con ventas de prueba y
    revisar en el portal que pasen. Cuando todas pasan, el software queda "Habilitado".
 6. Pedir en MUISCA la numeración de producción para este software (prefijo de hasta 4 caracteres) y asociarla en el
