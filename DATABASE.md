@@ -1881,8 +1881,8 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
       y devuelven estado, entrega, total, pago y si se puede pagar, sin datos personales. Los llama la ruta
       `src/app/api/tienda/pedidos` (acciones `estado` y `pagar`; `pagar` firma el enlace de siempre a `/pagar/[codigo]`).
 42. **Integraciones configurables desde el sistema** (migración `integraciones_configurables`, SQL en
-    `sql/integraciones_configurables.sql`, prueba en `sql/pruebas_web/19_integraciones_configurables.sql`; PENDIENTE de
-    aplicar, espera el sí de Luis):
+    `sql/integraciones_configurables.sql`, prueba en `sql/pruebas_web/19_integraciones_configurables.sql`; aplicada el
+    19-dic con el sí de Luis):
     - `whatsapp_conexion` (un registro): `conectado`, `avisos_activo`, `telefono_id`, `actualizado_en/por`. La lee el
       administrador; la cambia el administrador con sesión `aal2`. Secretos en Vault (`whatsapp_token`,
       `whatsapp_secreto_app`, `whatsapp_token_verificacion`) con `guardar_secreto_whatsapp` (administrador, `aal2`);

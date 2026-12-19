@@ -12,6 +12,8 @@
 -- Las variables de Vercel siguen sirviendo de respaldo mientras existan. Requiere bandeja_whatsapp, cobros_mostrador y
 -- legal_tienda_y_sistema.
 --
+-- Aplicada en la base real el 19-dic con el sí de Luis (migración integraciones_configurables).
+--
 -- Deshacer: ver el final.
 
 begin;

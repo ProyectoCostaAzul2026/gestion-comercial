@@ -220,8 +220,8 @@ no hacen falta.
 | Pedidos web: alistar, entregar y enviar el enlace de pago | Sí | Sí |
 | WhatsApp: tomar y responder conversaciones | Sí | Sí |
 | WhatsApp: quitar una conversación a otra persona, borrar datos de un número | Sí | No |
-| Configuración del asistente | Sí | No (desde el 19-dic tampoco la puede leer en la base) |
-| Cobros del mostrador | Ve todos | Ve solo los suyos (desde el 19-dic) |
+| Configuración del asistente | Sí | No (tampoco la puede leer en la base) |
+| Cobros del mostrador | Ve todos | Ve solo los suyos |
 | Avisos de cobros pagados tarde | Sí | No |
 | Instrucciones, políticas, mi perfil, actualizar la app, voz | Sí | Sí |
 
