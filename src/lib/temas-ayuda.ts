@@ -9,6 +9,22 @@ export interface TemaAyuda {
 export const TEMAS_AYUDA: TemaAyuda[] = [
   // ============ GENERAL ============
   {
+    id: 'actualizar-app',
+    categoria: 'Cuenta',
+    titulo: 'Actualizar la app',
+    soloAdmin: false,
+    secciones: [
+      {
+        pasos: [
+          'Cuando hay una versión nueva del sistema, aparece el aviso «Hay una versión nueva de la app» y un punto rojo sobre «Más».',
+          'Toca «Actualizar» en el aviso, o abre «Más» (en el computador, el menú de la izquierda) y toca «Actualizar la app».',
+          'Si estás vendiendo, cotizando o en una vista de Caja, la app pregunta antes: termina primero lo que no hayas guardado.',
+          'Actualizar no borra los borradores de conteo ni las ventas abiertas. La tienda web tiene su propio botón al final de la página.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'cobrar-con-qr',
     categoria: 'Ventas',
     titulo: 'Cobrar con QR desde el celular',
