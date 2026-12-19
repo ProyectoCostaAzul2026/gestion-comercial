@@ -1,6 +1,6 @@
 -- Configuración para las pruebas reales (19-dic-2026). Solo datos, sin cambios de esquema.
 -- Deja lista la factura electrónica simulada y alinea el horario del asistente de WhatsApp con el de la tienda.
--- Estado: preparado; se aplica en la base real con el sí de Luis.
+-- Estado: aplicado en la base real el 19-dic-2026 (con el sí de Luis), con execute_sql: son solo datos.
 --
 -- 1. Datos del emisor, tomados de Configuración › Datos del negocio. La razón social queda provisional con el nombre
 --    del negocio mientras se llena la del RUT (en una factura simulada no tiene efecto; antes de la factura real se
