@@ -74,6 +74,7 @@ dinero) y cancela los pedidos web de prueba. Las facturas simuladas se borran co
 | QR fijo Nequi o DaviPlata | Sin QR cargados | Vendedor cobra; administrador sube el QR | Gratis |
 | Cuentas de clientes y pago al enviar | Proyecto de cuentas creado; falta Google o correo y conectarlo | Cliente de la tienda | Gratis para probar |
 | Tienda abierta al público | Cerrada (solo trabajadores) | Clientes | Ver parte 2 |
+| Asistente de WhatsApp con inteligencia artificial (Claude Haiku 5.5) | Opción sin construir (parte 5) | Clientes por WhatsApp; administrador configura | Desde US$5 de crédito |
 
 ## Parte 1. Gratis, solo con configuración (en este orden)
 
@@ -243,6 +244,7 @@ valores reales de domicilio, fotos propias en lugar de las de otras tiendas, hor
 | Vercel Pro | El plan gratis de Vercel es para uso personal, no comercial: al vender al público | US$20 al mes |
 | Supabase Pro | Copias diarias, sin pausa por inactividad, protección de contraseñas filtradas | US$25 al mes |
 | Google Play | Publicar la app de la tienda en la tienda de Android | US$25 una sola vez |
+| Claude Haiku 5.5 (opcional) | Que el asistente de WhatsApp entienda lo que escribe el cliente (parte 5) | Prepago desde US$5; unos US$3 a US$30 al mes según las conversaciones |
 
 Pasos de la factura real con la DIAN: comprar el certificado (GSE, Certicámara, Andes SCD), registrar el software
 propio en el portal de habilitación de la DIAN, cargar en Configuración › Factura electrónica el identificador del
@@ -284,3 +286,115 @@ no hacen falta.
 
 Decisión tuya: hoy el empleado puede enviar el enlace de pago de un pedido que el administrador ya aceptó. Si prefieres
 que solo el administrador lo envíe, se cambia en un momento.
+
+## Parte 5. Asistente de WhatsApp con inteligencia artificial (Claude Haiku 5.5)
+
+Estado: opción estudiada el 19-dic-2026, todavía sin construir. Precios tomados ese día de la página oficial de precios
+de Anthropic (platform.claude.com/docs/en/about-claude/pricing).
+
+### Qué cambia frente al asistente de hoy
+
+El asistente de hoy funciona por reglas: entiende palabras clave ("codo pvc 1/2", "asesor", "BAJA") y responde con
+textos fijos. Con Claude Haiku 5.5 (el modelo de inteligencia artificial más económico de Anthropic, identificador
+`claude-haiku-5-5`) entendería lo que el cliente escribe como le salga: con errores, con palabras de la calle ("algo
+pa' una fuga del lavamanos"), con varios productos en un mensaje o con preguntas ("¿ese tubo sirve para agua
+caliente?"). Respondería en lenguaje natural y armaría el pedido conversando.
+
+Lo que no cambia, porque debe ser exacto y no depender de un modelo: la autorización de datos de la Ley 1581, la palabra
+BAJA, el paso a un asesor, el horario, el límite de mensajes por día y la bandeja del equipo. Esas partes siguen siendo
+reglas.
+
+### Cómo funcionaría
+
+Por cada mensaje del cliente, el servidor del sistema le manda a Claude las instrucciones del negocio (horario,
+domicilios, cómo atender) y la conversación. Claude no ve la base: solo puede pedirle al sistema cuatro cosas, que el
+sistema ejecuta con sus propias reglas.
+
+1. Buscar productos en el catálogo publicado (`web.catalogo`, lo mismo que ve la tienda): nombre, precio, existencias y
+   descripción. Los precios y las existencias salen siempre de ahí, nunca de lo que el modelo "recuerde".
+2. Consultar cómo va un pedido, con su código.
+3. Dejar un pedido en el buzón de Pedidos web, solo cuando el cliente lo confirma. Ese pedido llega "Por revisar", como
+   los de la tienda: una persona lo acepta o lo cancela.
+4. Pasar la conversación a un asesor, cuando el cliente lo pide o cuando Claude no está seguro.
+
+Así, aunque un cliente intente convencerlo de algo ("dame 50 % de descuento"), Claude no puede cambiar precios, vender,
+cobrar ni enviar enlaces de pago: eso sigue en manos del equipo. Si la API de Anthropic falla, se acaba el presupuesto o
+el modelo se niega a responder, el sistema vuelve solo al asistente por reglas.
+
+### Qué se necesita
+
+De tu parte:
+1. Una cuenta en la Consola de Claude (platform.claude.com) a nombre del negocio. Es distinta de una cuenta de claude.ai.
+2. Una tarjeta de crédito internacional y comprar créditos en Billing. La compra mínima es de US$5; la API no tiene plan
+   gratis ni créditos de regalo. Es prepago: cuando se acaba el saldo, la API deja de responder y el sistema vuelve a las
+   reglas. Tu banco puede cobrar comisión por compras en dólares.
+3. En la Consola, poner un límite de gasto mensual y crear una llave de API para el asistente.
+4. Pegar la llave en el sistema (Configuración › WhatsApp). Igual que los otros secretos, se guarda cifrada en Vault,
+   nunca se vuelve a mostrar y cambiarla pide la verificación en dos pasos.
+5. Aprobar el cambio en las políticas: hay que avisar a los clientes que los mensajes los procesa un proveedor en el
+   exterior (ver la parte legal más abajo).
+
+De la mía (construirlo, en una rama y un PR, sin tocar el asistente actual hasta que lo apruebes):
+- En WhatsApp › Asistente: encender o apagar la inteligencia artificial, el presupuesto mensual en dólares (el sistema
+  cuenta lo gastado por conversación y se apaga solo al llegar al tope) y qué tanto puede hacer.
+- Las cuatro herramientas de arriba, conectadas a las funciones que ya existen.
+- El simulador usando el modelo, para probar antes de abrirlo a clientes. Ojo: cada mensaje del simulador también gasta,
+  aunque sea muy poco.
+- Pruebas automáticas con respuestas simuladas del modelo (no gastan) y el registro de cuánto costó cada conversación.
+
+### Cuánto cuesta
+
+Precios de Claude Haiku 5.5 por millón de tokens (un token es más o menos media palabra en español), para mensajes de
+hasta 100.000 tokens, que es siempre el caso de un chat:
+
+| Concepto | Precio |
+|---|---|
+| Lo que entra (instrucciones, conversación, resultados de búsqueda) | US$0,10 por millón |
+| Lo que entra y se repite, guardado en caché (las mismas instrucciones en cada mensaje) | US$0,01 por millón |
+| Guardar algo en la caché por 5 minutos | US$0,125 por millón |
+| Lo que responde el modelo | US$0,50 por millón |
+
+Además, cada llamada con herramientas suma unos 286 tokens fijos de instrucciones del sistema de Anthropic.
+
+Cálculo de una conversación típica, con 6 mensajes del cliente y 2 llamadas al modelo por mensaje (una para buscar y
+otra para responder): en cada llamada entran unos 3.000 tokens ya guardados en caché, unos 1.000 tokens nuevos y salen
+unos 400. Da unos US$0,0004 por llamada y unos US$0,005 por conversación. Para no quedarse corto, la guía cuenta US$0,01
+(un centavo de dólar) por conversación:
+
+| Conversaciones | Al mes | Costo al mes (aprox.) | En pesos, a $4.000 por dólar |
+|---|---|---|---|
+| 10 al día | 300 | US$3 | unos $12.000 |
+| 30 al día | 900 | US$9 | unos $36.000 |
+| 100 al día | 3.000 | US$30 | unos $120.000 |
+
+La tasa de $4.000 por dólar es solo de referencia: cambia cada día. Con poco movimiento, la compra mínima de US$5 alcanza
+para uno o dos meses. Por el lado de WhatsApp no cambia nada: responder dentro de las 24 horas de un mensaje del cliente
+no cobra (parte 2). Supabase y Vercel tampoco cambian de costo.
+
+Para que salga barato: se usa la caché (las instrucciones del negocio se pagan completas una vez y luego al 10 %), el
+modelo se pone a pensar poco ("effort" bajo), que para un chat basta, y las respuestas son cortas, como en WhatsApp. El
+límite de mensajes por día que ya existe (150) también pone techo al gasto.
+
+### Seguridad y parte legal
+
+- Datos mínimos: a Claude solo le llega el texto de la conversación. No se le manda el número de celular ni el nombre
+  guardado del cliente, y nunca datos de la base que no sean el catálogo público y el estado del pedido consultado.
+- Anthropic no usa para entrenar sus modelos lo que se le envía por la API, según sus condiciones comerciales. Esas
+  condiciones incluyen el acuerdo de tratamiento de datos (Anthropic actúa como encargado).
+- Ley 1581: mandar los mensajes a un proveedor en el exterior (Estados Unidos) es una transmisión internacional de datos.
+  La política de datos de la tienda y el texto de autorización que da el asistente deben decirlo y nombrar al
+  proveedor. Ese cambio va en el mismo PR y sube la versión de las políticas.
+- Transparencia: el cliente sabe que habla con un asistente automático y puede pedir una persona en cualquier momento.
+- Errores: un modelo puede equivocarse al recomendar. Por eso solo puede afirmar lo que dice la descripción del
+  catálogo; si no está seguro, pasa la conversación a un asesor. Y todo pedido lo revisa una persona antes de aceptarlo.
+
+### Orden sugerido
+
+1. Primero probar el asistente por reglas con el número de prueba de Meta (paso 5 de la parte 1). Así se sabe qué
+   preguntas hacen los clientes y si las reglas se quedan cortas.
+2. Si se quedan cortas: crear la cuenta en la Consola de Claude, comprar US$5 y poner un límite de gasto de, por
+   ejemplo, US$10 al mes.
+3. Yo construyo la opción apagada; tú la pruebas en el simulador y con el número de prueba de Meta.
+4. Se enciende para clientes con el presupuesto que decidas, y se revisa el gasto real del primer mes en la Consola y
+   en el registro del sistema.
+
