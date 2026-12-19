@@ -1880,4 +1880,17 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
     - `estado_pedidos_cliente(lista)` y `verificar_pago_cliente(codigo, clave)` (solo `service_role`): comparan la huella
       y devuelven estado, entrega, total, pago y si se puede pagar, sin datos personales. Los llama la ruta
       `src/app/api/tienda/pedidos` (acciones `estado` y `pagar`; `pagar` firma el enlace de siempre a `/pagar/[codigo]`).
+42. **Integraciones configurables desde el sistema** (migración `integraciones_configurables`, SQL en
+    `sql/integraciones_configurables.sql`, prueba en `sql/pruebas_web/19_integraciones_configurables.sql`; aplicada el
+    19-dic con el sí de Luis):
+    - `whatsapp_conexion` (un registro): `conectado`, `avisos_activo`, `telefono_id`, `actualizado_en/por`. La lee el
+      administrador; la cambia el administrador con sesión `aal2`. Secretos en Vault (`whatsapp_token`,
+      `whatsapp_secreto_app`, `whatsapp_token_verificacion`) con `guardar_secreto_whatsapp` (administrador, `aal2`);
+      `secretos_whatsapp()` solo `service_role`; `secretos_whatsapp_guardados()` nombres y fechas para el administrador.
+      El webhook, las respuestas y los avisos leen esto primero y las variables `WHATSAPP_*` de Vercel de respaldo.
+    - `facturacion_config` suma `dian_activa` y `siigo_activa` (envío real); el trigger `trg_facturacion_envio_real` exige
+      `aal2` para cambiarlos.
+    - `configuracion_negocio.cuentas_clientes` (jsonb: `url`, `clave_publicable`, `google`, `turnstile_sitio`, revisado
+      por `cuentas_clientes_validas`) y `web.negocio.cuentas` (lo lee la tienda; `refrescar_negocio` lo copia).
+    - Perfiles: `asistente_config` solo la lee el administrador; `cobros_mostrador`: el empleado ve solo los suyos.
 

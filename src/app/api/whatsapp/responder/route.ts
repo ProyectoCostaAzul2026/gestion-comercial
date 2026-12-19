@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { esMismoOrigen } from '@/lib/seguridad/mismo-origen'
-import { configWhatsApp, enviarWhatsAppConId } from '@/lib/asistente/whatsapp-api'
+import { enviarWhatsAppConId } from '@/lib/asistente/whatsapp-api'
+import { leerConexionWhatsApp } from '@/lib/asistente/conexion-servidor'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,9 +21,9 @@ export async function POST(req: Request) {
   if (typeof telefono !== 'string' || !/^[0-9]{8,15}$/.test(telefono)) return NextResponse.json({ mensaje: 'Número no válido' }, { status: 400 })
   if (typeof texto !== 'string' || !texto.trim() || texto.length > 2000) return NextResponse.json({ mensaje: 'Escribe un mensaje de hasta 2000 letras' }, { status: 400 })
 
-  const { config, falta } = configWhatsApp(process.env)
+  const { config, falta } = await leerConexionWhatsApp()
   // Solo los nombres de lo que falta; nunca los valores
-  if (!config) return NextResponse.json({ mensaje: `WhatsApp no está conectado todavía. Falta: ${falta.join('; ')}.` }, { status: 503 })
+  if (!config) return NextResponse.json({ mensaje: `WhatsApp no está conectado todavía. Falta: ${falta.join('; ')} (Configuración del asistente).` }, { status: 503 })
 
   const { data: id, error } = await supabase.rpc('preparar_respuesta_asesor', { p_telefono: telefono, p_texto: texto })
   if (error || typeof id !== 'number') return NextResponse.json({ mensaje: error?.message ?? 'No se pudo preparar el mensaje' }, { status: 400 })

@@ -101,9 +101,13 @@ select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333
 select pg_temp.falla('de baja no se toma', $$select public.tomar_conversacion('573001112233')$$, 'pidió la baja');
 
 -- 6. Configuración
-select pg_temp.igual('el empleado lee la configuración', (select activo from public.asistente_config), true);
+-- Desde integraciones_configurables el empleado ya no la ve (solo el administrador); antes la leía
+select pg_temp.igual('el empleado lee la configuración solo antes de integraciones_configurables', (select activo from public.asistente_config),
+  (select case when exists (select 1 from pg_policies where policyname = 'asistente_config_leer' and qual like '%personal_activo%') then true end));
 update public.asistente_config set activo = false;
+reset role;
 select pg_temp.igual('el empleado no la cambia', (select activo from public.asistente_config), true);
+set local role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true) \g /dev/null
 update public.asistente_config set activo = false, palabras_asesor = '{"ayuda","cotizar"}', horas_con_persona = 4;
 select pg_temp.igual('el administrador la cambia y queda su nombre', (select (activo, horas_con_persona, actualizado_por)::text from public.asistente_config), '(f,4,11111111-1111-1111-1111-111111111111)');

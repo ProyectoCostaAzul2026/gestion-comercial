@@ -118,7 +118,7 @@ export default async function VentaDetallePage({
       .select('id, tipo, venta_id, factura_id, devolucion_id, resolucion_id, ambiente, conector, prefijo, numero, numero_completo, emitida_en, estado, cufe, mensajes, intentos, documento, total, motivo_codigo, motivo, externo_id')
       .eq('venta_id', id)
       .order('emitida_en'),
-    supabase.from('facturacion_config').select('conector, ambiente, emisor, software_id, test_set_id, siigo, emitir_al_vender').maybeSingle(),
+    supabase.from('facturacion_config').select('*').maybeSingle(),
     supabase.from('facturacion_resoluciones').select('*'),
     cliente?.id
       ? supabase.from('clientes').select('id, nombre, nit_cc, tipo_documento, dv, tipo_persona, responsabilidad_fiscal, responsable_iva, direccion, municipio_codigo, email, telefono').eq('id', cliente.id).maybeSingle()

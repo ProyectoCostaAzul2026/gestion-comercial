@@ -48,6 +48,18 @@ export default async function ConfiguracionPage() {
       </section>
 
       <section>
+        <h2 className="mb-2 flex items-center gap-2 text-lg font-bold text-tinta">WhatsApp</h2>
+        <p className="mb-3 text-sm text-suave">Conexión con Meta (número, token y webhook), cómo responde el asistente y su simulador.</p>
+        <Link href="/dashboard/whatsapp/asistente" className="text-enlace underline-offset-2 hover:underline">Configurar WhatsApp y el asistente</Link>
+      </section>
+
+      <section>
+        <h2 className="mb-2 flex items-center gap-2 text-lg font-bold text-tinta">Cuentas de clientes de la tienda</h2>
+        <p className="mb-3 text-sm text-suave">El proyecto aparte donde los clientes crean su cuenta para pagar en línea y ver sus pedidos.</p>
+        <Link href="/dashboard/configuracion/cuentas-clientes" className="text-enlace underline-offset-2 hover:underline">Configurar las cuentas de clientes</Link>
+      </section>
+
+      <section>
         <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-tinta">Bonos por ventas</h2>
         <BonosVentasForm configId={(config as any)?.id ?? null} inicial={(config as any)?.bonos_ventas} />
       </section>

@@ -44,6 +44,9 @@ export interface ConfigFacturacion {
   test_set_id: string | null
   siigo: ConfigSiigo
   emitir_al_vender?: boolean
+  /** Envío real encendido en Configuración (migración integraciones_configurables; exige verificación en dos pasos) */
+  dian_activa?: boolean
+  siigo_activa?: boolean
 }
 
 export interface ResolucionFila {

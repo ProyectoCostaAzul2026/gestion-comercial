@@ -142,3 +142,36 @@ export function telefonoLocal(telefono: string): string {
   const d = telefono.replace(/\D/g, '')
   return d.length === 12 && d.startsWith('57') ? d.slice(2) : d.slice(-10)
 }
+
+/** Lo que guarda el sistema (tabla whatsapp_conexion y secretos de Vault). Las variables de Vercel quedan de respaldo. */
+export interface ConexionGuardada {
+  conectado?: boolean | null
+  avisos_activo?: boolean | null
+  telefono_id?: string | null
+}
+
+/**
+ * Une lo guardado en el sistema con las variables de Vercel (respaldo). Lo del sistema manda: así el token de prueba de
+ * Meta, que vence cada 24 horas, se cambia en Configuración sin volver a desplegar. Lo que falta se dice en palabras,
+ * nunca con valores.
+ */
+export function combinarConexion(
+  guardada: ConexionGuardada | null,
+  secretos: Record<string, string | undefined>,
+  env: Record<string, string | undefined>,
+): { config: ConfigWhatsApp | null; falta: string[]; avisos: boolean } {
+  const token = secretos.whatsapp_token || env.WHATSAPP_TOKEN
+  const telefonoId = guardada?.telefono_id || env.WHATSAPP_TELEFONO_ID
+  const secretoApp = secretos.whatsapp_secreto_app || env.WHATSAPP_SECRETO_APP
+  const tokenVerificacion = secretos.whatsapp_token_verificacion || env.WHATSAPP_TOKEN_VERIFICACION
+  const conectado = !!guardada?.conectado || env.WHATSAPP_ASISTENTE_ACTIVO === 'si'
+  const falta: string[] = []
+  if (!token) falta.push('el token de acceso de Meta')
+  if (!telefonoId) falta.push('el identificador del número')
+  if (!secretoApp) falta.push('la clave secreta de la app de Meta')
+  if (!tokenVerificacion) falta.push('el token de verificación del webhook')
+  if (!conectado) falta.push('encender la conexión')
+  const avisos = (!!guardada?.avisos_activo || env.WHATSAPP_AVISOS_ACTIVO === 'si') && !!token && !!telefonoId
+  if (falta.length) return { config: null, falta, avisos }
+  return { config: { token: token!, telefonoId: telefonoId!, secretoApp: secretoApp!, tokenVerificacion: tokenVerificacion! }, falta, avisos }
+}

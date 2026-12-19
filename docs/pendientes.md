@@ -4,6 +4,8 @@ Lista viva de lo que falta. Se actualiza al cerrar cada tarea. Última revisión
 
 ## Dependen del dueño o del administrador
 
+Guía paso a paso para probar cada función con configuración real (gratis y de pago): `docs/guia-pruebas-reales.md`.
+
 1. **Probar en producción el enlace de acceso**: crear un empleado de prueba, mandarle el enlace y entrar; luego generar
    el enlace de "cambiar la contraseña" desde su ficha. Si algo falla, copiar el mensaje de error.
 2. **Correo propio en Supabase (opcional)**: para que "Olvidé mi contraseña" llegue por correo a cualquier persona hay

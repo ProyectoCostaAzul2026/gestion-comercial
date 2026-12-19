@@ -49,7 +49,7 @@ export function dianDisponible(d: {
   if (!d.pin) falta.push('el PIN del software')
   if (!d.claveTecnica) falta.push('la clave técnica de la numeración')
   if (d.ambiente === 'pruebas' && !d.testSetId) falta.push('el identificador del set de pruebas (TestSetId)')
-  if (!d.activa) falta.push('activar el envío (variable FACTURACION_DIAN_ACTIVA=si en Vercel)')
+  if (!d.activa) falta.push('encender el envío real a la DIAN (en esta misma página, con la verificación en dos pasos)')
   return { disponible: falta.length === 0, falta }
 }
 

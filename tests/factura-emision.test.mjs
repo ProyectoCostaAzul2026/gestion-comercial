@@ -68,6 +68,6 @@ test('Sin certificado ni activación, el conector DIAN no está disponible; el s
   assert.ok(dian.falta.some((f) => f.includes('certificado')))
   const siigo = disponibilidad({ ...base, conector: 'siigo' }, { siigo_usuario: 'x', siigo_llave: 'y' })
   assert.equal(siigo.disponible, false)
-  assert.ok(siigo.falta.some((f) => f.includes('FACTURACION_SIIGO_ACTIVA')))
+  assert.ok(siigo.falta.some((f) => f.includes('envío real por Siigo')))
   assert.equal(disponibilidad({ ...base, conector: 'simulado', emisor: {} }, {}).disponible, false)
 })

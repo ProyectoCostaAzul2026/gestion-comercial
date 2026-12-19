@@ -1,9 +1,11 @@
+import { headers } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { EncabezadoPagina } from '@/components/ui/encabezado-pagina'
 import { AsistenteSimulador } from '@/components/modulos/asistente-simulador'
 import { AsistenteConfigForm } from '@/components/modulos/asistente-config'
-import { configWhatsApp } from '@/lib/asistente/whatsapp-api'
+import { WhatsAppConexionConfig } from '@/components/modulos/whatsapp-conexion-config'
+import { leerConexionWhatsApp } from '@/lib/asistente/conexion-servidor'
 import { leerConfigAsistente } from '@/lib/asistente/motor'
 
 export default async function AsistenteWhatsAppPage() {
@@ -13,21 +15,35 @@ export default async function AsistenteWhatsAppPage() {
   const { data: perfil } = await supabase.from('profiles').select('rol').eq('id', user.id).single()
   if (perfil?.rol !== 'administrador') redirect('/dashboard/whatsapp')
 
-  const [{ data: conf }, filaConfig] = await Promise.all([
+  const [{ data: conf }, filaConfig, conexion, guardados, { data: nivel }, estado] = await Promise.all([
     supabase.from('configuracion_negocio').select('web_url').limit(1).maybeSingle(),
     supabase.from('asistente_config').select('*').maybeSingle(),
+    // Tabla de la migración integraciones_configurables: se lee aparte para no romper la página sin ella
+    supabase.from('whatsapp_conexion').select('conectado, avisos_activo, telefono_id').maybeSingle(),
+    supabase.rpc('secretos_whatsapp_guardados'),
+    supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+    // Solo los nombres de lo que falta; nunca los valores
+    leerConexionWhatsApp(),
   ])
-  // Solo los nombres de lo que falta; nunca los valores
-  const { falta } = configWhatsApp(process.env)
   const config = leerConfigAsistente(filaConfig.data)
+  const h = await headers()
+  const origen = `${h.get('x-forwarded-proto') ?? 'https'}://${h.get('host') ?? 'gestion-comercial-alpha.vercel.app'}`
 
   return (
     <div className="max-w-3xl space-y-4">
-      <EncabezadoPagina titulo="Asistente de WhatsApp" subtitulo="Cómo responde el asistente y simulador para probarlo" atras="/dashboard/whatsapp" />
+      <EncabezadoPagina titulo="Asistente de WhatsApp" subtitulo="Conexión con Meta, cómo responde el asistente y simulador para probarlo" atras="/dashboard/whatsapp" />
+      {conexion.error
+        ? <p className="rounded-2xl bg-superficie p-4 text-sm text-suave">La conexión con WhatsApp se configura aquí cuando se aplique la migración integraciones_configurables. Mientras tanto usa las variables de Vercel.</p>
+        : <WhatsAppConexionConfig
+            inicial={{ conectado: !!conexion.data?.conectado, avisos_activo: !!conexion.data?.avisos_activo, telefono_id: conexion.data?.telefono_id ?? null }}
+            guardados={(guardados.data ?? []).map((g) => ({ nombre: g.nombre, actualizado: g.actualizado }))}
+            falta={estado.falta}
+            dosPasos={nivel?.currentLevel === 'aal2'}
+            urlWebhook={`${origen}/api/whatsapp/webhook`} />}
       {filaConfig.error
         ? <p className="rounded-2xl bg-superficie p-4 text-sm text-suave">Falta activar la configuración en la base de datos (migración bandeja_whatsapp). El simulador usa los valores por defecto.</p>
         : <AsistenteConfigForm inicial={config} limiteDia={Number((filaConfig.data as { limite_dia?: number } | null)?.limite_dia ?? 150)} />}
-      <AsistenteSimulador web={(conf as { web_url?: string | null } | null)?.web_url ?? null} falta={falta} config={config} />
+      <AsistenteSimulador web={(conf as { web_url?: string | null } | null)?.web_url ?? null} falta={estado.falta} config={config} />
     </div>
   )
 }

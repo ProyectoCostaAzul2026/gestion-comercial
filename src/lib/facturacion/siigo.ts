@@ -36,7 +36,7 @@ export function siigoDisponible(d: { activa: boolean; usuario: boolean; llave: b
   if (!d.config.comprobanteFactura) falta.push('el tipo de comprobante de factura en Siigo')
   if (!d.config.vendedor) falta.push('el vendedor de Siigo')
   if (!d.config.formasPago || !Object.values(d.config.formasPago).some(Boolean)) falta.push('las formas de pago de Siigo')
-  if (!d.activa) falta.push('activar el envío (variable FACTURACION_SIIGO_ACTIVA=si en Vercel)')
+  if (!d.activa) falta.push('encender el envío real por Siigo (en esta misma página, con la verificación en dos pasos)')
   return { disponible: falta.length === 0, falta }
 }
 

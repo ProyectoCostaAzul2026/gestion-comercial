@@ -1,4 +1,5 @@
 import { createClient as crearClienteSupabase } from '@supabase/supabase-js'
+import { combinarConexion } from '@/lib/asistente/whatsapp-api'
 import { generateVAPIDKeys, sendNotification, setVapidDetails, WebPushError } from 'web-push'
 import { SUPABASE_URL } from '@/lib/supabase/claves'
 import { estadoWhatsApp, remitenteVapid, suscripcionVencida, type MensajeAviso } from './textos'
@@ -49,10 +50,16 @@ export async function enviarAvisos(
   supabase: ClienteServicio, suscripciones: Suscripcion[], mensaje: MensajeAviso, origen: string,
 ): Promise<ResultadoEnvio> {
   const vapid = await obtenerClavesVapid(supabase)
+  // Avisos por WhatsApp: el interruptor y las credenciales salen de Configuración del asistente (Vercel de respaldo)
+  const [fila, sec] = await Promise.all([
+    supabase.from('whatsapp_conexion').select('conectado, avisos_activo, telefono_id').maybeSingle(),
+    supabase.rpc('secretos_whatsapp'),
+  ])
+  const conexion = combinarConexion(fila.error ? null : fila.data, (!sec.error && sec.data && typeof sec.data === 'object' ? sec.data : {}) as Record<string, string>, process.env)
   const resultado: ResultadoEnvio = { enviados: 0, vencidos: 0, fallidos: 0, whatsapp: estadoWhatsApp({
-    WHATSAPP_TOKEN: process.env.WHATSAPP_TOKEN,
-    WHATSAPP_TELEFONO_ID: process.env.WHATSAPP_TELEFONO_ID,
-    WHATSAPP_AVISOS_ACTIVO: process.env.WHATSAPP_AVISOS_ACTIVO,
+    WHATSAPP_TOKEN: conexion.avisos ? 'guardado' : undefined,
+    WHATSAPP_TELEFONO_ID: conexion.avisos ? 'guardado' : undefined,
+    WHATSAPP_AVISOS_ACTIVO: conexion.avisos ? 'si' : undefined,
   }) }
   if (!vapid) return resultado
   setVapidDetails(remitenteVapid(process.env.VAPID_CORREO, origen), vapid.publica, vapid.privada)

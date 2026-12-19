@@ -6,7 +6,7 @@ import { EncabezadoPagina } from '@/components/ui/encabezado-pagina'
 import { buttonVariants } from '@/components/ui/button'
 import { BandejaWhatsApp } from '@/components/modulos/bandeja-whatsapp'
 import { BotonVozPagos } from '@/components/ui/boton-voz-pagos'
-import { configWhatsApp } from '@/lib/asistente/whatsapp-api'
+import { leerConexionWhatsApp } from '@/lib/asistente/conexion-servidor'
 import type { ConversacionBandeja } from '@/lib/asistente/bandeja'
 
 export default async function BandejaWhatsAppPage() {
@@ -21,7 +21,7 @@ export default async function BandejaWhatsAppPage() {
     .order('ultimo_mensaje_en', { ascending: false, nullsFirst: false })
     .limit(100)
   // Solo los nombres de lo que falta; nunca los valores
-  const { config, falta } = configWhatsApp(process.env)
+  const { config, falta } = await leerConexionWhatsApp()
 
   return (
     <div className="space-y-4">
