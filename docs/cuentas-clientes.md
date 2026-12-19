@@ -26,7 +26,8 @@ Fecha: 2026-12-18. Plan en `docs/plan-cobros-clientes-legal.md`; datos en la not
 
 1. Migración `pedidos_clave_cliente` en la base del sistema: aplicada el 18-dic.
 2. Proyecto de cuentas: creado el 19-dic (`costa-azul-cuentas`, São Paulo, plan gratis, ref `dlalorpmkyrvjmqtrpun`) con
-   `sql/cuentas/cuentas.sql` aplicado (migración `cuentas_clientes`).
+   `sql/cuentas/cuentas.sql` aplicado (migración `cuentas_clientes`) y `sql/cuentas/latido.sql` (migración
+   `latido`): el flujo `latido-bases.yml` de la tienda lo llama cada mañana para que el plan gratis no pause el proyecto.
 3. En ese proyecto, Authentication:
    - Email: activar el código de un solo uso (OTP) y cambiar la plantilla para que muestre `{{ .Token }}`.
    - SMTP propio (el correo gratis de Supabase solo llega al equipo): Resend o Brevo en su plan gratis.

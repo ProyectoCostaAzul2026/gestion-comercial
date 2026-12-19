@@ -1,8 +1,55 @@
 # Guía de pruebas reales
 
-Revisada el 19-dic-2026 contra la base real, las variables de Vercel y el código en producción. Dice cómo funciona cada
-función que hoy existe pero no está encendida, qué le falta, quién la usa y en qué orden probarla. La primera parte es
-gratis y solo pide configuración; la segunda necesita pagar algo para terminar.
+Revisada el 19-dic-2026 contra la base real, las variables de Vercel y el código en producción, después de dejar
+configurado todo lo que no depende de Luis. Dice cómo funciona cada función que hoy existe pero no está encendida, qué
+le falta, quién la usa y en qué orden probarla. La primera parte es gratis y solo pide configuración; la segunda
+necesita pagar algo para terminar.
+
+## Lo que te toca a ti, en orden
+
+Todo lo demás ya quedó hecho. Esto queda para ti porque necesita tu identidad, tus cuentas, tu celular, una contraseña
+que solo tú tienes o una decisión del negocio.
+
+1. Verificación en dos pasos (Mi perfil). Es tu celular, y sin ella el sistema no deja guardar llaves de pago ni la
+   conexión con WhatsApp (paso 1).
+2. Políticas: que cada persona del equipo entre y toque "Leí y acepto" (faltan 7 de 8). Es la aceptación de cada uno.
+3. Datos legales (Configuración › Datos del negocio): razón social como en el RUT, matrícula mercantil y correo de
+   PQR. Pon esa misma razón social en Configuración › Factura electrónica, donde quedó provisional con el nombre del
+   negocio (paso 2).
+4. Tienda (Página web): marcar en el mapa la ubicación del local, poner las redes y confirmar que las 3 zonas de
+   domicilio que ya hay tienen las distancias y los valores reales (paso 9).
+5. Tu celular: abrir la app instalada una vez, activar los avisos de pedidos y los avisos por voz (paso 3).
+6. Factura simulada: vender a "Cliente Prueba 1", tocar "Facturar" y probar la nota crédito. Ya no hay nada que
+   configurar (paso 4).
+7. Meta for Developers con el Facebook del negocio: crear la app, pegar sus datos en el sistema y la URL del webhook
+   en Meta (paso 5).
+8. Wompi (comercios.wompi.co, a tu nombre): crear la cuenta, pegar la llave y los secretos de pruebas en el sistema y
+   la URL de eventos en Wompi (paso 6).
+9. QR fijo: subir la foto del QR de Nequi Negocios o DaviPlata (paso 7).
+10. Cuentas de clientes: en el panel de Supabase del proyecto de cuentas, la Site URL y la redirección; el cliente de
+    Google en Google Cloud y el sitio de Turnstile en Cloudflare. Cuando esté, me dices y conecto la tienda (paso 8).
+11. Copia semanal de la base: los secretos `COPIA_BD_URL` (lleva la contraseña de la base) y `COPIA_CLAVE` en GitHub,
+    en el repositorio de la tienda. Detalle en `docs/seguridad.md` de la tienda.
+12. Decisión: si el empleado puede enviar el enlace de pago de un pedido ya aceptado (parte 4).
+
+## Lo que ya quedó configurado y por qué
+
+- Factura simulada (19-dic, `sql/configuracion_pruebas_reales.sql`): datos del emisor tomados de Datos del
+  negocio; persona natural, porque el NIT corresponde a una cédula; no responsable de IVA (R-99-PN) y Bogotá.
+  También la numeración de prueba PRUE (facturas) y NCP (notas crédito), y "Cliente Prueba 1" con datos para facturar.
+  Su número es el 222222222222, el genérico de consumidor final de la DIAN, que no es de ninguna persona. Así la prueba
+  queda en vender y facturar. La razón social quedó provisional porque solo tú la conoces como está en el RUT.
+- Asistente de WhatsApp: atención con persona de lunes a sábado de 8 a. m. a 7 p. m., el mismo horario que publica
+  la tienda. Antes era de 7 a. m. a 6 p. m. El domingo el asistente responde solo. Se cambia en WhatsApp › Asistente.
+- Latido de las bases (flujo `latido-bases.yml` de la tienda): cada mañana hace una consulta mínima a la base del
+  sistema y a la de cuentas, porque el plan gratis de Supabase pausa un proyecto que pasa una semana con poco uso.
+  Si una base no responde, GitHub avisa por correo.
+- Proyecto de cuentas de clientes (`costa-azul-cuentas`): creado gratis, con sus tablas y permisos revisados. Lo dejé
+  sin conectar a propósito: sin Google ni correo propio, el registro le fallaría a quien lo intente.
+- Integraciones desde el sistema: WhatsApp, factura, pagos y cuentas se configuran en Configuración y no en Vercel,
+  para que puedas cambiarlos sin depender de nadie. Lo de dinero y conexiones pide la verificación en dos pasos.
+- Detenido a propósito: el envío real de facturas, que necesita el certificado (parte 2), y el pago en línea, que
+  necesita tus llaves de Wompi. No se encienden solos.
 
 Regla para las pruebas en la base real: todo lo que se haga queda guardado. Escribe `PRUEBA SISTEMA` en las
 observaciones o notas, usa los clientes "Cliente Prueba" y, al terminar, anula las ventas de prueba (devuelven stock y
@@ -18,7 +65,7 @@ dinero) y cancela los pedidos web de prueba. Las facturas simuladas se borran co
 | Actualizar la app | Lista y en producción | Todos | Gratis |
 | Avisos por voz | Listos (se activan en cada celular) | Todos | Gratis |
 | Avisos al celular de pedidos web | Listos; nadie suscrito | Administrador | Gratis |
-| Factura electrónica simulada | Faltan datos del emisor y la numeración de prueba | Vendedor factura; administrador configura | Gratis |
+| Factura electrónica simulada | Lista: emisor, numeración de prueba y Cliente Prueba 1 configurados | Vendedor factura; administrador configura | Gratis |
 | Factura electrónica real (DIAN) | Construida y apagada | Igual | Certificado digital |
 | Asistente de WhatsApp | Simulador listo; sin conexión con Meta | Administrador configura | Gratis para probar |
 | Bandeja de WhatsApp | Lista; sin conversaciones | Todos atienden | Gratis para probar |
@@ -77,10 +124,10 @@ enviarla: sirve para practicar y revisar. El vendedor factura sus ventas; el adm
 configuración.
 
 Pasos:
-1. Configuración › Factura electrónica: revisar los datos del negocio, tocar "Crear numeración de prueba" y guardar con
-   el conector "Simulado".
-2. En Clientes, llenar el documento y los datos para la factura de un "Cliente Prueba".
-3. Hacer una venta a ese cliente (observación `PRUEBA SISTEMA`), abrirla y tocar "Facturar". Descargar PDF y XML.
+1. Hecho el 19-dic: datos del negocio, numeración de prueba PRUE y NCP y conector "Simulado". Solo falta cambiar la
+   razón social provisional por la del RUT.
+2. Hecho el 19-dic: "Cliente Prueba 1" tiene documento (222222222222, consumidor final) y municipio.
+3. Hacer una venta a "Cliente Prueba 1" (observación `PRUEBA SISTEMA`), abrirla y tocar "Facturar". Descargar PDF y XML.
 4. Devolver un producto y hacer la nota crédito; anular otra venta y hacer su nota.
 5. Al terminar: "Borrar facturas de prueba" y anular las ventas de prueba.
 
@@ -97,7 +144,8 @@ número, token, clave secreta de la app, token de verificación, encender la con
 conexión pide la verificación en dos pasos.
 
 Pasos:
-1. Hoy mismo: WhatsApp › Asistente › Simulador, escribir como cliente ("hola", "codo pvc 1/2", "asesor").
+1. Hoy mismo: WhatsApp › Asistente › Simulador, escribir como cliente ("hola", "codo pvc 1/2", "asesor"). El horario
+   de atención con persona ya quedó igual al de la tienda.
 2. Crear una cuenta en Meta for Developers con el Facebook del negocio, crear una app tipo "Empresa" y agregarle
    WhatsApp. Meta da un número de prueba gratis que escribe hasta a 5 celulares registrados.
 3. En el sistema (Configuración › WhatsApp): pegar el identificador del número y el token de la página "Configuración de
@@ -157,7 +205,8 @@ del proyecto de cuentas.
 Proyecto creado el 19-dic: `costa-azul-cuentas` (São Paulo, plan gratis), con las tablas de `sql/cuentas/cuentas.sql`
 ya aplicadas y revisadas (cada cliente ve solo lo suyo; sin sesión no se toca nada). Dirección
 `https://dlalorpmkyrvjmqtrpun.supabase.co` y clave publicable `sb_publishable_z1PBHmP8m9zHyEsNCN6GSQ_4qfWDnCx`
-(valores públicos: la tienda los usa a la vista).
+(valores públicos: la tienda los usa a la vista). El latido diario de la tienda lo mantiene activo, para que el plan
+gratis no lo pause mientras se configura.
 
 Pasos que siguen (en el panel de Supabase, proyecto costa-azul-cuentas):
 1. Authentication › URL Configuration: Site URL `https://tienda-costa-azul.vercel.app` y, en Redirect URLs,
@@ -168,7 +217,7 @@ Pasos que siguen (en el panel de Supabase, proyecto costa-azul-cuentas):
 3. Turnstile (gratis): crear el sitio en Cloudflare para `tienda-costa-azul.vercel.app`; la clave secreta va en
    Authentication › Bot protection (Turnstile) y la de sitio en el sistema.
 4. En el sistema: Configuración › Cuentas de clientes: pegar la dirección y la clave publicable de arriba, la clave de
-   sitio de Turnstile, encender Google y guardar. Desde ese momento la tienda ofrece las cuentas.
+   sitio de Turnstile, encender Google y guardar (o avísame y lo hago). Desde ese momento la tienda ofrece las cuentas.
 5. Probar: entrar con Google en la tienda, hacer un pedido para recoger con productos con existencias y tocar "Pagar
    ahora en línea" con la tarjeta de prueba de Wompi (necesita el paso 6 de esta guía).
 6. Código al correo (opcional): el correo gratis de Supabase solo llega a los miembros del equipo y sin un servicio
