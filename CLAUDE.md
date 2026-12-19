@@ -45,7 +45,8 @@ nómina).
 
 - **Supabase**: proyecto `gestion-comercial`, ref `qmeegynucijohagywdcr`, región sa-east-1, plan gratuito:
   **se pausa tras unos 7 días sin uso** y la app deja de funcionar. Se reactiva con `restore_project` del
-  conector o desde el panel de Supabase (tarda unos minutos).
+  conector o desde el panel de Supabase (tarda unos minutos). Para evitarlo, el flujo `latido-bases.yml` del repositorio
+  de la tienda consulta cada mañana esta base y la de cuentas de clientes (y falla con aviso por correo si no responden).
 - **Acceso a la BD desde Claude**: conector MCP de Supabase (`execute_sql`, `list_tables`, `apply_migration`,
   `get_advisors`, `list_migrations`, `generate_typescript_types`). No hay `DATABASE_URL` local.
 - **Vercel**: proyecto `proyecto-costa-azul2026/gestion-comercial`, producción
