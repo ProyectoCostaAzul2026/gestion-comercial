@@ -19,13 +19,11 @@ export default async function MiPerfilPage() {
   if (!perfil) redirect('/dashboard')
 
   return (
-    <div>
-      <div className="mb-6 relative py-1">
-        <h1 className="text-2xl font-bold text-tinta md:text-3xl">Mi perfil</h1>
-        <p className="mt-0.5 text-xs text-steel-300">Tu información de cuenta</p>
-      </div>
-      <MiPerfilForm perfil={perfil as any} temaInicial={leerTema((await cookies()).get(COOKIE_TEMA)?.value)} />
-      <div className="mt-6 max-w-md"><VerificacionDosPasos /></div>
+    <div className="max-w-5xl space-y-4">
+      <h1 className="text-2xl font-bold text-tinta md:text-3xl">Mi perfil</h1>
+      <MiPerfilForm perfil={perfil as any} temaInicial={leerTema((await cookies()).get(COOKIE_TEMA)?.value)}>
+        <VerificacionDosPasos />
+      </MiPerfilForm>
     </div>
   )
 }
