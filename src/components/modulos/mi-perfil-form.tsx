@@ -100,12 +100,12 @@ export function MiPerfilForm({ perfil, temaInicial, children }: { children: Reac
               { titulo: 'Correo', valor: perfil.email, icono: Mail },
               { titulo: 'Teléfono', valor: perfil.telefono, icono: Phone },
             ].map(({ titulo, valor, icono: Icono }) => (
-              <div key={titulo} className="flex items-center gap-3 py-3">
-                <Icono aria-hidden className="size-5 shrink-0 text-enlace" />
-                <div>
-                  <dt className="text-suave">{titulo}</dt>
-                  <dd className="font-semibold wrap-anywhere text-tinta">{valor || 'Sin registrar'}</dd>
-                </div>
+              <div key={titulo} className="relative py-3 pl-8">
+                <dt className="text-suave">
+                  <Icono aria-hidden className="absolute top-1/2 left-0 size-5 -translate-y-1/2 text-enlace" />
+                  {titulo}
+                </dt>
+                <dd className="font-semibold wrap-anywhere text-tinta">{valor || 'Sin registrar'}</dd>
               </div>
             ))}
           </dl>
