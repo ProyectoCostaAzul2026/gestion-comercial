@@ -1,5 +1,6 @@
 'use client'
 
+import { CabeceraAjustes } from '@/components/ui/cabecera-ajustes'
 import { GraficaAmpliable } from '@/components/ui/grafica-ampliable'
 import { ANCHO_MAX_BARRA, CUADRICULA, CURSOR_BARRA, EJE, GLOBO, GLOBO_ETIQUETA, GLOBO_ITEM, ejeMoneda, pesos } from '@/lib/graficas'
 import { LeyendaGrafica } from '@/components/ui/leyenda-grafica'
@@ -115,9 +116,9 @@ function KPICard({ label, valor, sub, color, comparacion }: {
   comparacion?: React.ReactNode
 }) {
   return (
-    <div className="rounded-2xl bg-superficie p-4">
+    <div className="@container min-w-0 rounded-2xl bg-superficie p-3 md:p-4">
       <p className="text-sm font-semibold text-suave">{label}</p>
-      <p className={`cifra mt-0.5 text-[28px] font-bold leading-tight ${color ?? 'text-tinta'}`}>{valor}</p>
+      <p className={`cifra mt-0.5 text-[clamp(18px,16cqi,28px)] wrap-anywhere font-bold leading-tight ${color ?? 'text-tinta'}`}>{valor}</p>
       {comparacion && <div className="mt-0.5">{comparacion}</div>}
       {sub && <p className="mt-0.5 text-sm text-suave">{sub}</p>}
     </div>
@@ -323,9 +324,8 @@ export function ReportesPanel({
   ]
 
   return (
-    <div className="space-y-6 md:space-y-8">
-      {/* Header diagonal */}
-      <h1 className="text-[28px] font-bold leading-tight text-tinta">Reportes</h1>
+    <div className="min-w-0 space-y-4 md:space-y-6">
+      <CabeceraAjustes titulo="Reportes" contexto="Análisis del negocio" icono={TrendingUp} />
 
       {/* ── SELECTOR DE PERÍODO ── */}
       <SelectorPeriodo periodo={periodo} hoy={hoy} anterior={anterior.etiqueta} />
@@ -339,13 +339,13 @@ export function ReportesPanel({
           { href: `/dashboard/contabilidad/exportar?desde=${desde}&hasta=${hasta}`, icono: FileSpreadsheet, titulo: 'Excel para el contador', sub: 'Del periodo elegido', descarga: true },
         ].map(v => {
           const Icono = v.icono
-          const clase = 'flex min-h-16 items-center gap-3 rounded-2xl bg-superficie p-3 transition-colors hover:bg-superficie-2'
+          const clase = 'flex min-w-0 flex-col items-start gap-2 rounded-2xl border border-linea bg-superficie p-3 transition-colors hover:border-enlace sm:flex-row sm:items-center md:flex-col md:items-start xl:flex-row xl:items-center'
           const contenido = (
             <>
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-superficie-2 text-enlace"><Icono className="size-5" strokeWidth={1.75} aria-hidden /></span>
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-enlace/10 text-enlace"><Icono className="size-5" strokeWidth={1.75} aria-hidden /></span>
               <span className="min-w-0">
-                <span className="block text-[15px] font-semibold leading-tight text-tinta">{v.titulo}</span>
-                <span className="block text-sm text-suave">{v.sub}</span>
+                <span className="block text-[15px] leading-tight font-bold wrap-anywhere text-tinta">{v.titulo}</span>
+                <span className="mt-1 block text-[13px] leading-tight text-suave">{v.sub}</span>
               </span>
             </>
           )
@@ -359,7 +359,7 @@ export function ReportesPanel({
       <nav aria-label="Secciones del reporte" className="sticky top-14 z-20 -mx-4 flex gap-2 overflow-x-auto bg-fondo/95 px-4 py-2 backdrop-blur md:static md:mx-0 md:px-0">
         {secciones.map(s => (
           <button key={s.valor} type="button" onClick={() => elegirSeccion(s.valor)} aria-pressed={seccion === s.valor}
-            className={`min-h-10 shrink-0 rounded-full border px-3 text-sm font-semibold transition-colors ${seccion === s.valor ? 'border-tinta bg-tinta text-fondo' : 'border-linea text-suave hover:text-tinta'}`}>
+            className={`min-h-11 shrink-0 rounded-full border px-3 text-sm font-semibold transition-colors ${seccion === s.valor ? 'border-tinta bg-tinta text-fondo' : 'border-linea text-suave hover:text-tinta'}`}>
             {s.etiqueta}
           </button>
         ))}

@@ -1,6 +1,6 @@
 'use client'
 
-// Conexión con WhatsApp (Meta) desde el sistema: identificador del número, interruptores y secretos (cifrados en Vault).
+// Conexión con Meta desde el sistema: identificador del número, interruptores y secretos (cifrados en Vault).
 // Antes eran variables de Vercel; el token de prueba de Meta vence cada 24 horas y ahora se cambia aquí sin desplegar.
 // Todo exige la verificación en dos pasos.
 
@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CheckCircle2, CircleAlert, Copy, KeyRound, Loader2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -67,18 +68,24 @@ export function WhatsAppConexionConfig({ inicial, guardados, falta, dosPasos, ur
   }
 
   return (
-    <section className="space-y-4 rounded-2xl bg-superficie p-4">
-      <h2 className="text-lg font-bold text-tinta">Conexión con WhatsApp (Meta)</h2>
+    <section id="conexion" className="space-y-4 rounded-2xl border border-linea bg-superficie p-4 sm:p-6">
+      <h2 className="text-lg font-bold text-tinta">Conexión con Meta</h2>
       {falta.length === 0
         ? <p className="flex items-center gap-2 text-sm text-entra"><CheckCircle2 className="size-4" aria-hidden />Conectado: el asistente responde y la bandeja puede contestar.</p>
-        : <p className="flex gap-2 text-sm text-aviso"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /><span>No conectado todavía. Falta: {falta.join('; ')}.</span></p>}
+        : <details className="group rounded-xl border border-aviso/30 bg-aviso/5 text-sm">
+          <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-3 font-semibold text-aviso">
+            <CircleAlert className="size-4 shrink-0" aria-hidden />Sin conexión
+            <span className="ml-auto text-enlace underline underline-offset-2"><span className="group-open:hidden">Ver</span><span className="hidden group-open:inline">Ocultar</span> pendientes ({falta.length})</span>
+          </summary>
+          <ul className="list-disc space-y-1 px-8 pb-3 text-suave">{falta.map(item => <li key={item} className="first-letter:uppercase">{item}</li>)}</ul>
+        </details>}
       {!dosPasos && <ConfirmarIdentidad />}
 
       <div className="space-y-1 rounded-xl bg-superficie-2 p-3 text-sm">
         <p className="font-semibold text-tinta">URL del webhook para Meta</p>
         <div className="flex items-center gap-2">
           <code className="flex-1 break-all text-xs text-suave">{urlWebhook}</code>
-          <Button variant="outline" size="sm" aria-label="Copiar la URL del webhook" onClick={() => navigator.clipboard?.writeText(urlWebhook).then(() => toast.success('Copiada'))}><Copy className="size-4" aria-hidden /></Button>
+          <Button variant="outline" className="size-11" aria-label="Copiar la URL del webhook" onClick={() => navigator.clipboard?.writeText(urlWebhook).then(() => toast.success('Copiada'))}><Copy className="size-4" aria-hidden /></Button>
         </div>
         <p className="text-xs text-tenue">En Meta: WhatsApp › Configuración › Webhook. Pega esta URL y el token de verificación, y suscríbete al campo «messages».</p>
       </div>
@@ -88,31 +95,33 @@ export function WhatsAppConexionConfig({ inicial, guardados, falta, dosPasos, ur
         <Input id="wa-telefono" inputMode="numeric" value={telefonoId} onChange={(e) => setTelefonoId(e.target.value.replace(/\D/g, ''))} placeholder="Ejemplo: 123456789012345" disabled={!dosPasos} />
         <p className="text-xs text-tenue">Meta for Developers › tu app › WhatsApp › Configuración de la API (no es el número de celular).</p>
       </div>
-      <label className="flex items-start gap-2 text-sm text-tinta">
-        <input type="checkbox" className="mt-1" checked={conectado} disabled={!dosPasos} onChange={(e) => setConectado(e.target.checked)} />
-        <span><span className="font-semibold">Conexión encendida.</span> El webhook atiende los mensajes y la bandeja puede responder.</span>
-      </label>
-      <label className="flex items-start gap-2 text-sm text-tinta">
-        <input type="checkbox" className="mt-1" checked={avisos} disabled={!dosPasos} onChange={(e) => setAvisos(e.target.checked)} />
-        <span><span className="font-semibold">Avisos de pedidos por WhatsApp.</span> Queda preparado: los mensajes que inicia el negocio usan plantillas de Meta, que cobran por mensaje.</span>
-      </label>
-      <Button disabled={!dosPasos || guardando === 'conexion'} onClick={guardar}>{guardando === 'conexion' && <Loader2 className="size-4 animate-spin" aria-hidden />} Guardar conexión</Button>
+      <div className="divide-y divide-linea">
+        <label className="flex items-center justify-between gap-4 py-3 text-sm">
+          <span className="text-suave"><strong className="block text-tinta">Activar conexión</strong>Recibir mensajes y responder desde la bandeja.</span>
+          <Switch aria-label="Activar conexión" checked={conectado} disabled={!dosPasos} onCheckedChange={setConectado} />
+        </label>
+        <label className="flex items-center justify-between gap-4 py-3 text-sm">
+          <span className="text-suave"><strong className="block text-tinta">Avisos de pedidos por WhatsApp</strong>Meta cobra por cada mensaje que inicia el negocio con una plantilla.</span>
+          <Switch aria-label="Avisos de pedidos por WhatsApp" checked={avisos} disabled={!dosPasos} onCheckedChange={setAvisos} />
+        </label>
+      </div>
+      <Button className="h-12 w-full" disabled={!dosPasos || guardando === 'conexion'} onClick={guardar}>{guardando === 'conexion' && <Loader2 className="size-4 animate-spin" aria-hidden />} Guardar conexión</Button>
 
       <div className="space-y-3 border-t border-linea pt-3">
         <p className="font-semibold text-tinta">Datos secretos</p>
         {SECRETOS.map((s) => {
           const g = guardados.find((x) => x.nombre === s.nombre)
           return (
-            <div key={s.nombre} className="space-y-1">
+            <div key={s.nombre} className="space-y-2 rounded-xl border border-linea p-3">
               <Label htmlFor={s.nombre}><KeyRound className="mr-1 inline size-4" aria-hidden />{s.etiqueta}</Label>
               <p className="text-xs text-tenue">{s.ayuda} {g ? `Guardado el ${g.actualizado.slice(0, 10)}.` : 'Sin guardar.'}</p>
-              <div className="flex gap-2">
-                <Input id={s.nombre} type={visible === s.nombre ? 'text' : 'password'} autoComplete="off" disabled={!dosPasos}
+              <div className="flex flex-wrap gap-2">
+                <Input className="sm:flex-1" id={s.nombre} type={visible === s.nombre ? 'text' : 'password'} autoComplete="off" disabled={!dosPasos}
                   value={secretos[s.nombre] ?? ''} onChange={(e) => setSecretos((x) => ({ ...x, [s.nombre]: e.target.value.trim() }))} />
                 {s.nombre === 'whatsapp_token_verificacion' && (
-                  <Button variant="outline" disabled={!dosPasos} onClick={() => { setSecretos((x) => ({ ...x, [s.nombre]: generarToken() })); setVisible(s.nombre) }}>Generar</Button>
+                  <Button className="h-11 grow sm:grow-0" variant="outline" disabled={!dosPasos} onClick={() => { setSecretos((x) => ({ ...x, [s.nombre]: generarToken() })); setVisible(s.nombre) }}>Generar</Button>
                 )}
-                <Button variant="outline" disabled={!dosPasos || !secretos[s.nombre] || guardando === s.nombre} onClick={() => guardarSecreto(s.nombre)}>Guardar</Button>
+                <Button className="h-11 grow sm:grow-0" variant="outline" disabled={!dosPasos || !secretos[s.nombre] || guardando === s.nombre} aria-label={`Guardar ${s.etiqueta}`} onClick={() => guardarSecreto(s.nombre)}>Guardar</Button>
               </div>
               {visible === s.nombre && secretos[s.nombre] && <p className="text-xs text-aviso">Cópialo ahora para pegarlo en Meta: después de guardarlo no se vuelve a mostrar.</p>}
             </div>

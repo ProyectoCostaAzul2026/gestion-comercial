@@ -44,7 +44,7 @@ export function SelectorPeriodo({ periodo, hoy, anterior }: {
           const activo = t.valor === periodo.tipo
           return (
             <button key={t.valor} type="button" role="tab" aria-selected={activo} onClick={() => elegir(t.valor)}
-              className={`h-10 rounded-lg text-xs font-bold transition-colors sm:text-sm ${
+              className={`h-11 rounded-lg text-xs font-bold transition-colors sm:text-sm ${
                 activo ? 'bg-brand-yellow text-steel-900' : 'text-steel-300 hover:bg-velo/5 hover:text-tinta'
               }`}>
               {t.label}
@@ -54,7 +54,7 @@ export function SelectorPeriodo({ periodo, hoy, anterior }: {
       </div>
 
       {periodo.tipo === 'rango' ? (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid gap-2 min-[370px]:grid-cols-2">
           <label className="space-y-1">
             <span className="text-sm font-semibold text-suave">Desde</span>
             <Input type="date" value={periodo.desde} max={hoy}
@@ -75,7 +75,7 @@ export function SelectorPeriodo({ periodo, hoy, anterior }: {
             <ChevronLeft className="h-5 w-5" />
           </button>
           <div className="min-w-0 flex-1 text-center">
-            <p className="truncate font-display text-base font-bold text-tinta">{periodo.etiqueta}</p>
+            <p className="text-balance leading-tight font-display text-base font-bold text-tinta">{periodo.etiqueta}</p>
             {periodo.fecha !== hoy && (
               <button type="button" onClick={() => ir({ fecha: null })} className="text-xs font-medium text-enlace hover:underline">
                 Volver al actual

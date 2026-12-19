@@ -1,3 +1,5 @@
+import { BookOpen } from 'lucide-react'
+import { CabeceraAjustes } from '@/components/ui/cabecera-ajustes'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { InstruccionesPanel } from '@/components/modulos/instrucciones-panel'
@@ -11,12 +13,8 @@ export default async function InstruccionesPage() {
   const esAdmin = (profile as any)?.rol === 'administrador'
 
   return (
-    <div className="max-w-2xl space-y-6">
-      <div className="relative py-1">
-        <h1 className="text-2xl font-bold text-tinta md:text-3xl">Instrucciones</h1>
-        <p className="mt-0.5 text-xs text-steel-300">Guías paso a paso de cómo usar cada parte del sistema.</p>
-      </div>
-
+    <div className="max-w-6xl space-y-4">
+      <CabeceraAjustes titulo="Instrucciones" contexto="Guías paso a paso" icono={BookOpen} />
       <InstruccionesPanel esAdmin={esAdmin} />
     </div>
   )
