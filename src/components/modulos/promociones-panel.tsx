@@ -408,6 +408,7 @@ export function PromocionesPanel({
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <CabeceraOfertas
+        secundaria={web}
         titulo="Promociones"
         detalle="El banner muestra las medidas disponibles con descuento. El mismo precio aplica en cotizaciones."
       >
