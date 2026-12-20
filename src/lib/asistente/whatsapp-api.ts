@@ -98,7 +98,8 @@ const corto = (t: string, n: number) => (t.length <= n ? t : `${t.slice(0, n - 1
 /** Cuerpo de POST /{telefonoId}/messages para una salida del asistente, recortado a los límites de WhatsApp */
 export function cuerpoEnvio(telefono: string, s: Salida) {
   const base = { messaging_product: 'whatsapp', recipient_type: 'individual', to: telefono }
-  if (s.tipo === 'texto') return { ...base, type: 'text', text: { body: corto(s.texto, 4096), preview_url: false } }
+  // Con vistaPrevia, WhatsApp muestra la tarjeta del primer enlace (foto, nombre y precio de la página del producto)
+  if (s.tipo === 'texto') return { ...base, type: 'text', text: { body: corto(s.texto, 4096), preview_url: s.vistaPrevia === true } }
   if (s.tipo === 'botones') {
     return {
       ...base, type: 'interactive',

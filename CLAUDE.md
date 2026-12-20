@@ -341,12 +341,27 @@ nómina).
   `specs/asistente.spec.ts`. Bandeja del equipo en `/dashboard/whatsapp` (`bandeja-whatsapp.tsx`, reglas en
   `src/lib/asistente/bandeja.ts` que replican `preparar_respuesta_asesor`; respuesta por `src/app/api/whatsapp/responder`)
   y configuración con simulador en `/dashboard/whatsapp/asistente` (`asistente_config`, migración `bandeja_whatsapp`, nota
-  40 de `DATABASE.md`); `VigilanteWhatsApp` avisa cuando piden asesor.
+  40 de `DATABASE.md`); `VigilanteWhatsApp` avisa cuando piden asesor. Con las reglas, al buscar manda el enlace de la
+  búsqueda en la tienda y al elegir un producto el de su página (con vista previa: `Salida.vistaPrevia`, `preview_url`;
+  la tienda deja pasar al lector de WhatsApp a `/producto/*` aunque esté cerrada) y hasta 4 parecidos del mismo grupo y
+  familia (`similaresCatalogo`); sin resultados exactos busca con la palabra principal. **IA con Claude Haiku 5.5**
+  (`src/lib/asistente/ia.ts` y `ia-servidor.ts`, migración `correo_y_asistente_ia`, nota 43): apagada; solo interpreta
+  el texto libre de quien aceptó la autorización que la menciona (`VERSION_AUTORIZACION_IA`), con tres herramientas
+  (buscar en `web.catalogo`, estado de pedido, pasar a asesor), máximo 4 llamadas por mensaje, presupuesto mensual y
+  regreso a las reglas si no responde. Se configura y se prueba (simulador, ruta `api/whatsapp/ia-simulador`) en
+  WhatsApp › Asistente.
 - **Pago en línea con Wompi** (`src/lib/pagos/`, rutas `src/app/api/pagos/`, Configuración › Pago en línea, migración
   `pagos_en_linea`, nota 37 de `DATABASE.md`, guía en `docs/pago-en-linea.md`): se paga después de aceptar el pedido web,
   con un enlace firmado a la tienda (`/pagar/[codigo]` en tienda-costa-azul, que pide los datos a
   `/api/pagos/wompi/preparar`); el monto sale de la base y el pago se confirma con el evento firmado de Wompi. En pruebas
   (`pub_test_`) no mueve dinero. Specs en `specs/pagos.spec.ts`.
+- **Correo del sistema** (Configuración › Correo, `correo-config.tsx`, `src/lib/correo/`, nota 43): SMTP (Gmail con
+  contraseña de aplicación) con la contraseña en Vault; las facturas aceptadas salen solas al correo del cliente con PDF
+  (jsPDF en el servidor) y XML, y se pueden reenviar desde la venta (`api/facturacion/correo`); prueba en
+  `api/correo/prueba`. Pruebas en `tests/correo.test.mjs`.
+- **Voz e impresión**: los avisos por voz quedan activados en cada equipo (`localStorage`) y arrancan con el primer toque
+  (`prepararVoz` en `NavigationShell`). El recibo se imprime en impresora POS de 80 o 58 mm desde un marco oculto
+  (`src/lib/impresion.ts`, ancho recordado por equipo).
 - **Parte legal** (`/dashboard/legal`, `src/lib/legal.ts`, migración `legal_tienda_y_sistema`, nota 38 de `DATABASE.md`):
   políticas del equipo (datos, uso y confidencialidad, cookies) que cada persona acepta por versión; aviso para clientes
   de mostrador y autorización de datos en su ficha; datos legales del vendedor en Configuración que la tienda publica.

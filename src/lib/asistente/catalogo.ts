@@ -26,6 +26,20 @@ interface FilaCatalogo {
   cantidad_minima_venta: number | null
   precios_cantidad: { desde: number; precio: number }[] | null
   promociones: { precio: number; desde: string | null; hasta: string | null }[] | null
+  familia_id?: string | null
+  grupo_slug?: string | null
+  medida_slug?: string | null
+}
+
+const COLUMNAS = 'producto_id, nombre, familia, familia_id, caracteristica, marca, medida, orden_medida, grupo_slug, medida_slug, precio, disponibilidad, vender_por_fraccion, medida_venta, cantidad_minima_venta, precios_cantidad, promociones'
+
+function aProducto(f: FilaCatalogo): ProductoAsistente {
+  return {
+    producto_id: f.producto_id, nombre: f.nombre, medida: f.medida, marca: f.marca, precio: Number(f.precio),
+    disponibilidad: f.disponibilidad, vender_por_fraccion: !!f.vender_por_fraccion, medida_venta: f.medida_venta,
+    cantidad_minima_venta: f.cantidad_minima_venta, precios_cantidad: f.precios_cantidad, promociones: f.promociones,
+    grupo_slug: f.grupo_slug ?? null, medida_slug: f.medida_slug ?? null, familia_id: f.familia_id ?? null, caracteristica: f.caracteristica ?? null,
+  }
 }
 
 /** Ordena y filtra lo que trajo la base: todas las palabras deben estar; primero lo disponible */
@@ -37,11 +51,30 @@ export function filtrarCatalogo(filas: FilaCatalogo[], palabras: string[]): Prod
       return palabras.every((p) => todo.includes(p))
     })
     .sort((a, b) => orden[a.disponibilidad] - orden[b.disponibilidad] || a.nombre.localeCompare(b.nombre, 'es') || (a.orden_medida ?? 0) - (b.orden_medida ?? 0))
-    .map((f) => ({
-      producto_id: f.producto_id, nombre: f.nombre, medida: f.medida, marca: f.marca, precio: Number(f.precio),
-      disponibilidad: f.disponibilidad, vender_por_fraccion: !!f.vender_por_fraccion, medida_venta: f.medida_venta,
-      cantidad_minima_venta: f.cantidad_minima_venta, precios_cantidad: f.precios_cantidad, promociones: f.promociones,
-    }))
+    .map(aProducto)
+}
+
+/**
+ * Parecidos de un producto: primero las otras medidas y marcas del mismo grupo (misma característica), ordenadas por
+ * cercanía de la medida; luego otros productos de la misma familia. Lo disponible primero.
+ */
+export function ordenarParecidos(base: Pick<ProductoAsistente, 'producto_id' | 'grupo_slug' | 'caracteristica'> & { orden_medida?: number | null }, filas: FilaCatalogo[]): ProductoAsistente[] {
+  const orden = { disponible: 0, pocas: 1, agotado: 2 }
+  const mismoGrupo = (f: FilaCatalogo) => (base.grupo_slug && f.grupo_slug === base.grupo_slug) || (!!base.caracteristica && f.caracteristica === base.caracteristica)
+  const distancia = (f: FilaCatalogo) => Math.abs((f.orden_medida ?? 0) - (base.orden_medida ?? 0))
+  return filas
+    .filter((f) => f.producto_id !== base.producto_id)
+    .sort((a, b) => Number(!mismoGrupo(a)) - Number(!mismoGrupo(b)) || orden[a.disponibilidad] - orden[b.disponibilidad] || distancia(a) - distancia(b) || a.nombre.localeCompare(b.nombre, 'es'))
+    .map(aProducto)
+}
+
+export async function similaresCatalogo(cliente: SupabaseClient, p: ProductoAsistente): Promise<ProductoAsistente[]> {
+  if (!p.familia_id) return []
+  const { data, error } = await cliente.schema('web').from('catalogo').select(COLUMNAS).eq('familia_id', p.familia_id).neq('disponibilidad', 'agotado').limit(60)
+  if (error) return []
+  const filas = (data ?? []) as FilaCatalogo[]
+  const propio = filas.find((f) => f.producto_id === p.producto_id)
+  return ordenarParecidos({ ...p, orden_medida: propio?.orden_medida ?? null }, filas).slice(0, 6)
 }
 
 export async function buscarCatalogo(cliente: SupabaseClient, texto: string): Promise<ProductoAsistente[]> {
@@ -49,7 +82,7 @@ export async function buscarCatalogo(cliente: SupabaseClient, texto: string): Pr
   if (!palabras.length) return []
   const principal = [...palabras].sort((a, b) => b.length - a.length)[0]
   const { data, error } = await cliente.schema('web').from('catalogo')
-    .select('producto_id, nombre, familia, caracteristica, marca, medida, orden_medida, precio, disponibilidad, vender_por_fraccion, medida_venta, cantidad_minima_venta, precios_cantidad, promociones')
+    .select(COLUMNAS)
     .or(`nombre.ilike.*${principal}*,familia.ilike.*${principal}*,caracteristica.ilike.*${principal}*,medida.ilike.*${principal}*`)
     .limit(400)
   if (error) throw new Error(error.message)

@@ -1,6 +1,6 @@
 // Avisos de pago por voz: el monto en letras y el texto que se dice en voz alta.
 
-import { numeroEnLetras, textoPagoRecibido } from '../src/lib/voz.ts'
+import { activarVoz, desactivarVoz, numeroEnLetras, textoPagoRecibido, vozActivada } from '../src/lib/voz.ts'
 
 describe('Voz: números en letras', () => {
   it('dice las cifras de una venta común', () => {
@@ -39,5 +39,31 @@ describe('Voz: texto del aviso', () => {
 
   it('un medio desconocido se dice tal cual, en minúscula', () => {
     expect(textoPagoRecibido(5000, 'SU_PLUS')).toBe('Pago recibido por su_plus: cinco mil pesos')
+  })
+})
+
+describe('Voz: queda activada en el equipo', () => {
+  afterEach(() => desactivarVoz())
+
+  it('guarda la elección en el equipo y no solo en la pestaña', () => {
+    desactivarVoz()
+    expect(vozActivada()).toBe(false)
+    activarVoz()
+    expect(window.localStorage.getItem('voz-pagos')).toBe('si')
+    expect(vozActivada()).toBe(true)
+  })
+
+  it('reconoce la elección guardada por la versión anterior', () => {
+    desactivarVoz()
+    window.sessionStorage.setItem('voz-pagos', 'si')
+    expect(vozActivada()).toBe(true)
+    expect(window.localStorage.getItem('voz-pagos')).toBe('si')
+  })
+
+  it('apagarla borra la elección', () => {
+    activarVoz()
+    desactivarVoz()
+    expect(vozActivada()).toBe(false)
+    expect(window.localStorage.getItem('voz-pagos')).toBeNull()
   })
 })

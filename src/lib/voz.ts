@@ -1,6 +1,7 @@
-// Avisos por voz de pagos confirmados, con la voz del navegador (gratis, nada sale del equipo). Los navegadores solo
-// dejan hablar después de que la persona toca algo en la página: por eso hay que activarla con un botón, y queda
-// activa mientras la pestaña siga abierta.
+// Avisos por voz de pagos confirmados, con la voz del navegador (gratis, nada sale del equipo). La elección queda
+// guardada en este celular o computador (localStorage): no hay que activarla cada vez que se abre la app. Los
+// navegadores solo dejan hablar después de que la persona toca algo en la página, así que al abrir la app la voz queda
+// lista con el primer toque en cualquier parte, y los avisos que lleguen antes se dicen en ese momento.
 
 const UNIDADES = ['', 'un', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce',
   'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiún', 'veintidós',
@@ -50,37 +51,114 @@ const CLAVE = 'voz-pagos'
 
 const EVENTO = 'voz-pagos-cambio'
 
-export function vozActivada(): boolean {
-  return typeof window !== 'undefined' && window.sessionStorage.getItem(CLAVE) === 'si' && 'speechSynthesis' in window
+/** Avisos que llegan antes del primer toque: se dicen apenas la persona toque la pantalla (máximo 3) */
+const MAX_PENDIENTES = 3
+let pendientes: string[] = []
+let lista = false
+let esperando = false
+
+function guardada(): boolean {
+  try {
+    if (window.localStorage.getItem(CLAVE) === 'si') return true
+    // Elección guardada por la versión anterior, que duraba solo mientras la pestaña seguía abierta
+    if (window.sessionStorage.getItem(CLAVE) === 'si') {
+      window.localStorage.setItem(CLAVE, 'si')
+      return true
+    }
+  } catch {
+    // Navegación privada sin almacenamiento: la voz no queda guardada
+  }
+  return false
 }
 
-/** Para useSyncExternalStore: avisa cuando se activa o se apaga la voz en esta pestaña */
+export function vozActivada(): boolean {
+  return typeof window !== 'undefined' && 'speechSynthesis' in window && guardada()
+}
+
+/** Para useSyncExternalStore: avisa cuando se activa o se apaga la voz en este equipo */
 export function alCambiarVoz(cb: () => void): () => void {
   window.addEventListener(EVENTO, cb)
   return () => window.removeEventListener(EVENTO, cb)
 }
 
-/** Llamarla desde un toque de la persona: deja la voz lista para esta pestaña */
+/** El navegador ya dejó hablar: hubo un toque en esta página */
+function yaTocaron(): boolean {
+  const activacion = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation
+  return lista || !!activacion?.hasBeenActive
+}
+
+function hablar(texto: string) {
+  const dicho = new SpeechSynthesisUtterance(texto)
+  dicho.lang = 'es-CO'
+  const voces = window.speechSynthesis.getVoices()
+  const voz = voces.find((v) => v.lang.startsWith('es-CO')) ?? voces.find((v) => v.lang.startsWith('es'))
+  if (voz) dicho.voice = voz
+  dicho.rate = 1
+  window.speechSynthesis.speak(dicho)
+}
+
+/** Se llama dentro de un toque: deja la voz lista (en iPhone hace falta decir algo, aunque sea en silencio) */
+function dejarLista() {
+  if (lista) return
+  lista = true
+  const silencio = new SpeechSynthesisUtterance(' ')
+  silencio.volume = 0
+  window.speechSynthesis.speak(silencio)
+  const porDecir = pendientes
+  pendientes = []
+  for (const texto of porDecir) hablar(texto)
+}
+
+/**
+ * Al abrir la app: si la voz está activada en este equipo, la deja lista con el primer toque en cualquier parte de la
+ * página. La llama NavigationShell una vez.
+ */
+export function prepararVoz() {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window) || esperando || lista) return
+  esperando = true
+  const alTocar = () => {
+    if (vozActivada()) dejarLista()
+    else lista = true
+    for (const tipo of ['pointerdown', 'keydown', 'touchend'] as const) window.removeEventListener(tipo, alTocar, true)
+  }
+  for (const tipo of ['pointerdown', 'keydown', 'touchend'] as const) {
+    window.addEventListener(tipo, alTocar, { capture: true, passive: true })
+  }
+}
+
+/** Llamarla desde un toque de la persona: deja la voz activada en este equipo */
 export function activarVoz(): boolean {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false
-  window.sessionStorage.setItem(CLAVE, 'si')
+  try {
+    window.localStorage.setItem(CLAVE, 'si')
+  } catch {
+    window.sessionStorage.setItem(CLAVE, 'si')
+  }
   window.dispatchEvent(new Event(EVENTO))
-  anunciar('Avisos por voz activados')
+  dejarLista()
+  hablar('Avisos por voz activados')
   return true
 }
 
 export function desactivarVoz() {
   if (typeof window === 'undefined') return
-  window.sessionStorage.removeItem(CLAVE)
+  try {
+    window.localStorage.removeItem(CLAVE)
+    window.sessionStorage.removeItem(CLAVE)
+  } catch {
+    // Sin almacenamiento: no había nada guardado
+  }
+  pendientes = []
   window.dispatchEvent(new Event(EVENTO))
 }
 
+/** Dice el texto; si todavía nadie ha tocado la página, lo guarda para decirlo con el primer toque */
 export function anunciar(texto: string) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
-  const dicho = new SpeechSynthesisUtterance(texto)
-  dicho.lang = 'es-CO'
-  const voz = window.speechSynthesis.getVoices().find((v) => v.lang.startsWith('es-CO')) ?? window.speechSynthesis.getVoices().find((v) => v.lang.startsWith('es'))
-  if (voz) dicho.voice = voz
-  dicho.rate = 1
-  window.speechSynthesis.speak(dicho)
+  if (!yaTocaron()) {
+    pendientes = [...pendientes, texto].slice(-MAX_PENDIENTES)
+    prepararVoz()
+    return
+  }
+  hablar(texto)
 }

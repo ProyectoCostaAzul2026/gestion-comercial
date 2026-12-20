@@ -1,10 +1,11 @@
 'use client'
 
-import { useRef } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { Printer, MessageCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { enlaceWhatsApp } from '@/lib/whatsapp'
 import { toast } from '@/lib/avisos'
+import { anchoPapelGuardado, escaparHtml as e, estiloPos, guardarAnchoPapel, imprimirHtml, type AnchoPapel } from '@/lib/impresion'
 
 const METODO_LABEL: Record<string, string> = {
   efectivo: 'Efectivo', nequi: 'Nequi', daviplata: 'Daviplata',
@@ -16,6 +17,12 @@ function fmtFecha(fecha: string) {
   const [y, m, d] = fecha.split('-')
   const meses = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']
   return `${d}/${meses[parseInt(m)-1]}/${y}`
+}
+
+const EVENTO_PAPEL = 'papel-pos-cambio'
+function alCambiarPapel(cb: () => void) {
+  window.addEventListener(EVENTO_PAPEL, cb)
+  return () => window.removeEventListener(EVENTO_PAPEL, cb)
 }
 
 interface ReciboViewProps {
@@ -49,21 +56,6 @@ export function ReciboView({ venta, items, servicios, pagos, config }: ReciboVie
   const hora = venta.hora?.slice(0, 5) ?? ''
   const fecha = fmtFecha(venta.fecha)
 
-  const posCSS = `
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: 'Courier New', Courier, monospace; font-size: 11px; width: 72mm; padding: 4mm; }
-    .c { text-align: center; }
-    .b { font-weight: bold; }
-    .s { font-size: 9px; }
-    .hr { border: none; border-top: 1px dashed #000; margin: 5px 0; }
-    .row { display: flex; justify-content: space-between; align-items: baseline; margin: 1px 0; }
-    .item-name { margin-top: 4px; }
-    .item-detail { padding-left: 8px; }
-    .total { font-size: 14px; font-weight: bold; }
-    .green { color: #1a7a1a; }
-    .pie { text-align: center; font-size: 9px; margin-top: 8px; }
-  `
-
   const cartaCSS = `
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #1a1a1a; max-width: 700px; margin: 30px auto; padding: 30px; }
@@ -95,24 +87,24 @@ export function ReciboView({ venta, items, servicios, pagos, config }: ReciboVie
 
   const buildPOSContent = () => `
     <div class="c">
-      <div class="b" style="font-size:13px">${config?.nombre ?? 'Mi Negocio'}</div>
-      ${config?.regimen ? `<div class="s">${config.regimen}</div>` : ''}
-      ${config?.nit ? `<div class="s">NIT: ${config.nit}</div>` : ''}
-      ${config?.direccion ? `<div class="s">${config.direccion}</div>` : ''}
-      ${config?.ciudad ? `<div class="s">${config.ciudad}</div>` : ''}
-      ${config?.telefono ? `<div class="s">Tel: ${config.telefono}</div>` : ''}
+      <div class="b" style="font-size:13px">${e(config?.nombre ?? 'Mi Negocio')}</div>
+      ${config?.regimen ? `<div class="s">${e(config.regimen)}</div>` : ''}
+      ${config?.nit ? `<div class="s">NIT: ${e(config.nit)}</div>` : ''}
+      ${config?.direccion ? `<div class="s">${e(config.direccion)}</div>` : ''}
+      ${config?.ciudad ? `<div class="s">${e(config.ciudad)}</div>` : ''}
+      ${config?.telefono ? `<div class="s">Tel: ${e(config.telefono)}</div>` : ''}
     </div>
     <hr class="hr"/>
     <div class="c b">RECIBO DE VENTA</div>
     <div class="c" style="font-size:13px">Ticket #${String(venta.numero_ticket).padStart(4, '0')}</div>
     <div class="c s">${fecha} &nbsp; ${hora}</div>
     <hr class="hr"/>
-    <div>Cliente: <span class="b">${cliente?.nombre ?? 'Cliente General'}</span></div>
-    ${cliente?.nit_cc ? `<div class="s">CC/NIT: ${cliente.nit_cc}</div>` : ''}
-    <div class="s">Atendió: ${venta.empleado?.nombre_completo ?? '—'}</div>
+    <div>Cliente: <span class="b">${e(cliente?.nombre ?? 'Cliente General')}</span></div>
+    ${cliente?.nit_cc ? `<div class="s">CC/NIT: ${e(cliente.nit_cc)}</div>` : ''}
+    <div class="s">Atendió: ${e(venta.empleado?.nombre_completo ?? '—')}</div>
     <hr class="hr"/>
     ${items.map(i => `
-      <div class="item-name b">${i.nombre_producto}${i.precio_cantidad_desde != null ? ' (precio por cantidad)' : ''}</div>
+      <div class="item-name b">${e(i.nombre_producto)}${i.precio_cantidad_desde != null ? ' (precio por cantidad)' : ''}</div>
       <div class="row item-detail">
         <span class="s">${i.es_fraccionado ? `${i.cantidad_fraccion} und.` : `${i.cantidad} × ${fmt(i.precio_unitario)}`}</span>
         <span>${fmt(Number(i.subtotal_linea))}</span>
@@ -123,7 +115,7 @@ export function ReciboView({ venta, items, servicios, pagos, config }: ReciboVie
       <hr class="hr"/>
       ${servicios.map(s => `
         <div class="row">
-          <span>${s.nombre_servicio}</span>
+          <span>${e(s.nombre_servicio)}</span>
           <span>${fmt(Number(s.precio_aplicado))}</span>
         </div>
       `).join('')}
@@ -141,21 +133,21 @@ export function ReciboView({ venta, items, servicios, pagos, config }: ReciboVie
     ${pagos.map(p => `
       <div class="row"><span>${METODO_LABEL[p.metodo] ?? p.metodo}</span><span>${fmt(Number(p.monto))}</span></div>
     `).join('')}
-    ${venta.observaciones ? `<hr class="hr"/><div class="s">Obs: ${venta.observaciones}</div>` : ''}
-    ${config?.mensaje_pie ? `<hr class="hr"/><div class="pie">${config.mensaje_pie}</div>` : ''}
+    ${venta.observaciones ? `<hr class="hr"/><div class="s">Obs: ${e(venta.observaciones)}</div>` : ''}
+    ${config?.mensaje_pie ? `<hr class="hr"/><div class="pie">${e(config.mensaje_pie)}</div>` : ''}
   `
 
   const buildCartaContent = () => `
     <div class="header">
-      ${config?.logo_url ? `<img src="${config.logo_url}" class="logo" alt="logo"/>` : '<div></div>'}
+      ${config?.logo_url ? `<img src="${e(config.logo_url)}" class="logo" alt="logo"/>` : '<div></div>'}
       <div class="business-info">
-        <div class="business-name">${config?.nombre ?? 'Mi Negocio'}</div>
-        ${config?.regimen ? `<div style="font-size:11px;color:#64748b">${config.regimen}</div>` : ''}
-        ${config?.nit ? `<div style="font-size:11px">NIT: ${config.nit}</div>` : ''}
-        ${config?.direccion ? `<div style="font-size:11px">${config.direccion}</div>` : ''}
-        ${config?.ciudad ? `<div style="font-size:11px">${config.ciudad}</div>` : ''}
-        ${config?.telefono ? `<div style="font-size:11px">Tel: ${config.telefono}</div>` : ''}
-        ${config?.email ? `<div style="font-size:11px">${config.email}</div>` : ''}
+        <div class="business-name">${e(config?.nombre ?? 'Mi Negocio')}</div>
+        ${config?.regimen ? `<div style="font-size:11px;color:#64748b">${e(config.regimen)}</div>` : ''}
+        ${config?.nit ? `<div style="font-size:11px">NIT: ${e(config.nit)}</div>` : ''}
+        ${config?.direccion ? `<div style="font-size:11px">${e(config.direccion)}</div>` : ''}
+        ${config?.ciudad ? `<div style="font-size:11px">${e(config.ciudad)}</div>` : ''}
+        ${config?.telefono ? `<div style="font-size:11px">Tel: ${e(config.telefono)}</div>` : ''}
+        ${config?.email ? `<div style="font-size:11px">${e(config.email)}</div>` : ''}
       </div>
     </div>
     <hr class="hr"/>
@@ -163,8 +155,8 @@ export function ReciboView({ venta, items, servicios, pagos, config }: ReciboVie
     <div class="info-grid">
       <div class="info-item"><div class="info-label">Ticket</div><div style="font-size:14px;font-weight:bold">#${String(venta.numero_ticket).padStart(4,'0')}</div></div>
       <div class="info-item"><div class="info-label">Fecha</div><div>${fecha} ${hora}</div></div>
-      <div class="info-item"><div class="info-label">Cliente</div><div style="font-weight:600">${cliente?.nombre ?? 'Cliente General'}</div>${cliente?.nit_cc ? `<div style="font-size:10px;color:#64748b">CC/NIT: ${cliente.nit_cc}</div>` : ''}</div>
-      <div class="info-item"><div class="info-label">Atendió</div><div>${venta.empleado?.nombre_completo ?? '—'}</div></div>
+      <div class="info-item"><div class="info-label">Cliente</div><div style="font-weight:600">${e(cliente?.nombre ?? 'Cliente General')}</div>${cliente?.nit_cc ? `<div style="font-size:10px;color:#64748b">CC/NIT: ${e(cliente.nit_cc)}</div>` : ''}</div>
+      <div class="info-item"><div class="info-label">Atendió</div><div>${e(venta.empleado?.nombre_completo ?? '—')}</div></div>
     </div>
     <hr class="hr-light"/>
     <table>
@@ -172,7 +164,7 @@ export function ReciboView({ venta, items, servicios, pagos, config }: ReciboVie
       <tbody>
         ${items.map(i => `
           <tr>
-            <td>${i.nombre_producto}${i.precio_cantidad_desde != null ? ' <em>(precio por cantidad)</em>' : ''}</td>
+            <td>${e(i.nombre_producto)}${i.precio_cantidad_desde != null ? ' <em>(precio por cantidad)</em>' : ''}</td>
             <td>${i.es_fraccionado ? i.cantidad_fraccion : i.cantidad}</td>
             <td>${fmt(Number(i.precio_unitario))}</td>
             <td class="green">${Number(i.descuento_linea) > 0 ? `-${fmt(Number(i.descuento_linea))}` : '—'}</td>
@@ -181,7 +173,7 @@ export function ReciboView({ venta, items, servicios, pagos, config }: ReciboVie
         `).join('')}
         ${servicios.map(s => `
           <tr>
-            <td>${s.nombre_servicio} <span style="font-size:9px;color:#94a3b8">(servicio)</span></td>
+            <td>${e(s.nombre_servicio)} <span style="font-size:9px;color:#94a3b8">(servicio)</span></td>
             <td>1</td>
             <td>${fmt(Number(s.precio_aplicado))}</td>
             <td>—</td>
@@ -199,17 +191,25 @@ export function ReciboView({ venta, items, servicios, pagos, config }: ReciboVie
       <div style="font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Forma de pago</div>
       ${pagos.map(p => `<div class="pago-row"><span>${METODO_LABEL[p.metodo] ?? p.metodo}</span><span>${fmt(Number(p.monto))}</span></div>`).join('')}
     </div>
-    ${venta.observaciones ? `<div style="margin-top:12px;font-size:11px;color:#475569;background:#f8fafc;padding:8px;border-radius:4px">Obs: ${venta.observaciones}</div>` : ''}
-    <div class="footer">${config?.mensaje_pie ?? ''}</div>
+    ${venta.observaciones ? `<div style="margin-top:12px;font-size:11px;color:#475569;background:#f8fafc;padding:8px;border-radius:4px">Obs: ${e(venta.observaciones)}</div>` : ''}
+    <div class="footer">${e(config?.mensaje_pie ?? '')}</div>
   `
 
-  const handleImprimir = (formato: 'pos' | 'carta') => {
-    const ventana = window.open('', '_blank', 'width=900,height=700')
-    if (!ventana) return
-    ventana.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Recibo #${venta.numero_ticket}</title><style>${formato === 'pos' ? posCSS : cartaCSS}</style></head><body>${formato === 'pos' ? buildPOSContent() : buildCartaContent()}</body></html>`)
-    ventana.document.close()
-    ventana.focus()
-    setTimeout(() => { ventana.print(); ventana.close() }, 400)
+  const ancho = useSyncExternalStore(alCambiarPapel, anchoPapelGuardado, () => '80' as AnchoPapel)
+  const [imprimiendo, setImprimiendo] = useState(false)
+
+  const elegirAncho = (a: AnchoPapel) => {
+    guardarAnchoPapel(a)
+    window.dispatchEvent(new Event(EVENTO_PAPEL))
+  }
+
+  const handleImprimir = async (formato: 'pos' | 'carta') => {
+    setImprimiendo(true)
+    const titulo = `Recibo ${String(venta.numero_ticket).padStart(4, '0')}`
+    const estilo = formato === 'pos' ? estiloPos(ancho) : cartaCSS
+    const cuerpo = formato === 'pos' ? buildPOSContent() : buildCartaContent()
+    await imprimirHtml(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"/><title>${titulo}</title><style>${estilo}</style></head><body>${cuerpo}</body></html>`)
+    setImprimiendo(false)
   }
 
   const buildWhatsAppTexto = () => {
@@ -261,21 +261,37 @@ export function ReciboView({ venta, items, servicios, pagos, config }: ReciboVie
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap gap-3 print:hidden">
-        <Button type="button" variant="outline" className="border-brand-yellow/60 bg-transparent font-semibold text-brand-yellow hover:bg-brand-yellow/10 hover:text-brand-yellow" onClick={() => handleImprimir('pos')}>
-          <Printer className="mr-2 h-4 w-4" />POS 80mm
-        </Button>
-        <Button type="button" variant="outline" className="border-brand-yellow/60 bg-transparent font-semibold text-brand-yellow hover:bg-brand-yellow/10 hover:text-brand-yellow" onClick={() => handleImprimir('carta')}>
-          <Printer className="mr-2 h-4 w-4" />Carta A4
-        </Button>
-        <Button type="button" variant="outline" className="border-emerald-500/40 bg-transparent font-semibold text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-400" onClick={handleWhatsAppCliente}>
-          <MessageCircle className="mr-2 h-4 w-4" />WhatsApp cliente
-        </Button>
-        {config?.whatsapp_negocio && (
-          <Button type="button" variant="outline" className="border-brand-blue/40 bg-transparent font-semibold text-enlace hover:bg-brand-blue/10 hover:text-enlace" onClick={handleWhatsAppNegocio}>
-            <MessageCircle className="mr-2 h-4 w-4" />Factura electrónica
+      <div className="mb-6 space-y-3 print:hidden">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" className="h-12 flex-1 bg-accion px-5 text-base font-bold text-sobre-accion hover:bg-accion/90 sm:flex-none" disabled={imprimiendo} onClick={() => handleImprimir('pos')}>
+            <Printer className="mr-2 size-5" aria-hidden />Imprimir recibo
           </Button>
-        )}
+          <div role="group" aria-label="Ancho del papel de la impresora" className="flex rounded-xl border border-linea p-1">
+            {(['80', '58'] as const).map((a) => (
+              <button key={a} type="button" aria-pressed={ancho === a} onClick={() => elegirAncho(a)}
+                className={`min-h-10 rounded-lg px-3 text-sm font-semibold ${ancho === a ? 'bg-superficie-2 text-tinta' : 'text-suave'}`}>
+                {a} mm
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="text-xs text-tenue">
+          Imprime en la impresora POS de este equipo, con el papel de {ancho} mm (se recuerda en este equipo). En el diálogo,
+          elige la impresora térmica y quita los encabezados y pies de página del navegador.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <Button type="button" variant="outline" disabled={imprimiendo} onClick={() => handleImprimir('carta')}>
+            <Printer className="mr-2 size-4" aria-hidden />Imprimir en carta
+          </Button>
+          <Button type="button" variant="outline" className="text-entra" onClick={handleWhatsAppCliente}>
+            <MessageCircle className="mr-2 size-4" aria-hidden />WhatsApp cliente
+          </Button>
+          {config?.whatsapp_negocio && (
+            <Button type="button" variant="outline" className="text-enlace" onClick={handleWhatsAppNegocio}>
+              <MessageCircle className="mr-2 size-4" aria-hidden />Factura electrónica
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Vista previa recibo POS — papel claro centrado sobre el fondo oscuro */}

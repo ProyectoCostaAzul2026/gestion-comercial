@@ -11,6 +11,7 @@
     "specs:tipos": "tsc -p specs/tsconfig.json"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@base-ui/react": "^1.6.0",
     "@hookform/resolvers": "^5.4.0",
     "@prisma/client": "7.10.1",
@@ -25,6 +26,7 @@
     "lucide-react": "^1.21.0",
     "next": "16.5.2",
     "node-forge": "^1.4.5",
+    "nodemailer": "^10.6.8",
     "prisma": "7.10.1",
     "qrcode-generator": "^1.5.2",
     "react": "19.3.1",
@@ -43,6 +45,7 @@
     "@types/jasmine": "^4.6.6",
     "@types/node": "^20",
     "@types/node-forge": "^1.3.14",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",

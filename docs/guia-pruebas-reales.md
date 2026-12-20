@@ -18,9 +18,12 @@ que solo tú tienes o una decisión del negocio.
    negocio (paso 2).
 4. Tienda (Página web): marcar en el mapa la ubicación del local, poner las redes y confirmar que las 3 zonas de
    domicilio que ya hay tienen las distancias y los valores reales (paso 9).
-5. Tu celular: abrir la app instalada una vez, activar los avisos de pedidos y los avisos por voz (paso 3).
-6. Factura simulada: vender a "Cliente Prueba 1", tocar "Facturar" y probar la nota crédito. Ya no hay nada que
-   configurar (paso 4).
+5. Tu celular: abrir la app instalada una vez, activar los avisos de pedidos y los avisos por voz (paso 3). La voz ya
+   queda activada en ese celular: al abrir la app arranca con el primer toque en la pantalla.
+6. Factura simulada: vender a "Cliente Prueba 1", tocar "Facturar" y probar la nota crédito (paso 4). Para que llegue
+   por correo: en la cuenta de Google del negocio, activar la verificación en dos pasos y crear una contraseña de
+   aplicación (myaccount.google.com/apppasswords); pegarla en Configuración › Correo con el correo de Gmail, encender y
+   tocar "Probar". Desde la venta, el botón "Correo" la envía al correo que escribas.
 7. Meta for Developers con el Facebook del negocio: crear la app, pegar sus datos en el sistema y la URL del webhook
    en Meta (paso 5).
 8. Wompi (comercios.wompi.co, a tu nombre): crear la cuenta, pegar la llave y los secretos de pruebas en el sistema y
@@ -31,6 +34,11 @@ que solo tú tienes o una decisión del negocio.
 11. Copia semanal de la base: los secretos `COPIA_BD_URL` (lleva la contraseña de la base) y `COPIA_CLAVE` en GitHub,
     en el repositorio de la tienda. Detalle en `docs/seguridad.md` de la tienda.
 12. Decisión: si el empleado puede enviar el enlace de pago de un pedido ya aceptado (parte 4).
+13. Impresora POS: en el recibo, elegir 80 o 58 mm y tocar "Imprimir recibo". En el computador se elige la impresora
+    térmica en el diálogo; en Android con impresora Bluetooth hace falta su servicio de impresión (por ejemplo RawBT).
+14. Recepción: probar los 3 XML de prueba que te mandé el 20-dic (ver paso 10 de la parte 1).
+15. Asistente con IA (si lo quieres): cuenta en platform.claude.com, créditos (mínimo US$5), límite de gasto y llave de
+    API; pegarla en WhatsApp › Asistente › Inteligencia artificial, probar en el simulador y encender (parte 5).
 
 ## Lo que ya quedó configurado y por qué
 
@@ -48,6 +56,12 @@ que solo tú tienes o una decisión del negocio.
   sin conectar a propósito: sin Google ni correo propio, el registro le fallaría a quien lo intente.
 - Integraciones desde el sistema: WhatsApp, factura, pagos y cuentas se configuran en Configuración y no en Vercel,
   para que puedas cambiarlos sin depender de nadie. Lo de dinero y conexiones pide la verificación en dos pasos.
+- Correo de las facturas (20-dic): construido. Sale por Gmail con una contraseña de aplicación, que es gratis y no
+  necesita dominio; la contraseña queda cifrada. Cada factura aceptada se envía sola al correo del cliente con su PDF y
+  su XML, y queda anotado a quién salió. Falta solo tu contraseña de aplicación, porque es de tu cuenta de Google.
+- Asistente de WhatsApp (20-dic): con las reglas manda el enlace de la búsqueda y de cada producto con vista previa
+  (foto, nombre y precio), recomienda hasta 4 parecidos del mismo grupo y familia, y si no encuentra lo exacto busca
+  con la palabra principal. Haiku está construido y apagado: falta tu llave de Anthropic.
 - Detenido a propósito: el envío real de facturas, que necesita el certificado (parte 2), y el pago en línea, que
   necesita tus llaves de Wompi. No se encienden solos.
 
@@ -66,6 +80,7 @@ dinero) y cancela los pedidos web de prueba. Las facturas simuladas se borran co
 | Avisos por voz | Listos (se activan en cada celular) | Todos | Gratis |
 | Avisos al celular de pedidos web | Listos; nadie suscrito | Administrador | Gratis |
 | Factura electrónica simulada | Lista: emisor, numeración de prueba y Cliente Prueba 1 configurados | Vendedor factura; administrador configura | Gratis |
+| Factura por correo | Construida; falta la contraseña de aplicación de Gmail | Sale sola al cliente; reenvío desde la venta | Gratis |
 | Factura electrónica real (DIAN) | Construida y apagada | Igual | Certificado digital |
 | Asistente de WhatsApp | Simulador listo; sin conexión con Meta | Administrador configura | Gratis para probar |
 | Bandeja de WhatsApp | Lista; sin conversaciones | Todos atienden | Gratis para probar |
@@ -74,7 +89,7 @@ dinero) y cancela los pedidos web de prueba. Las facturas simuladas se borran co
 | QR fijo Nequi o DaviPlata | Sin QR cargados | Vendedor cobra; administrador sube el QR | Gratis |
 | Cuentas de clientes y pago al enviar | Proyecto de cuentas creado; falta Google o correo y conectarlo | Cliente de la tienda | Gratis para probar |
 | Tienda abierta al público | Cerrada (solo trabajadores) | Clientes | Ver parte 2 |
-| Asistente de WhatsApp con inteligencia artificial (Claude Haiku 5.5) | Opción sin construir (parte 5) | Clientes por WhatsApp; administrador configura | Desde US$5 de crédito |
+| Asistente de WhatsApp con inteligencia artificial (Claude Haiku 5.5) | Construido y apagado; falta la llave (parte 5) | Clientes por WhatsApp; administrador configura | Desde US$5 de crédito |
 
 ## Parte 1. Gratis, solo con configuración (en este orden)
 
@@ -231,6 +246,18 @@ Pasos que siguen (en el panel de Supabase, proyecto costa-azul-cuentas):
 Todo en el sistema, sin costo: ubicación del local (Página web, para calcular el domicilio por distancia), zonas y
 valores reales de domicilio, fotos propias en lugar de las de otras tiendas, horario y redes.
 
+### 10. Recepción con factura electrónica del proveedor (XML de prueba)
+
+Los 3 XML de prueba que te mandé el 20-dic son facturas de prueba (sin validez fiscal): Importadora Superior (5 productos
+que el sistema reconoce por la referencia del proveedor, uno por el nombre y uno con descuento), Puerta Macías dentro de
+un AttachedDocument como llegan por correo (IVA 0 y 19 %, uno nuevo) y un proveedor que no existe (productos por el
+código del sistema y por el nombre, uno nuevo).
+
+Pasos: Recepción › Importar factura › subir el XML. La lectura y el emparejamiento no guardan nada: revisa proveedor,
+renglones, costos y los productos nuevos. "Importar" sí crea la recepción y la cuenta por pagar al proveedor: si lo
+haces, escribe PRUEBA SISTEMA en las notas, no cuentes los renglones (eso suma existencias reales) y avísame para
+borrarla. Al aprobar precios, deja los precios actuales: los costos de los XML son los mismos de hoy.
+
 ## Parte 2. Lo que cuesta
 
 | Qué | Para qué | Costo aproximado (2026) |
@@ -289,8 +316,10 @@ que solo el administrador lo envíe, se cambia en un momento.
 
 ## Parte 5. Asistente de WhatsApp con inteligencia artificial (Claude Haiku 5.5)
 
-Estado: opción estudiada el 19-dic-2026, todavía sin construir. Precios tomados ese día de la página oficial de precios
-de Anthropic (platform.claude.com/docs/en/about-claude/pricing).
+Estado: construido el 20-dic-2026 y apagado (falta la llave). Precios tomados el 19-dic de la página oficial de precios
+de Anthropic (platform.claude.com/docs/en/about-claude/pricing). Se configura en WhatsApp › Asistente › Inteligencia
+artificial: llave, presupuesto mensual y encendido, todo con la verificación en dos pasos. El simulador de esa página la
+prueba con la llave guardada aunque esté apagada para los clientes (gasta del mismo presupuesto).
 
 ### Qué cambia frente al asistente de hoy
 
