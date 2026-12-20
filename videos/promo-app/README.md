@@ -44,14 +44,21 @@ Las grabaciones, la música, los efectos, las fotos y el video final no se suben
 
 ## Tutorial para el equipo: completar un producto
 
-Composición `TutorialProducto` (1920x1080, unos 15 minutos y medio). El guion está en `src/tutorial/pasos.ts` (título, reglas,
-ejemplo y si es solo del administrador) y la composición en `src/tutorial/TutorialProducto.tsx`: cada paso muestra la
-captura en un celular con el campo marcado. La duración de cada paso sale de lo que hay que leer.
+Composición `TutorialProducto` (1920x1080, unos 17 minutos, narrado). El guion está en `src/tutorial/pasos.ts`: título,
+puntos en pantalla, ejemplo, si es solo del administrador y la narración (`voz`: una frase para el título, una por punto
+y una para el ejemplo). La composición, en `src/tutorial/TutorialProducto.tsx`, muestra la captura en un celular con el
+campo marcado; cada tramo dura lo que dura su voz y cada punto aparece cuando la voz empieza a decirlo.
 
 1. Servidor de demostración con dos productos más (un cable por metro y un tornillo con peso):
    `node demo/servidor-tutorial.js`. La app compilada contra ese servidor en el puerto 3000, como arriba.
 2. Capturas: `node demo/capturar-tutorial.js public/tutorial` (o solo algunas: `... public/tutorial nombre,fraccion`).
-   Deja los PNG y `capturas.json` con la marca de cada campo; no se suben al repositorio.
-3. Render: `npx remotion render TutorialProducto out/tutorial-productos.mp4 --concurrency=4 --codec=h264 --crf=24` (unos
-   20 minutos con 4 núcleos). Las capturas de los campos se toman en el modo revisión (`editar?revisar=1`), que es como
-   el equipo recorre cada producto: aviso de lo que falta arriba y el botón «Revisado» al final.
+   Deja los PNG y `capturas.json` con la marca de cada campo; no se suben al repositorio. Los campos se capturan en el
+   modo revisión (`editar?revisar=1`), que es como el equipo recorre cada producto.
+3. Voz, gratis y sin conexión, con [Piper](https://github.com/OHF-Voice/piper1-gpl) y la voz `es_MX-claude-high` de
+   `rhasspy/piper-voices` (Hugging Face, datos con licencia Apache 2.0). Una vez: `python3 -m venv voz && voz/bin/pip install piper-tts` y descargar
+   `es_MX-claude-high.onnx` y su `.onnx.json` (fuera del repositorio). Luego:
+   `PIPER_PY=voz/bin/python PIPER_MODELO=/ruta/es_MX-claude-high.onnx node demo/narrar.mjs`. Deja un WAV por frase en
+   `public/tutorial/voz` y `duraciones.json`; solo vuelve a sintetizar las frases que cambiaron. La narración se escribe
+   como se dice: tildes, números difíciles en palabras y siglas deletreadas.
+4. Render: `npx remotion render TutorialProducto out/tutorial-productos.mp4 --concurrency=4 --codec=h264 --crf=24
+   --audio-codec=aac` (unos 25 minutos con 4 núcleos).

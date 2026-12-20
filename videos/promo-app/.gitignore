@@ -21,3 +21,6 @@ demo/subidas
 
 # Capturas del tutorial (se regeneran con demo/capturar-tutorial.js)
 public/tutorial
+
+# Entorno de Piper para la narración del tutorial (ver README)
+voz/
