@@ -11,7 +11,7 @@
 --
 -- Requiere factura_electronica_emision, bandeja_whatsapp e integraciones_configurables.
 --
--- Estado: preparado; se aplica en la base real con el sí de Luis.
+-- Aplicada en la base real el 20-dic-2026 con el sí de Luis (migración correo_y_asistente_ia).
 --
 -- Deshacer: ver el final.
 

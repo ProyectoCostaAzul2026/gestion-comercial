@@ -1896,7 +1896,8 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
 
 
 43. **Correo de las facturas y asistente con inteligencia artificial** (migración `correo_y_asistente_ia`, SQL en
-    `sql/correo_y_asistente_ia.sql`, prueba en `sql/pruebas_web/20_correo_y_asistente_ia.sql`, 32 casos):
+    `sql/correo_y_asistente_ia.sql`, prueba en `sql/pruebas_web/20_correo_y_asistente_ia.sql`, 32 casos; aplicada el 20-dic
+    con el sí de Luis):
     - `correo_config` (un registro): `activo`, `servidor` (por defecto `smtp.gmail.com`), `puerto` (465 o 587),
       `usuario`, `remitente_nombre`, `responder_a`, `enviar_facturas`, `actualizado_en/por`. La lee el administrador; la
       cambia el administrador con sesión `aal2`; un trigger pone minúsculas y el autor. La contraseña (de aplicación de
