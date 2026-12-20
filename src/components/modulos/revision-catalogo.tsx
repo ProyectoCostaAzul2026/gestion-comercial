@@ -146,8 +146,8 @@ export function RevisionCatalogo({ productos, categorias, personas }: {
       <div className="grid gap-2 sm:grid-cols-[1fr_15rem]">
         <div className="relative min-w-0">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-tenue" aria-hidden />
-          <Input value={texto} onChange={e => { setTexto(e.target.value); setMostrar(POR_PAGINA) }} placeholder="Nombre, código, marca o medida"
-            aria-label="Buscar" className="h-11 border-linea bg-superficie-2 pr-10 pl-9 text-[16px] text-tinta placeholder:text-tenue" />
+          <Input value={texto} onChange={e => { setTexto(e.target.value); setMostrar(POR_PAGINA) }} placeholder="Nombre, código o medida"
+            aria-label="Buscar por nombre, código, marca o medida" className="h-11 border-linea bg-superficie-2 pr-10 pl-9 text-[16px] text-tinta placeholder:text-tenue" />
           {texto && <button type="button" onClick={() => { setTexto(''); setMostrar(POR_PAGINA) }} aria-label="Limpiar búsqueda"
             className="absolute inset-y-0 right-0 grid w-11 place-items-center text-suave"><X className="size-4" /></button>}
         </div>

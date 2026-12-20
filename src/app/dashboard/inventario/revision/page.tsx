@@ -31,7 +31,7 @@ export default async function RevisionCatalogoPage() {
     <div className="space-y-4">
       <EncabezadoPagina
         titulo="Revisión del catálogo"
-        subtitulo="Cuándo se revisó cada producto por última vez"
+        subtitulo="Última revisión por producto"
         atras="/dashboard/inventario"
       />
       {error ? (
