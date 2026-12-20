@@ -172,6 +172,23 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
     ],
   },
   {
+    id: 'revision-catalogo',
+    categoria: 'Inventario',
+    titulo: 'Revisión del catálogo: cuándo se revisó cada producto',
+    soloAdmin: false,
+    secciones: [
+      {
+        pasos: [
+          'Cada producto guarda la fecha de su última revisión y quién la hizo. Se ve en el detalle del producto, en el bloque "Estado": Revisado hoy, Últimos 7 días, Últimos 30 días, Últimos 3 meses, Más de 3 meses o Sin revisar.',
+          'Toca "Revisar" (en el detalle, en la página del grupo o en la lista de revisión): se abren todos los datos del producto. Arriba dice lo que le falta.',
+          'Recorre cada sección, compara con el producto real y corrige. El botón "Revisado" está al final del formulario: guarda los cambios y deja el producto al día con la fecha de hoy y tu nombre. Si aún le falta algo, la app lo dice antes de marcarlo.',
+          'Editar el producto sin entrar por "Revisar", las ventas, el grupo y los conteos no cambian la fecha de revisión.',
+          'En Inventario › "Revisión del catálogo" están todos los productos por tiempo: filtra Sin revisar, Revisado hoy, Últimos 7 días, Últimos 30 días, Últimos 3 meses o Más de 3 meses; ordena por los más antiguos o los más recientes; y filtra por categoría o por quién revisó. Empieza por "Sin revisar".',
+        ],
+      },
+    ],
+  },
+  {
     id: 'productos-por-completar',
     categoria: 'Inventario',
     titulo: 'Productos de alta rápida por completar',

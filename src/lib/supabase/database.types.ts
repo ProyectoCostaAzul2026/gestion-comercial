@@ -2471,6 +2471,8 @@ export type Database = {
           precio_venta: number
           prioridad: number
           remanente_fraccion: number
+          revisado_en: string | null
+          revisado_por: string | null
           stock_actual: number
           stock_almacen: number
           stock_bodega: number
@@ -2513,6 +2515,8 @@ export type Database = {
           precio_venta: number
           prioridad?: number
           remanente_fraccion?: number
+          revisado_en?: string | null
+          revisado_por?: string | null
           stock_actual?: number
           stock_almacen?: number
           stock_bodega?: number
@@ -2555,6 +2559,8 @@ export type Database = {
           precio_venta?: number
           prioridad?: number
           remanente_fraccion?: number
+          revisado_en?: string | null
+          revisado_por?: string | null
           stock_actual?: number
           stock_almacen?: number
           stock_bodega?: number
@@ -2581,6 +2587,13 @@ export type Database = {
             columns: ["familia_id"]
             isOneToOne: false
             referencedRelation: "producto_familias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productos_revisado_por_fkey"
+            columns: ["revisado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -4380,6 +4393,10 @@ export type Database = {
       marcar_tarea: {
         Args: { p_hecha: boolean; p_nota?: string; p_tarea_id: string }
         Returns: undefined
+      }
+      marcar_productos_revisados: {
+        Args: { p_ids: string[] }
+        Returns: number
       }
       mover_productos: {
         Args: {

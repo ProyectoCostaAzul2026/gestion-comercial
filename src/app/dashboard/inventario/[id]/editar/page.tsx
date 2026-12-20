@@ -8,7 +8,7 @@ export default async function EditarProductoPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ volver?: string; origen?: string; activar?: string }>
+  searchParams: Promise<{ volver?: string; origen?: string; activar?: string; revisar?: string }>
 }) {
   const { id } = await params
   const sp = await searchParams
@@ -16,8 +16,12 @@ export default async function EditarProductoPage({
     ? `/dashboard/inventario/${sp.origen}/familia`
     : sp.volver === 'por-completar'
       ? '/dashboard/inventario/por-completar'
-      : `/dashboard/inventario/${id}`
+      : sp.volver === 'revision'
+        ? '/dashboard/inventario/revision'
+        : `/dashboard/inventario/${id}`
   const forzarActivacion = sp.activar === '1'
+  // Revisión del catálogo: el mismo formulario, con el botón «Revisado» al final
+  const revision = sp.revisar === '1'
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
@@ -52,7 +56,7 @@ producto_proveedores ( id, proveedor_id, precio_costo, referencia_proveedor, not
         <div className="flex items-center gap-3">
           <BotonAtras href={rutaVolver} />
           <div>
-            <h1 className="text-xl font-bold text-tinta">Editar producto</h1>
+            <h1 className="text-xl font-bold text-tinta">{revision ? 'Revisar producto' : 'Editar producto'}</h1>
             <p className="text-xs text-steel-300">{producto.nombre}</p>
           </div>
         </div>
@@ -72,6 +76,7 @@ producto_proveedores ( id, proveedor_id, precio_costo, referencia_proveedor, not
           rol={(profile?.rol as 'empleado' | 'administrador') ?? 'empleado'}
           rutaVolver={rutaVolver}
           forzarActivacion={forzarActivacion}
+          revision={revision}
           preciosCantidad={(tramos ?? []).map(t => ({ cantidad_minima: t.cantidad_minima, precio_unitario: Number(t.precio_unitario) }))}
         />
       </div>

@@ -5,6 +5,8 @@ import { CampoImagen } from '@/components/ui/campo-imagen'
 import { imagenVisible, valorImagen, type ValorImagen } from '@/lib/imagenes'
 import { useState, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { marcarRevisados } from '@/lib/supabase/marcar-revisados'
+import { faltantesRevision } from '@/lib/revision'
 import { calcularPrecioVentaSugerido, calcularMargenCalculado } from '@/lib/precio-utils'
 import { margenResultante, redondearPrecio } from '@/lib/escala-precios'
 import { erroresTramos, ordenarTramos, type TramoPrecio } from '@/lib/precios-cantidad'
@@ -24,7 +26,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { Plus, Trash2, ArrowLeftRight, AlertTriangle } from 'lucide-react'
+import { Plus, Trash2, ArrowLeftRight, AlertTriangle, CheckCheck } from 'lucide-react'
 import { toast } from '@/lib/avisos'
 import { useRouter } from 'next/navigation'
 import { useNavegacion } from '@/lib/navegacion'
@@ -151,6 +153,11 @@ interface ProductoFormProps {
    * la categoría quedan fijos (vienen en nuevoInicial) y solo se escriben la medida, los precios, el stock y lo demás.
    */
   contexto?: { categoria: string; familia: string; caracteristica: string; marca: string }
+  /**
+   * Revisión del catálogo: el botón «Revisado» va al final del formulario (no fijo abajo), así hay que recorrer todas
+   * las secciones para llegar a él. Al tocarlo guarda y deja el producto revisado hoy a nombre de quien lo toca.
+   */
+  revision?: boolean
 }
 
 export interface NuevoInicial {
@@ -269,7 +276,7 @@ function estadoInicial(producto: ProductoExistente | undefined, margenDefault = 
 // Separa el nombre base de la familia y la característica en el nombre de cada producto ("Codo - PVC Presion").
 export const SEPARADOR_FAMILIA = ' - '
 
-export function ProductoForm({ categorias, proveedores, unidades, empleadoId, rol, producto, onSuccess, isSheet, margenDefault = 40, rutaVolver = '/dashboard/inventario', forzarActivacion = false, preciosCantidad = [], nuevoInicial, alCrear, contexto }: ProductoFormProps) {
+export function ProductoForm({ categorias, proveedores, unidades, empleadoId, rol, producto, onSuccess, isSheet, margenDefault = 40, rutaVolver = '/dashboard/inventario', forzarActivacion = false, preciosCantidad = [], nuevoInicial, alCrear, contexto, revision = false }: ProductoFormProps) {
   const esEdicion = !!producto
   // Producto nuevo creado desde una categoría, familia y grupo del inventario: nombre, marca y categoría fijos
   const fijo = !esEdicion && !!contexto
@@ -297,6 +304,14 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isDesactivando, setIsDesactivando] = useState(false)
   const [form, setForm] = useState<ProductoFormState>(estadoInicial(producto, margenDefault, proveedores, nuevoInicial))
+  // Lo que le falta al producto, con lo que hay escrito ahora (solo se muestra en la revisión)
+  const faltantes = revision ? faltantesRevision({
+    imagen_url: form.imagen_url, nombre: form.nombre, marca: form.marca, medida: form.medida, unidad: form.unidad_medida_select,
+    categoria_id: form.categoria_id, ubicacion: form.ubicacion, descripcion: form.descripcion,
+    proveedores: form.proveedores, precio_venta: form.precio_venta, stock_minimo: form.stock_minimo,
+    vender_por_fraccion: form.vender_por_fraccion, medida_venta: form.medida_venta,
+    cantidad_total_unidad: form.cantidad_total_unidad, precio_por_unidad_medida: form.precio_por_unidad_medida,
+  }) : []
   // Foto subida y enlace por aparte; al guardar va la que se muestra (la subida tiene prioridad)
   const [imagen, setImagen] = useState<ValorImagen>(() =>
     producto ? valorImagen(producto.imagen_url, producto.imagen_subida, producto.imagen_enlace) : valorImagen(nuevoInicial?.imagenUrl))
@@ -480,6 +495,15 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!validate()) return
+    if (revision && faltantes.length > 0) {
+      const seguir = await confirmar({
+        titulo: `Le ${faltantes.length === 1 ? 'falta un dato' : `faltan ${faltantes.length} datos`}`,
+        mensaje: 'Lo ideal es completarlo antes de darlo por revisado. ¿Lo marcas como revisado de todas formas?',
+        detalle: faltantes.map(f => ({ etiqueta: 'Falta', valor: f })),
+        textoConfirmar: 'Sí, revisado',
+      })
+      if (!seguir) return
+    }
     setIsSubmitting(true)
     try {
       const precioCostoBase = Math.min(...form.proveedores.map((p) => p.precio_costo))
@@ -570,7 +594,13 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
           return
         }
 
-        toast.success('Producto actualizado')
+        if (revision) {
+          const errorRevision = await marcarRevisados(supabase, [producto.id])
+          if (errorRevision) toast.error('Se guardó, pero no quedó marcado como revisado', { description: errorRevision })
+          else toast.success('Producto revisado', { description: 'Quedó al día con la fecha de hoy y tu nombre.' })
+        } else {
+          toast.success('Producto actualizado')
+        }
         volver(rutaVolver, { refrescar: true })
         onSuccess?.()
       } else {
@@ -632,6 +662,21 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      {revision && (
+        <div className="space-y-2 rounded-[14px] bg-[color-mix(in_oklab,var(--enlace)_12%,transparent)] px-4 py-3 text-[15px] text-tinta">
+          <p className="font-semibold">Revisión del producto</p>
+          <p className="text-suave">
+            Recorre cada sección de arriba abajo, compara con el producto real y corrige lo que haga falta. Al final está el
+            botón «Revisado»: guarda los cambios y deja el producto al día.
+          </p>
+          {faltantes.length > 0 && (
+            <p className="flex gap-2 text-aviso">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span>Falta: {faltantes.join(', ')}.</span>
+            </p>
+          )}
+        </div>
+      )}
       {fijo && contexto && (
         <div className="rounded-[14px] bg-[color-mix(in_oklab,var(--enlace)_12%,transparent)] px-4 py-3 text-[15px] text-suave">
           Se creará en <span className="font-semibold text-tinta">{contexto.categoria}</span> › familia{' '}
@@ -1231,13 +1276,36 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
         )}
       </div>
 
+      {revision ? (
+        // En la revisión el botón no flota: se llega a él después de pasar por todas las secciones
+        <section className="space-y-3 rounded-2xl bg-superficie p-4">
+          <h3 className="text-lg font-bold text-tinta">Terminar la revisión</h3>
+          {faltantes.length > 0 ? (
+            <p className="flex gap-2 text-[15px] text-aviso">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span>Aún falta: {faltantes.join(', ')}. Complétalo arriba si puedes.</span>
+            </p>
+          ) : (
+            <p className="flex gap-2 text-[15px] text-entra">
+              <CheckCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span>Tiene todos los datos. Si todo coincide con el producto real, toca «Revisado».</span>
+            </p>
+          )}
+          <Button type="submit" disabled={isSubmitting} className="h-14 w-full rounded-xl bg-accion text-lg font-bold text-sobre-accion hover:bg-accion hover:brightness-105">
+            <CheckCheck className="mr-2 size-5" aria-hidden />
+            {isSubmitting ? 'Guardando...' : 'Revisado'}
+          </Button>
+          <p className="text-sm text-suave">Guarda lo que cambiaste y deja el producto revisado hoy, a tu nombre.</p>
+        </section>
+      ) : (
       <div className="sticky bottom-[var(--abajo-nav,0px)] z-10 -mx-4 bg-gradient-to-t from-fondo via-fondo/95 to-transparent px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-5 lg:static lg:mx-0 lg:bg-none lg:p-0">
 <Button type="submit" disabled={isSubmitting} className="h-14 w-full rounded-xl bg-accion text-lg font-bold text-sobre-accion hover:bg-accion hover:brightness-105">
         {isSubmitting ? 'Guardando...' : esEdicion ? 'Guardar cambios' : 'Crear producto'}
       </Button>
 </div>
+      )}
 
-      {esEdicion && esAdmin(rol) && (
+      {esEdicion && esAdmin(rol) && !revision && (
         <button
           type="button"
           disabled={isDesactivando}

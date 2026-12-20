@@ -18,3 +18,6 @@ public/grabaciones
 public/fotos
 public/sfx
 demo/subidas
+
+# Capturas del tutorial (se regeneran con demo/capturar-tutorial.js)
+public/tutorial
