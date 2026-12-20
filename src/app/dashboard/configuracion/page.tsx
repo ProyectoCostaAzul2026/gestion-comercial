@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { BadgePercent, ChevronDown, ChevronRight, CreditCard, Globe, MessageCircle, ReceiptText, Ruler, Settings2, Store, Tags, Users, Wrench, type LucideIcon } from 'lucide-react'
+import { BadgePercent, ChevronDown, ChevronRight, CreditCard, Globe, Mail, MessageCircle, ReceiptText, Ruler, Settings2, Store, Tags, Users, Wrench, type LucideIcon } from 'lucide-react'
 import { CabeceraAjustes } from '@/components/ui/cabecera-ajustes'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
@@ -16,6 +16,7 @@ const conexiones = [
   { titulo: 'Cuentas de clientes', detalle: 'Ingreso a la tienda y pedidos', ruta: 'configuracion/cuentas-clientes', icono: Users },
   { titulo: 'Pago en línea', detalle: 'Wompi y cobros con QR', ruta: 'configuracion/pagos-en-linea', icono: CreditCard },
   { titulo: 'Factura electrónica', detalle: 'Numeración, DIAN y Siigo', ruta: 'configuracion/factura-electronica', icono: ReceiptText },
+  { titulo: 'Correo del sistema', detalle: 'Facturas al correo del cliente', ruta: 'configuracion/correo', icono: Mail },
 ]
 
 function Opcion({ icono: Icono, titulo, detalle }: { icono: LucideIcon; titulo: string; detalle: string }) {

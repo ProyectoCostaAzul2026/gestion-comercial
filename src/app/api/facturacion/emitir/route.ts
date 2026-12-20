@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { clienteServicio } from '@/lib/avisos/enviar'
 import { disponibilidad, leerConfigYSecretos, procesarFactura } from '@/lib/facturacion/servidor'
 import type { Conector } from '@/lib/facturacion/motor'
+import { enviarFacturaPorCorreo, leerCorreo } from '@/lib/correo/servidor'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -80,5 +81,13 @@ export async function POST(req: Request) {
   }
 
   const resultado = await procesarFactura(servicio, id)
+  // Aceptada: sale sola por correo si el correo del sistema está encendido y el cliente tiene correo
+  if (resultado.estado === 'aceptada') {
+    const correo = await leerCorreo(servicio).catch(() => null)
+    if (correo?.listo?.config.enviar_facturas) {
+      const envio = await enviarFacturaPorCorreo(servicio, id).catch(() => null)
+      if (envio) resultado.mensajes = [...resultado.mensajes, envio.ok ? `${envio.mensaje}.` : `No salió por correo: ${envio.mensaje}`]
+    }
+  }
   return NextResponse.json({ id, ...resultado })
 }

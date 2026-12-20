@@ -5,13 +5,13 @@
 // conversaciones reales se atienden en la bandeja (/dashboard/whatsapp).
 
 import { useMemo, useRef, useState } from 'react'
-import { CircleAlert, List, MapPin, RotateCcw, Send } from 'lucide-react'
+import { CircleAlert, List, MapPin, RotateCcw, Send, Sparkles } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/lib/avisos'
-import { buscarCatalogo, negocioAsistente } from '@/lib/asistente/catalogo'
-import { CONFIG_POR_DEFECTO, estadoInicial, responder, type Accion, type ConfigAsistente, type ContextoAsistente, type Entrada, type EstadoConversacion, type Salida } from '@/lib/asistente/motor'
+import { buscarCatalogo, negocioAsistente, similaresCatalogo } from '@/lib/asistente/catalogo'
+import { CONFIG_POR_DEFECTO, estadoInicial, responder, type Accion, type ConfigAsistente, type ConsultaIA, type ContextoAsistente, type Entrada, type EstadoConversacion, type ResultadoIA, type Salida } from '@/lib/asistente/motor'
 
 type Burbuja =
   | { de: 'cliente'; texto: string }
@@ -27,13 +27,29 @@ function describirAccion(a: Accion, horas: number): string {
   }
 }
 
-export function AsistenteSimulador({ web, falta, config = CONFIG_POR_DEFECTO }: { web: string | null; falta: string[]; config?: ConfigAsistente }) {
+/** Texto con los enlaces que se pueden tocar (en WhatsApp salen con su vista previa) */
+function ConEnlaces({ texto }: { texto: string }) {
+  const partes = texto.split(/(https?:\/\/[^\s]+)/g)
+  return <>{partes.map((p, i) => /^https?:\/\//.test(p)
+    ? <a key={i} href={p} target="_blank" rel="noopener noreferrer" className="text-enlace underline underline-offset-2">{p}</a>
+    : p)}</>
+}
+
+/** La IA se prueba en el servidor (la llave nunca llega al navegador) */
+async function iaDelServidor(c: ConsultaIA): Promise<ResultadoIA | null> {
+  const r = await fetch('/api/whatsapp/ia-simulador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) })
+  const res = (await r.json().catch(() => ({}))) as { estado?: string; resultado?: ResultadoIA }
+  return res.estado === 'ok' && res.resultado ? res.resultado : null
+}
+
+export function AsistenteSimulador({ web, falta, config = CONFIG_POR_DEFECTO, iaDisponible = false }: { web: string | null; falta: string[]; config?: ConfigAsistente; iaDisponible?: boolean }) {
   const supabase = useMemo(() => createClient(), [])
   const [estado, setEstado] = useState<EstadoConversacion>(estadoInicial())
   const [burbujas, setBurbujas] = useState<Burbuja[]>([])
   const [texto, setTexto] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [listaAbierta, setListaAbierta] = useState<number | null>(null)
+  const [conIA, setConIA] = useState(iaDisponible)
   const negocio = useRef<ContextoAsistente['negocio'] | null>(null)
   const fondo = useRef<HTMLDivElement>(null)
 
@@ -49,6 +65,8 @@ export function AsistenteSimulador({ web, falta, config = CONFIG_POR_DEFECTO }: 
         config,
         ahora: new Date(),
         buscar: (t) => buscarCatalogo(supabase, t),
+        similares: (p) => similaresCatalogo(supabase, p),
+        ia: conIA ? iaDelServidor : undefined,
         estadoPedido: async (codigo) => {
           const { data } = await supabase.from('pedidos_web').select('estado, tipo, total').eq('codigo', codigo).maybeSingle()
           return data ? { estado: String(data.estado), tipo: String(data.tipo), total: Number(data.total) } : null
@@ -70,7 +88,8 @@ export function AsistenteSimulador({ web, falta, config = CONFIG_POR_DEFECTO }: 
     }
   }
 
-  function reiniciar() {
+  function reiniciar(ia = conIA) {
+    setConIA(ia)
     setEstado(estadoInicial())
     setBurbujas([])
     setListaAbierta(null)
@@ -92,7 +111,15 @@ export function AsistenteSimulador({ web, falta, config = CONFIG_POR_DEFECTO }: 
       <section className="overflow-hidden rounded-2xl border border-linea bg-superficie">
         <div className="flex items-center justify-between gap-2 border-b border-linea px-4 py-2">
           <p className="font-semibold text-tinta">Simulador</p>
-          <Button variant="outline" className="h-11" disabled={ocupado} onClick={reiniciar}><RotateCcw className="size-4" aria-hidden /> Reiniciar</Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {iaDisponible && (
+              <label className="flex min-h-11 items-center gap-2 text-sm text-tinta" title="Cambiarlo reinicia la conversación">
+                <input type="checkbox" checked={conIA} disabled={ocupado} onChange={(e) => reiniciar(e.target.checked)} />
+                <Sparkles className="size-4 text-enlace" aria-hidden /> Con IA (gasta del presupuesto)
+              </label>
+            )}
+            <Button variant="outline" className="h-11" disabled={ocupado} onClick={() => reiniciar()}><RotateCcw className="size-4" aria-hidden /> Reiniciar</Button>
+          </div>
         </div>
         <div className="max-h-[60vh] min-h-72 space-y-2 overflow-y-auto bg-fondo p-3" aria-live="polite">
           {burbujas.length === 0 && (
@@ -111,7 +138,7 @@ export function AsistenteSimulador({ web, falta, config = CONFIG_POR_DEFECTO }: 
             const s = b.salida
             return (
               <div key={i} className="max-w-[85%] space-y-1">
-                <div className="rounded-2xl rounded-bl-sm bg-superficie px-3 py-2 text-sm text-tinta whitespace-pre-wrap shadow-sm">{s.texto}</div>
+                <div className="rounded-2xl rounded-bl-sm bg-superficie px-3 py-2 text-sm text-tinta whitespace-pre-wrap shadow-sm"><ConEnlaces texto={s.texto} /></div>
                 {s.tipo === 'botones' && (
                   <div className="flex flex-wrap gap-1">
                     {s.botones.map((x) => (

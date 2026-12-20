@@ -36,7 +36,7 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
           'QR de Wompi: muestra un código por el total exacto. El cliente lo escanea y paga con Nequi, Bancolombia, PSE, tarjeta o DaviPlata. La venta se da por pagada sola cuando Wompi lo confirma; no hay que revisar nada.',
           'QR fijo del negocio (Nequi o DaviPlata): el cliente escanea el QR del negocio y escribe el valor. Revisa en la app del negocio que el dinero llegó y toca «Recibido»: la confirmación queda a tu nombre.',
           'Nunca des un pago por recibido por un pantallazo o un mensaje del cliente: pueden ser falsos.',
-          'Con «Activar avisos por voz» el celular dice en voz alta cada pago confirmado. Hay que activarlo una vez cada vez que se abre la app.',
+          'Con «Activar avisos por voz» el celular dice en voz alta cada pago confirmado. Queda activado en ese celular: al abrir la app, la voz arranca con el primer toque en la pantalla (el navegador no deja hablar antes). Se apaga con el mismo botón.',
           'Después del pago, registra la venta sin cambiar el total ni el medio: el cobro queda unido a la venta.',
         ],
       },

@@ -25,6 +25,11 @@ export interface ProductoAsistente {
   cantidad_minima_venta: number | null
   precios_cantidad: { desde: number; precio: number }[] | null
   promociones: { precio: number; desde: string | null; hasta: string | null }[] | null
+  /** Para el enlace a la página del producto en la tienda y para buscar parecidos */
+  grupo_slug?: string | null
+  medida_slug?: string | null
+  familia_id?: string | null
+  caracteristica?: string | null
 }
 
 export interface LineaCarrito {
@@ -50,6 +55,8 @@ export interface EstadoConversacion {
   nombre: string | null
   /** Hasta cuándo atiende una persona (ISO) */
   humanoHasta: string | null
+  /** Versión del texto de autorización que aceptó (la de la IA menciona al proveedor) */
+  versionAutorizacion?: string | null
 }
 
 export type Entrada =
@@ -58,7 +65,7 @@ export type Entrada =
   | { tipo: 'ubicacion'; lat: number; lng: number }
 
 export type Salida =
-  | { tipo: 'texto'; texto: string }
+  | { tipo: 'texto'; texto: string; vistaPrevia?: boolean }
   | { tipo: 'botones'; texto: string; botones: { id: string; titulo: string }[] }
   | { tipo: 'lista'; texto: string; boton: string; filas: { id: string; titulo: string; descripcion?: string }[] }
 
@@ -89,6 +96,26 @@ export interface ContextoAsistente {
   ahora: Date
   /** Configuración del administrador (tabla asistente_config); sin ella, los valores por defecto */
   config?: ConfigAsistente
+  /** Productos parecidos (otras medidas del grupo, luego de la familia), del catálogo público */
+  similares?: (p: ProductoAsistente) => Promise<ProductoAsistente[]>
+  /**
+   * Inteligencia artificial (Claude Haiku 5.5): interpreta el texto libre del cliente. Solo se usa con quien aceptó la
+   * autorización que la menciona. null si no responde (sin presupuesto, error, rechazo): siguen las reglas.
+   */
+  ia?: (c: ConsultaIA) => Promise<ResultadoIA | null>
+}
+
+export interface ConsultaIA {
+  texto: string
+  /** Lo que lleva en el pedido (solo nombres) y lo último que buscó: contexto sin datos personales */
+  carrito: string[]
+  ultimos: string[]
+}
+
+export interface ResultadoIA {
+  texto: string
+  productos: ProductoAsistente[]
+  asesor: boolean
 }
 
 export interface OpcionesMenu { buscar: boolean; carrito: boolean; estado: boolean; horario: boolean; persona: boolean }
@@ -107,12 +134,17 @@ export interface ConfigAsistente {
   palabrasAsesor: string[]
   horasConPersona: number
   opciones: OpcionesMenu
+  /** Inteligencia artificial (Claude Haiku 5.5) en WhatsApp: apagada por defecto */
+  iaActiva: boolean
+  /** Tope de gasto de la IA al mes, en dólares; al llegar, siguen las reglas */
+  iaPresupuestoUsd: number
 }
 
 export const CONFIG_POR_DEFECTO: ConfigAsistente = {
   activo: true, saludo: null, mensajeFueraHorario: null, atencionDesde: '07:00', atencionHasta: '18:00',
   diasAtencion: [1, 2, 3, 4, 5, 6], palabrasAsesor: [], horasConPersona: 12,
   opciones: { buscar: true, carrito: true, estado: true, horario: true, persona: true },
+  iaActiva: false, iaPresupuestoUsd: 5,
 }
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d/
@@ -140,6 +172,8 @@ export function leerConfigAsistente(fila: unknown): ConfigAsistente {
       buscar: op.buscar !== false, carrito: op.carrito !== false, estado: op.estado !== false,
       horario: op.horario !== false, persona: op.persona !== false,
     },
+    iaActiva: f.ia_activa === true,
+    iaPresupuestoUsd: Number.isFinite(Number(f.ia_presupuesto_usd)) && Number(f.ia_presupuesto_usd) >= 0 ? Math.min(Number(f.ia_presupuesto_usd), 500) : d.iaPresupuestoUsd,
   }
 }
 
@@ -168,6 +202,8 @@ export interface Respuesta {
 }
 
 export const VERSION_AUTORIZACION = 'asistente-2026-12-17'
+/** Autorización que además dice que los mensajes los interpreta una IA de un proveedor en el exterior */
+export const VERSION_AUTORIZACION_IA = 'asistente-2026-12-20-ia'
 /** Horas con persona por defecto (la configuración del administrador puede cambiarlas) */
 export const HORAS_CON_PERSONA = CONFIG_POR_DEFECTO.horasConPersona
 const MAX_LINEAS = 30
@@ -179,10 +215,27 @@ export function estadoInicial(): EstadoConversacion {
   }
 }
 
-export function textoAutorizacion(negocio: string, web: string | null): string {
+export function textoAutorizacion(negocio: string, web: string | null, ia = false): string {
   return `${negocio} usa tu número de WhatsApp y los datos que escribas aquí (nombre, dirección y ubicación) solo para ` +
     `responderte, cotizar y atender tus pedidos, según la Ley 1581 de 2012${web ? ` y la política de privacidad de ${web.replace(/\/$/, '')}/privacidad` : ''}. ` +
+    (ia
+      ? 'Para entender lo que escribes, un asistente de inteligencia artificial de Anthropic (Estados Unidos) procesa tus mensajes por encargo nuestro; no recibe tu número ni los usa para entrenar sus modelos. '
+      : '') +
     'Puedes pedir que borremos tus datos cuando quieras, y escribir BAJA para no recibir más mensajes.'
+}
+
+/** Página del producto en la tienda (con la medida elegida); null sin dirección de la tienda o sin datos del grupo */
+export function enlaceProducto(web: string | null, p: Pick<ProductoAsistente, 'grupo_slug' | 'medida_slug'>): string | null {
+  if (!web || !p.grupo_slug) return null
+  const base = web.replace(/\/$/, '')
+  return `${base}/producto/${encodeURIComponent(p.grupo_slug)}${p.medida_slug ? `?medida=${encodeURIComponent(p.medida_slug)}` : ''}`
+}
+
+/** Búsqueda en la tienda con lo que escribió el cliente */
+export function enlaceBusqueda(web: string | null, texto: string): string | null {
+  const q = texto.trim().slice(0, 80)
+  if (!web || !q) return null
+  return `${web.replace(/\/$/, '')}/buscar?q=${encodeURIComponent(q)}`
 }
 
 export function normalizar(t: string): string {
@@ -314,13 +367,15 @@ export async function responder(entrada: Entrada, estadoPrevio: EstadoConversaci
     estado.humanoHasta = null
   }
 
-  // Autorización de datos
+  // Autorización de datos (si la IA está disponible, el texto lo dice y queda anotada esa versión)
   if (!estado.consentimiento) {
-    const texto = textoAutorizacion(ctx.negocio.nombre, ctx.negocio.web)
+    const version = ctx.ia ? VERSION_AUTORIZACION_IA : VERSION_AUTORIZACION
+    const texto = textoAutorizacion(ctx.negocio.nombre, ctx.negocio.web, !!ctx.ia)
     if (boton === 'acepto') {
       estado.consentimiento = true
+      estado.versionAutorizacion = version
       estado.paso = 'menu'
-      acciones.push({ tipo: 'consentimiento', acepta: true, texto: `${VERSION_AUTORIZACION}: ${texto}` })
+      acciones.push({ tipo: 'consentimiento', acepta: true, texto: `${version}: ${texto}` })
       if (!cfg.activo) {
         pasarAPersona('¡Gracias! ')
         return fin()
@@ -329,7 +384,7 @@ export async function responder(entrada: Entrada, estadoPrevio: EstadoConversaci
       return fin()
     }
     if (boton === 'no_acepto') {
-      acciones.push({ tipo: 'consentimiento', acepta: false, texto: `${VERSION_AUTORIZACION}: ${texto}` })
+      acciones.push({ tipo: 'consentimiento', acepta: false, texto: `${version}: ${texto}` })
       salidas.push({ tipo: 'texto', texto: `Entendido. Sin tu autorización no podemos atenderte por este chat. ${horarioTexto(ctx)}` })
       return fin()
     }
@@ -405,12 +460,20 @@ export async function responder(entrada: Entrada, estadoPrevio: EstadoConversaci
       salidas.push(menuCfg('Esa opción ya no está. Busca otra vez el producto.'))
       return fin()
     }
+    const parecidos = await buscarParecidos(p, estado, ctx)
     if (p.disponibilidad === 'agotado') {
-      salidas.push({ tipo: 'texto', texto: `${nombreProducto(p)} está agotado por ahora. Escribe "asesor" si quieres que te avisemos o busca otro.` })
+      if (parecidos.length) {
+        salidas.push(listaProductos(`${nombreProducto(p)} está agotado por ahora. Estos parecidos sí los tenemos:`, parecidos, estado, ctx, 'Ver parecidos'))
+      } else {
+        salidas.push({ tipo: 'texto', texto: `${nombreProducto(p)} está agotado por ahora. Escribe "asesor" si quieres que te avisemos o busca otro.` })
+      }
       return fin()
     }
     estado.elegido = p
     estado.paso = 'cantidad'
+    const enlace = enlaceProducto(ctx.negocio.web, p)
+    if (enlace) salidas.push({ tipo: 'texto', texto: `Míralo en la tienda: ${enlace}`, vistaPrevia: true })
+    if (parecidos.length) salidas.push(listaProductos('También te pueden servir estos parecidos (tócalos para cambiar):', parecidos, estado, ctx, 'Ver parecidos'))
     const unidad = p.vender_por_fraccion ? (p.medida_venta ?? 'unidades') : 'unidades'
     salidas.push({ tipo: 'texto', texto: `${nombreProducto(p)}: ${pesos(precioVigente(p, 1, ctx.ahora))}${p.vender_por_fraccion ? ` por ${p.medida_venta ?? 'unidad'}` : ''}. ${DISPONIBILIDAD[p.disponibilidad]}.\n¿Cuántas ${unidad} necesitas? Escribe solo el número.` })
     return fin()
@@ -523,7 +586,9 @@ export async function responder(entrada: Entrada, estadoPrevio: EstadoConversaci
           items: estado.carrito.map((l) => ({ producto_id: l.producto_id, modo: l.modo, cantidad: l.cantidad, nombre: nombreProducto(l) })),
           total_cliente: totalCarrito(estado.carrito),
           notas: 'Pedido por el asistente de WhatsApp',
-          texto_autorizacion: `${VERSION_AUTORIZACION}: ${textoAutorizacion(ctx.negocio.nombre, ctx.negocio.web)}`,
+          texto_autorizacion: estado.versionAutorizacion === VERSION_AUTORIZACION_IA
+            ? `${VERSION_AUTORIZACION_IA}: ${textoAutorizacion(ctx.negocio.nombre, ctx.negocio.web, true)}`
+            : `${VERSION_AUTORIZACION}: ${textoAutorizacion(ctx.negocio.nombre, ctx.negocio.web)}`,
         }
         acciones.push({ tipo: 'crear_pedido', pedido })
         if (ctx.crearPedido) {
@@ -553,9 +618,44 @@ export async function responder(entrada: Entrada, estadoPrevio: EstadoConversaci
     }
   }
 
-  // Cualquier otro texto: se busca como producto
+  // Cualquier otro texto: con IA (si el cliente aceptó la autorización que la menciona) o se busca como producto
+  if (texto.length >= 2 && ctx.ia && estado.versionAutorizacion === VERSION_AUTORIZACION_IA) {
+    const r = await ctx.ia({
+      texto: corto(texto, 500),
+      carrito: estado.carrito.map((l) => nombreProducto(l)).slice(0, 10),
+      ultimos: estado.resultados.map((p) => nombreProducto(p)).slice(0, 5),
+    }).catch(() => null)
+    if (r) {
+      if (r.asesor) {
+        pasarAPersona(r.texto ? `${corto(r.texto, 300)} ` : 'Te comunico con una persona de la tienda. ')
+        return fin()
+      }
+      const productos = r.productos.slice(0, 10)
+      if (productos.length) {
+        estado.resultados = productos
+        estado.paso = 'resultados'
+        salidas.push(listaProductos(corto(r.texto || 'Esto es lo que encontré:', 900), productos, estado, ctx))
+        const enlace = productos.length === 1 ? enlaceProducto(ctx.negocio.web, productos[0]) : null
+        if (enlace) salidas.push({ tipo: 'texto', texto: `Míralo en la tienda: ${enlace}`, vistaPrevia: true })
+      } else {
+        estado.paso = 'menu'
+        salidas.push({ tipo: 'texto', texto: corto(r.texto || 'No encontré ese producto. Escribe "asesor" si quieres ayuda de una persona.', 1500) })
+      }
+      return fin()
+    }
+  }
   if (texto.length >= 2) {
-    const encontrados = (await ctx.buscar(texto)).slice(0, 10)
+    let encontrados = (await ctx.buscar(texto)).slice(0, 10)
+    let aproximado = false
+    // Sin resultados exactos: se busca solo con la palabra principal (sin la medida o el detalle que no coincidió)
+    if (!encontrados.length) {
+      const palabras = normalizar(texto).split(' ').filter((w) => w.length >= 3 && !/\d/.test(w))
+      const principal = palabras.sort((a, b) => b.length - a.length)[0]
+      if (principal && principal !== normalizar(texto)) {
+        encontrados = (await ctx.buscar(principal)).filter((p) => p.disponibilidad !== 'agotado').slice(0, 10)
+        aproximado = encontrados.length > 0
+      }
+    }
     estado.resultados = encontrados
     if (!encontrados.length) {
       estado.paso = 'menu'
@@ -563,22 +663,48 @@ export async function responder(entrada: Entrada, estadoPrevio: EstadoConversaci
       return fin()
     }
     estado.paso = 'resultados'
-    salidas.push({
-      tipo: 'lista',
-      texto: `Encontré ${encontrados.length === 10 ? 'estos' : encontrados.length} productos. Precios con IVA incluido; el total final lo confirma la tienda.`,
-      boton: 'Ver productos',
-      filas: encontrados.map((p, i) => ({
-        id: `producto:${i}`,
-        titulo: corto(nombreProducto(p), 24),
-        descripcion: corto(`${pesos(precioVigente(p, 1, ctx.ahora))}${p.vender_por_fraccion ? ` / ${p.medida_venta ?? 'unidad'}` : ''} · ${DISPONIBILIDAD[p.disponibilidad]}${p.marca && p.marca !== 'Generica' ? ` · ${p.marca}` : ''}`, 72),
-      })),
-    })
+    salidas.push(listaProductos(
+      aproximado
+        ? `No encontré exactamente "${corto(texto, 40)}", pero tengo estos parecidos. Precios con IVA incluido; el total final lo confirma la tienda.`
+        : `Encontré ${encontrados.length === 10 ? 'estos' : encontrados.length} productos. Precios con IVA incluido; el total final lo confirma la tienda.`,
+      encontrados, estado, ctx,
+    ))
+    const enlace = encontrados.length === 1 ? enlaceProducto(ctx.negocio.web, encontrados[0]) : enlaceBusqueda(ctx.negocio.web, aproximado ? texto.split(' ')[0] : texto)
+    if (enlace) salidas.push({ tipo: 'texto', texto: `${encontrados.length === 1 ? 'Míralo' : 'Míralos'} en la tienda: ${enlace}`, vistaPrevia: true })
     return fin()
   }
 
   salidas.push(menuCfg('No te entendí. Escribe el producto que buscas o elige una opción.'))
   estado.paso = 'menu'
   return fin()
+}
+
+/**
+ * Lista de productos para elegir. Las filas apuntan a su posición en estado.resultados: si los productos no están ahí
+ * (parecidos), se agregan al final para que la lista anterior siga sirviendo.
+ */
+function listaProductos(texto: string, productos: ProductoAsistente[], estado: EstadoConversacion, ctx: ContextoAsistente, boton = 'Ver productos'): Salida {
+  const filas = productos.slice(0, 10).map((p) => {
+    let i = estado.resultados.findIndex((r) => r.producto_id === p.producto_id)
+    if (i < 0) {
+      estado.resultados = [...estado.resultados, p].slice(-30)
+      i = estado.resultados.length - 1
+    }
+    return {
+      id: `producto:${i}`,
+      titulo: corto(nombreProducto(p), 24),
+      descripcion: corto(`${pesos(precioVigente(p, 1, ctx.ahora))}${p.vender_por_fraccion ? ` / ${p.medida_venta ?? 'unidad'}` : ''} · ${DISPONIBILIDAD[p.disponibilidad]}${p.marca && p.marca !== 'Generica' ? ` · ${p.marca}` : ''}`, 72),
+    }
+  })
+  return { tipo: 'lista', texto, boton, filas }
+}
+
+/** Hasta 4 parecidos disponibles, distintos del producto y de lo que ya lleva */
+async function buscarParecidos(p: ProductoAsistente, estado: EstadoConversacion, ctx: ContextoAsistente): Promise<ProductoAsistente[]> {
+  if (!ctx.similares) return []
+  const lleva = new Set(estado.carrito.map((l) => l.producto_id))
+  const todos = await ctx.similares(p).catch(() => [] as ProductoAsistente[])
+  return todos.filter((x) => x.producto_id !== p.producto_id && !lleva.has(x.producto_id) && x.disponibilidad !== 'agotado').slice(0, 4)
 }
 
 const ESTADOS_PEDIDO: Record<string, string> = {

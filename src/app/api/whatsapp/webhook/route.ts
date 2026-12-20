@@ -2,14 +2,15 @@ import { NextResponse } from 'next/server'
 import { createClient as crearClienteSupabase } from '@supabase/supabase-js'
 import { SUPABASE_CLAVE_PUBLICA, SUPABASE_URL } from '@/lib/supabase/claves'
 import { clienteServicio } from '@/lib/avisos/enviar'
-import { buscarCatalogo, negocioAsistente } from '@/lib/asistente/catalogo'
+import { buscarCatalogo, negocioAsistente, similaresCatalogo } from '@/lib/asistente/catalogo'
 import { estadoInicial, leerConfigAsistente, responder, type ContextoAsistente, type EstadoConversacion, type Respuesta } from '@/lib/asistente/motor'
 import { crearPedidoBuzon } from '@/lib/asistente/pedido'
 import { enviarWhatsApp, firmaValida, leerMensajes, telefonoLocal } from '@/lib/asistente/whatsapp-api'
-import { leerConexionWhatsApp } from '@/lib/asistente/conexion-servidor'
+import { leerConexionWhatsApp, leerLlaveIA } from '@/lib/asistente/conexion-servidor'
+import { responderConIA } from '@/lib/asistente/ia-servidor'
 
 export const dynamic = 'force-dynamic'
-export const maxDuration = 30
+export const maxDuration = 60
 
 /** Meta verifica el webhook con el token que se escribió al conectarlo (Configuración del asistente o Vercel) */
 export async function GET(req: Request) {
@@ -26,7 +27,7 @@ export async function GET(req: Request) {
  * Mensajes de WhatsApp. Detenido sin la conexión encendida y sus credenciales (Configuración del asistente; las
  * variables de Vercel quedan de respaldo): responde 200 y no hace nada.
  * Con todo listo: verifica la firma de Meta, anota el turno (una vez por mensaje, con límite diario por número),
- * responde con el motor por reglas y guarda el estado.
+ * responde con el motor por reglas (y, si está encendida, con la IA para el texto libre) y guarda el estado.
  */
 export async function POST(req: Request) {
   const cuerpo = await req.text()
@@ -54,6 +55,8 @@ export async function POST(req: Request) {
   ])
   const negocio = await negocioAsistente(publico, (conf as { web_url?: string | null } | null)?.web_url ?? null)
   const configAsistente = leerConfigAsistente(filaConfig)
+  // IA (Claude Haiku 5.5): solo encendida y con la llave guardada; el presupuesto lo revisa cada respuesta
+  const llaveIA = configAsistente.iaActiva ? await leerLlaveIA() : null
 
   for (const m of mensajes) {
     const { data: turno, error } = await servicio.rpc('abrir_turno_asistente', {
@@ -73,6 +76,13 @@ export async function POST(req: Request) {
         return data ? { estado: String(data.estado), tipo: String(data.tipo), total: Number(data.total) } : null
       },
       crearPedido: (p) => crearPedidoBuzon(publico, p, tel10),
+      similares: (p) => similaresCatalogo(publico, p),
+    }
+    if (llaveIA) {
+      ctx.ia = (c) => responderConIA(c, {
+        servicio, llave: llaveIA, origen: 'whatsapp', negocio, config: configAsistente,
+        buscar: (t) => buscarCatalogo(publico, t), estadoPedido: ctx.estadoPedido,
+      })
     }
     const estado: EstadoConversacion = { ...estadoInicial(), ...(t.estado ?? {}), consentimiento: !!t.consentimiento }
     let r: Respuesta

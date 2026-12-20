@@ -1894,3 +1894,22 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
       por `cuentas_clientes_validas`) y `web.negocio.cuentas` (lo lee la tienda; `refrescar_negocio` lo copia).
     - Perfiles: `asistente_config` solo la lee el administrador; `cobros_mostrador`: el empleado ve solo los suyos.
 
+
+43. **Correo de las facturas y asistente con inteligencia artificial** (migración `correo_y_asistente_ia`, SQL en
+    `sql/correo_y_asistente_ia.sql`, prueba en `sql/pruebas_web/20_correo_y_asistente_ia.sql`, 32 casos; aplicada el 20-dic
+    con el sí de Luis):
+    - `correo_config` (un registro): `activo`, `servidor` (por defecto `smtp.gmail.com`), `puerto` (465 o 587),
+      `usuario`, `remitente_nombre`, `responder_a`, `enviar_facturas`, `actualizado_en/por`. La lee el administrador; la
+      cambia el administrador con sesión `aal2`; un trigger pone minúsculas y el autor. La contraseña (de aplicación de
+      Gmail) va en Vault como `correo_clave` con `guardar_secreto_correo` (administrador, `aal2`; se guarda sin espacios);
+      `secretos_correo()` solo `service_role`; `secretos_correo_guardados()` nombre y fecha para el administrador.
+    - `facturas_electronicas` suma `correo_enviado_a`, `correo_enviado_en` y `correo_error`: los escribe el servidor con la
+      clave de servicio (`src/lib/correo/servidor.ts`) al enviar la factura aceptada con su PDF y su XML.
+    - `asistente_config` suma `ia_activa` (apagada) e `ia_presupuesto_usd` (5 por defecto, 0 a 500); el trigger
+      `trg_asistente_ia_dos_pasos` exige `aal2` para cambiarlos. La llave de Anthropic va con los secretos de WhatsApp
+      (`anthropic_api_key`, debe empezar por `sk-ant-`; `guardar_secreto_whatsapp`, `secretos_whatsapp` y
+      `secretos_whatsapp_guardados` la incluyen).
+    - `asistente_ia_uso`: una fila por respuesta de la IA (origen `whatsapp` o `simulador`, modelo, llamadas, tokens de
+      entrada, caché y salida, `costo_usd` y resultado). Sin teléfono, nombre ni texto del cliente. La lee el
+      administrador; la escribe solo el servidor. `gasto_asistente_ia_mes()` (invocador) suma el mes en curso en hora de
+      Bogotá: el servidor no llama a la IA si llegó al presupuesto.

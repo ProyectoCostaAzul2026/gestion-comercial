@@ -6,7 +6,7 @@ import { EnlaceA, MiniaturaProducto, rutaProducto } from '@/components/ui/produc
 import { BotonAtras } from '@/components/ui/boton-atras'
 import { Printer } from 'lucide-react'
 import { VentaAcciones, type AccionVenta } from '@/components/modulos/venta-acciones'
-import { FacturaElectronicaVenta } from '@/components/modulos/factura-electronica-venta'
+import { FacturaElectronicaVenta, type EnvioCorreo } from '@/components/modulos/factura-electronica-venta'
 import type { ConfigFacturacion, FilaFactura, ResolucionFila } from '@/lib/facturacion/motor'
 import type { ClienteFiscal } from '@/lib/facturacion/documento'
 
@@ -124,6 +124,12 @@ export default async function VentaDetallePage({
       ? supabase.from('clientes').select('id, nombre, nit_cc, tipo_documento, dv, tipo_persona, responsabilidad_fiscal, responsable_iva, direccion, municipio_codigo, email, telefono').eq('id', cliente.id).maybeSingle()
       : Promise.resolve({ data: null }),
   ])
+  // A qué correo salió cada factura (columnas de la migración correo_y_asistente_ia; sin ella, se omite)
+  const { data: enviosFe, error: errorEnvios } = await supabase
+    .from('facturas_electronicas')
+    .select('id, correo_enviado_a, correo_enviado_en, correo_error' as 'id')
+    .eq('venta_id', id)
+  const envios = errorEnvios ? null : Object.fromEntries(((enviosFe ?? []) as unknown as EnvioCorreo[]).map((e) => [e.id, e]))
 
   const estadoBadge =
     venta.estado === 'anulada' ? 'border-brand-red/30 bg-brand-red/20 text-sale'
@@ -262,6 +268,7 @@ export default async function VentaDetallePage({
         resoluciones={(resolucionesFe ?? []) as unknown as ResolucionFila[]}
         devoluciones={(devoluciones ?? []).map((d) => ({ id: d.id, tipo: d.tipo, monto_devuelto: Number(d.monto_devuelto), created_at: d.created_at }))}
         cliente={(clienteFe as (Partial<ClienteFiscal> & { id: string }) | null) ?? (cliente?.id ? { id: cliente.id, nombre: cliente.nombre, nit_cc: cliente.nit_cc ?? null } : null)}
+        envios={envios}
       />
 
       {/* Productos */}

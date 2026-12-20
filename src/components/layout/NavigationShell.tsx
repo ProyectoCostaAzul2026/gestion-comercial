@@ -18,6 +18,7 @@ import { createClient } from '@/lib/supabase/client'
 import { registrarRuta, tomarRefresco } from '@/lib/navegacion'
 import { BarraProgreso } from './barra-progreso'
 import { BotonActualizarApp, useVersionNueva } from './actualizar-app'
+import { prepararVoz } from '@/lib/voz'
 
 const iconMap: Record<string, React.ElementType> = {
   Home, Package, Users, ShoppingCart, Wallet, Truck, UserCog,
@@ -150,6 +151,9 @@ export default function NavigationShell({
   const cerrar = () => setDrawerOpen(false)
   const tarea = esTarea(pathname)
   const versionNueva = useVersionNueva(tarea)
+
+  // Avisos por voz: si están activados en este equipo, quedan listos con el primer toque en la pantalla
+  useEffect(() => { prepararVoz() }, [])
 
   // Bloquear scroll del body cuando el panel "Más" está abierto
   useEffect(() => {

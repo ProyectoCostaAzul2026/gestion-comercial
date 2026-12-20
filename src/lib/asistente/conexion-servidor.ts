@@ -20,3 +20,13 @@ export async function leerConexionWhatsApp() {
   }
   return combinarConexion(guardada, secretos, process.env)
 }
+
+/** Llave de la API de Anthropic para el asistente con IA (Vault, solo con la clave de servicio); null si no está */
+export async function leerLlaveIA(): Promise<string | null> {
+  const servicio = clienteServicio()
+  if (!servicio) return null
+  const { data, error } = await servicio.rpc('secretos_whatsapp')
+  if (error || !data || typeof data !== 'object') return null
+  const llave = (data as Record<string, string>).anthropic_api_key
+  return typeof llave === 'string' && llave.startsWith('sk-ant-') ? llave : null
+}

@@ -6,11 +6,13 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { AlertTriangle, CheckCircle2, FileCode2, FileText, Loader2, MessageCircle, Receipt, RefreshCw } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, FileCode2, FileText, Loader2, Mail, MessageCircle, Receipt, RefreshCw, Send } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { confirmar } from '@/components/ui/confirmar'
 import { toast } from '@/lib/avisos'
 import { enlaceWhatsApp } from '@/lib/whatsapp'
+import { Input } from '@/components/ui/input'
+import { correoValido } from '@/lib/correo/mensaje'
 import { faltantesCliente, urlConsultaDian, type ClienteFiscal } from '@/lib/facturacion/documento'
 import {
   ETIQUETA_ESTADO, documentoDesdeFila,
@@ -18,6 +20,9 @@ import {
 } from '@/lib/facturacion/motor'
 
 export interface DevolucionVenta { id: string; tipo: string; monto_devuelto: number; created_at: string }
+
+/** A qué correo salió una factura (null si la migración correo_y_asistente_ia no está) */
+export interface EnvioCorreo { id: string; correo_enviado_a: string | null; correo_enviado_en: string | null; correo_error: string | null }
 
 interface Props {
   ventaId: string
@@ -29,6 +34,7 @@ interface Props {
   resoluciones: ResolucionFila[]
   devoluciones: DevolucionVenta[]
   cliente: (Partial<ClienteFiscal> & { id?: string }) | null
+  envios?: Record<string, EnvioCorreo> | null
 }
 
 const COLOR: Record<string, string> = {
@@ -41,9 +47,11 @@ const COLOR: Record<string, string> = {
 
 const pesos = (n: number) => `$${Number(n).toLocaleString('es-CO')}`
 
-export function FacturaElectronicaVenta({ ventaId, esAdmin, ventaAnulada, facturas, config, resoluciones, devoluciones, cliente }: Props) {
+export function FacturaElectronicaVenta({ ventaId, esAdmin, ventaAnulada, facturas, config, resoluciones, devoluciones, cliente, envios = null }: Props) {
   const router = useRouter()
   const [ocupado, setOcupado] = useState<string | null>(null)
+  const [correoAbierto, setCorreoAbierto] = useState<string | null>(null)
+  const [correo, setCorreo] = useState(cliente?.email ?? '')
 
   if (facturas === null || !config) {
     return (
@@ -72,6 +80,23 @@ export function FacturaElectronicaVenta({ ventaId, esAdmin, ventaAnulada, factur
       router.refresh()
     } catch {
       toast.error('No se pudo emitir', { description: 'Revisa la conexión e intenta otra vez.' })
+    } finally {
+      setOcupado(null)
+    }
+  }
+
+  async function enviarCorreo(f: FilaFactura) {
+    setOcupado(`correo-${f.id}`)
+    try {
+      const r = await fetch('/api/facturacion/correo', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ facturaId: f.id, correo }),
+      })
+      const res = (await r.json().catch(() => ({}))) as { ok?: boolean; mensaje?: string }
+      if (res.ok) { toast.success('Correo enviado', { description: res.mensaje }); setCorreoAbierto(null) }
+      else toast.error('El correo no salió', { description: res.mensaje ?? `Error ${r.status}` })
+      router.refresh()
+    } catch {
+      toast.error('El correo no salió', { description: 'Revisa la conexión e intenta otra vez.' })
     } finally {
       setOcupado(null)
     }
@@ -151,12 +176,32 @@ export function FacturaElectronicaVenta({ ventaId, esAdmin, ventaAnulada, factur
           {whatsapp && (
             <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'outline', size: 'sm' })}><MessageCircle className="size-4" aria-hidden /> WhatsApp</a>
           )}
+          {f.estado === 'aceptada' && envios && (
+            <Button variant="outline" size="sm" aria-expanded={correoAbierto === f.id} onClick={() => setCorreoAbierto(correoAbierto === f.id ? null : f.id)}>
+              <Mail className="size-4" aria-hidden /> Correo
+            </Button>
+          )}
           {reintentable && (
             <Button size="sm" disabled={!!ocupado} onClick={() => pedir({ accion: 'reintentar', facturaId: f.id }, f.id)}>
               {ocupado === f.id ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <RefreshCw className="size-4" aria-hidden />} Reintentar
             </Button>
           )}
         </div>
+        {f.estado === 'aceptada' && envios?.[f.id] && (envios[f.id].correo_enviado_a || envios[f.id].correo_error) && (
+          <p className={`text-xs ${envios[f.id].correo_error && !envios[f.id].correo_enviado_a ? 'text-sale' : 'text-suave'}`}>
+            {envios[f.id].correo_enviado_a
+              ? `Enviada por correo a ${envios[f.id].correo_enviado_a} el ${(envios[f.id].correo_enviado_en ?? '').slice(0, 10)}.`
+              : `No salió por correo: ${envios[f.id].correo_error}`}
+          </p>
+        )}
+        {correoAbierto === f.id && (
+          <div className="flex gap-2">
+            <Input type="email" aria-label="Correo del cliente" placeholder="correo@cliente.com" value={correo} onChange={(e) => setCorreo(e.target.value.trim())} />
+            <Button size="sm" className="h-10" disabled={!correoValido(correo) || ocupado === `correo-${f.id}`} onClick={() => enviarCorreo(f)}>
+              {ocupado === `correo-${f.id}` ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />} Enviar
+            </Button>
+          </div>
+        )}
       </div>
     )
   }

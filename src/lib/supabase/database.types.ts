@@ -107,6 +107,8 @@ export type Database = {
           atencion_hasta: string
           dias_atencion: number[]
           horas_con_persona: number
+          ia_activa: boolean
+          ia_presupuesto_usd: number
           id: boolean
           limite_dia: number
           mensaje_fuera_horario: string | null
@@ -122,6 +124,8 @@ export type Database = {
           atencion_hasta?: string
           dias_atencion?: number[]
           horas_con_persona?: number
+          ia_activa?: boolean
+          ia_presupuesto_usd?: number
           id?: boolean
           limite_dia?: number
           mensaje_fuera_horario?: string | null
@@ -137,12 +141,95 @@ export type Database = {
           atencion_hasta?: string
           dias_atencion?: number[]
           horas_con_persona?: number
+          ia_activa?: boolean
+          ia_presupuesto_usd?: number
           id?: boolean
           limite_dia?: number
           mensaje_fuera_horario?: string | null
           opciones?: Json
           palabras_asesor?: string[]
           saludo?: string | null
+        }
+        Relationships: []
+      }
+      asistente_ia_uso: {
+        Row: {
+          costo_usd: number
+          creado_en: string
+          id: number
+          llamadas: number
+          modelo: string
+          origen: string
+          resultado: string
+          tokens_cache_escritura: number
+          tokens_cache_lectura: number
+          tokens_entrada: number
+          tokens_salida: number
+        }
+        Insert: {
+          costo_usd?: number
+          creado_en?: string
+          id?: never
+          llamadas?: number
+          modelo: string
+          origen: string
+          resultado: string
+          tokens_cache_escritura?: number
+          tokens_cache_lectura?: number
+          tokens_entrada?: number
+          tokens_salida?: number
+        }
+        Update: {
+          costo_usd?: number
+          creado_en?: string
+          id?: never
+          llamadas?: number
+          modelo?: string
+          origen?: string
+          resultado?: string
+          tokens_cache_escritura?: number
+          tokens_cache_lectura?: number
+          tokens_entrada?: number
+          tokens_salida?: number
+        }
+        Relationships: []
+      }
+      correo_config: {
+        Row: {
+          activo: boolean
+          actualizado_en: string
+          actualizado_por: string | null
+          enviar_facturas: boolean
+          id: boolean
+          puerto: number
+          remitente_nombre: string | null
+          responder_a: string | null
+          servidor: string
+          usuario: string | null
+        }
+        Insert: {
+          activo?: boolean
+          actualizado_en?: string
+          actualizado_por?: string | null
+          enviar_facturas?: boolean
+          id?: boolean
+          puerto?: number
+          remitente_nombre?: string | null
+          responder_a?: string | null
+          servidor?: string
+          usuario?: string | null
+        }
+        Update: {
+          activo?: boolean
+          actualizado_en?: string
+          actualizado_por?: string | null
+          enviar_facturas?: boolean
+          id?: boolean
+          puerto?: number
+          remitente_nombre?: string | null
+          responder_a?: string | null
+          servidor?: string
+          usuario?: string | null
         }
         Relationships: []
       }
@@ -1313,6 +1400,9 @@ export type Database = {
       }
       facturas_electronicas: {
         Row: {
+          correo_enviado_a: string | null
+          correo_enviado_en: string | null
+          correo_error: string | null
           actualizada_en: string
           ambiente: string
           conector: string
@@ -1340,6 +1430,9 @@ export type Database = {
           xml: string | null
         }
         Insert: {
+          correo_enviado_a?: string | null
+          correo_enviado_en?: string | null
+          correo_error?: string | null
           actualizada_en?: string
           ambiente: string
           conector: string
@@ -1367,6 +1460,9 @@ export type Database = {
           xml?: string | null
         }
         Update: {
+          correo_enviado_a?: string | null
+          correo_enviado_en?: string | null
+          correo_error?: string | null
           actualizada_en?: string
           ambiente?: string
           conector?: string
@@ -3823,6 +3919,8 @@ export type Database = {
         Args: { p_clave: string; p_codigo: string }
         Returns: Json
       }
+      gasto_asistente_ia_mes: { Args: never; Returns: number }
+      guardar_secreto_correo: { Args: { p_valor: string }; Returns: undefined }
       guardar_secreto_whatsapp: {
         Args: { p_nombre: string; p_valor: string }
         Returns: undefined
@@ -3830,6 +3928,11 @@ export type Database = {
       secretos_whatsapp: {
         Args: never
         Returns: Json
+      }
+      secretos_correo: { Args: never; Returns: Json }
+      secretos_correo_guardados: {
+        Args: never
+        Returns: { actualizado: string; nombre: string }[]
       }
       secretos_whatsapp_guardados: {
         Args: never

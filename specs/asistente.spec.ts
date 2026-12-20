@@ -123,7 +123,8 @@ describe('Asistente de WhatsApp: conversación', () => {
     const vuelve = await conversar(ctx, ['menu'], r1.estado)
     expect(vuelve.estado.paso).toBe('menu')
     const despues = await conversar({ ...ctx, ahora: new Date('2026-12-18T15:00:00Z') }, ['codo'], r1.estado)
-    expect(despues.salidas.length).toBe(1)
+    // La lista y, debajo, el enlace de la búsqueda en la tienda (con vista previa)
+    expect(despues.salidas.map((s) => s.tipo)).toEqual(['lista', 'texto'])
   })
 
   it('con BAJA no vuelve a escribir', async () => {
