@@ -119,6 +119,8 @@ producto).
 | caracteristica | text | YES | — | Característica dentro de la familia (ej: "PVC Presion") |
 | orden_medida | int4 | YES | — | Orden manual dentro de su grupo de medidas; null = orden automático por tamaño |
 | peso_unitario_g | numeric | YES | — | Peso de una unidad en gramos, solo informativo (vender y contar pesando); null = no se maneja por peso. CHECK: null o > 0 (`productos_peso_unitario_g_check`) |
+| revisado_en | timestamptz | YES | — | Última revisión del producto por una persona (no cambia con las ventas). La pone solo `marcar_productos_revisados`; null = nunca revisado. Nota 44 |
+| revisado_por | uuid | YES | — | FK → profiles (on delete set null). Quién hizo la última revisión. Nota 44 |
 | por_completar | boolean | NO | false | Creado con el alta rápida de Nueva venta y le faltan datos. Lo apaga `trg_revisar_por_completar` cuando tiene categoría, familia y un proveedor con costo > 0 (ver nota 19) |
 | web_publicar | boolean | NO | true | Se muestra en la página web. Solo lo cambia un administrador (`trg_proteger_campos_web`). Nota 26 |
 | web_nombre | text | YES | — | Nombre para el público, con tildes; null = usa `nombre`. CHECK 1 a 200 caracteres. Nota 26 |
@@ -1146,6 +1148,7 @@ servicios ─────────────────────── 
 | `guardar_familia(p_nombre_base, p_base, p_operaciones, p_familia_id?, p_desactivar?)` | Guarda el árbol de una familia (actualizar / asignar padre / insertar miembros, desactivar los que salen) en una sola transacción. `SECURITY INVOKER` |
 | `aplicar_escala_precios(p_precios)` | Solo administrador. Guarda los precios de la escala de un grupo de medidas en una sola transacción: `p_precios` = `[{ producto_id, precio_venta }]`. Recalcula `margen_calculado` con `precio_costo_base` (igual que `calcularMargenCalculado`) y deja los cambios en `historial_precios` con origen `escala`. Devuelve cuántos productos actualizó |
 | `mover_productos(p_producto_ids, p_categoria_id?, p_familia?, p_caracteristica?)` | Mueve uno o varios productos (o un grupo de medidas completo) a otra categoría, familia o grupo. Solo categoría: no cambia el nombre. Con familia o característica: busca la familia por nombre sin importar mayúsculas (o la crea), deja `nombre = familia - característica` y borra las familias que quedan vacías. Rechaza nombres que choquen con el índice único y `" - "` dentro de la familia o la característica. No cambia código, stock, precios ni marca. Administrador y empleado (un empleado no mueve inactivos). `SECURITY DEFINER` (borra familias vacías, que no tienen política de DELETE). Ver nota 17 |
+| `marcar_productos_revisados(p_ids)` | Deja `revisado_en = now()` y `revisado_por` = quien llama en 1 a 500 productos. Personal activo (administrador o empleado). `SECURITY DEFINER` (el trigger `trg_proteger_revision_productos` no deja escribir esas columnas desde la app). Devuelve cuántos marcó. Nota 44 |
 | `ordenar_medidas(p_producto_ids, p_restablecer?)` | Guarda el orden manual de las medidas de un grupo (`orden_medida` = posición en el arreglo) o lo quita con `p_restablecer`. `SECURITY INVOKER` |
 | `guardar_pesos_unitarios(p_pesos)` | Guarda el peso por unidad de varias medidas (panel del grupo) en una sola transacción: `p_pesos` = `[{ producto_id, peso_unitario_g }]`, null lo quita. Si un peso no es mayor que 0 o un producto no existe (o el usuario no lo ve por RLS, como un empleado con un inactivo), no guarda ninguno. `SECURITY INVOKER`. Devuelve cuántos productos actualizó |
 | `guardar_promocion(p_id, p_nombre, p_descuento_pct, p_desde, p_hasta, p_activa, p_productos)` | Solo administrador. Crea (`p_id` null) o actualiza una promoción y su lista de productos `[{ producto_id, precio }]` (1 a 500, sin repetir). Cada producto necesita precio fijo o el porcentaje, debe quedar más barato que el normal y no bajo el costo (misma fórmula que los precios por cantidad). `SECURITY DEFINER`. Devuelve el id |
@@ -1270,6 +1273,8 @@ servicios ─────────────────────── 
 | recepcion_items | recepcion_items_producto_key | UNIQUE btree parcial (producto_id no nulo) | recepcion_id, producto_id |
 | recepciones, recepcion_items | idx_recepciones_&lt;columna&gt;, idx_recepcion_items_&lt;columna&gt; | btree | Una por cada clave foránea |
 | productos | idx_productos_por_completar | btree parcial (por_completar) | id |
+| productos | idx_productos_revisado_en | btree | revisado_en |
+| productos | idx_productos_revisado_por | btree | revisado_por |
 | permisos_empleado | permisos_empleado_unico | UNIQUE btree | empleado_id, fecha |
 | permisos_empleado | idx_permisos_empleado_fecha, idx_permisos_empleado_creado_por | btree | fecha; creado_por |
 | (40 tablas) | idx_&lt;tabla&gt;_&lt;columna&gt; | btree | Una por cada clave foránea (agregados el 2026-10-29) |
@@ -1913,3 +1918,17 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
       entrada, caché y salida, `costo_usd` y resultado). Sin teléfono, nombre ni texto del cliente. La lee el
       administrador; la escribe solo el servidor. `gasto_asistente_ia_mes()` (invocador) suma el mes en curso en hora de
       Bogotá: el servidor no llama a la IA si llegó al presupuesto.
+44. **Revisión del catálogo** (migración `revision_productos`, SQL en `sql/revision_productos.sql`, prueba en
+    `sql/pruebas_web/21_revision_productos.sql`, 20 casos; pendiente del sí de Luis para aplicarla):
+    - `productos.revisado_en` y `productos.revisado_por` (FK a `profiles`, on delete set null), con índice cada una. No es
+      `updated_at`, que se mueve con cada venta: esta fecha la pone una persona.
+    - `marcar_productos_revisados(p_ids uuid[])` (`SECURITY DEFINER`, personal activo, 1 a 500 ids). La app la llama solo
+      desde la revisión: Editar producto en modo revisión (`?revisar=1`), cuyo botón «Revisado» está al final del
+      formulario y guarda el producto antes de marcarlo (`src/lib/supabase/marcar-revisados.ts`; si falla, lo guardado
+      sigue guardado). Editar sin revisar, el grupo, la escala y el conteo no la llaman.
+    - `trg_proteger_revision_productos` (BEFORE INSERT o UPDATE de esas columnas): si quien escribe es `authenticated` o
+      `anon`, rechaza cualquier cambio de la fecha o del revisor; así nadie se pone una fecha a mano desde la app. La
+      función de arriba corre como dueño y pasa; la base y las tareas automáticas también.
+    - Tiempos (`src/lib/revision.ts`, días de calendario de Bogotá): revisado hoy, últimos 7 días, últimos 30 días,
+      últimos 3 meses (90 días), más de 3 meses y sin revisar (null); cada producto cae en uno. Al día = últimos 30 días.
+      Vista Inventario › Revisión (`/dashboard/inventario/revision`).

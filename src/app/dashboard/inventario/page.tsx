@@ -5,14 +5,19 @@ import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 import { InventarioNavegador } from '@/components/modulos/inventario-navegador'
 import { esAdmin } from '@/lib/permissions'
-import { AlertTriangle, ClipboardCheck, ClipboardList, ShieldCheck, PowerOff } from 'lucide-react'
+import { AlertTriangle, CheckCheck, ChevronRight, ClipboardCheck, ClipboardList, ShieldCheck, PowerOff } from 'lucide-react'
+import { bogotaEnDias } from '@/lib/fechas'
+import { DIAS_REVISION_AL_DIA } from '@/lib/revision'
 
 export default async function InventarioPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const [{ data: productos, error }, { data: familias }, { data: categorias }, { data: perfil }, { count: porCompletar }] = await Promise.all([
+  // Revisados al día: su última revisión es de los últimos 30 días de Bogotá (la misma regla de src/lib/revision.ts).
+  // Si falta la migración revision_productos, la cuenta llega con error y el acceso no muestra el avance.
+  const desdeRevision = `${bogotaEnDias(-DIAS_REVISION_AL_DIA)}T00:00:00-05:00`
+  const [{ data: productos, error }, { data: familias }, { data: categorias }, { data: perfil }, { count: porCompletar }, { count: revisadosAlDia, error: errorRevision }] = await Promise.all([
     traerTodo((filaDesde, filaHasta) =>
       supabase
         .from('productos')
@@ -28,7 +33,10 @@ export default async function InventarioPage() {
     supabase.from('categorias_producto').select('id, nombre, imagen_url').order('nombre'),
     supabase.from('profiles').select('rol').eq('id', user.id).single(),
     supabase.from('productos').select('id', { count: 'exact', head: true }).eq('por_completar', true).eq('activo', true),
+    supabase.from('productos').select('id', { count: 'exact', head: true }).eq('activo', true).gte('revisado_en', desdeRevision),
   ])
+  const totalActivos = productos?.length ?? 0
+  const avanceRevision = totalActivos > 0 ? Math.floor(((revisadosAlDia ?? 0) / totalActivos) * 100) : 0
 
   return (
     <div className="space-y-4">
@@ -52,6 +60,22 @@ export default async function InventarioPage() {
               </Link>
             ))}
           </div>
+          <Link
+            href="/dashboard/inventario/revision"
+            className="mt-2 flex min-h-12 items-center gap-3 rounded-xl bg-superficie px-4 py-2 text-[15px] font-semibold text-tinta hover:bg-superficie-2"
+          >
+            <CheckCheck className="size-[22px] shrink-0 text-entra" strokeWidth={1.75} aria-hidden />
+            <span className="min-w-0 flex-1">
+              Revisión del catálogo
+              {!errorRevision && (
+                <span className="mt-1 block h-1.5 rounded-full bg-realce" aria-hidden>
+                  <span className="block h-1.5 rounded-full bg-entra" style={{ width: `${avanceRevision}%` }} />
+                </span>
+              )}
+            </span>
+            {!errorRevision && <span className="cifra text-lg font-bold">{avanceRevision}% al día</span>}
+            <ChevronRight className="size-5 shrink-0 text-tenue" aria-hidden />
+          </Link>
           {(porCompletar ?? 0) > 0 && (
             <Link
               href="/dashboard/inventario/por-completar"

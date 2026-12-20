@@ -61,6 +61,12 @@ http.createServer(async (req, res) => {
     console.log('RPC mover_productos', JSON.stringify(a))
     return enviar(200, a.p_producto_ids.length)
   }
+  if (url.pathname === '/rest/v1/rpc/marcar_productos_revisados') {
+    const a = JSON.parse(cuerpo || '{}'); let n = 0
+    const yo = (tablas.profiles().find((x) => x.id === USER.id) || {}).nombre_completo
+    for (const p of productos) if ((a.p_ids || []).includes(p.id)) { p.revisado_en = new Date().toISOString(); p.revisado_por = USER.id; p.revisor = { nombre_completo: yo }; n++ }
+    console.log('RPC revisados', n); return enviar(200, n)
+  }
   if (url.pathname === '/rest/v1/rpc/registrar_conteo_inventario') { console.log('RPC conteo', cuerpo); return process.env.SIN_RPC ? enviar(404, { code: 'PGRST202', message: 'no existe' }) : enviar(200, 2) }
   if (url.pathname === '/rest/v1/rpc/buscar_productos') {
     const q = (JSON.parse(cuerpo || '{}').p_query || '').toLowerCase().trim()
@@ -163,6 +169,7 @@ http.createServer(async (req, res) => {
       else if (op === 'in') r = val.replace(/^\(|\)$/g, '').split(',').map(t => t.replace(/"/g, '')).includes(String(x))
       else if (op === 'is') r = val === 'null' ? x === null : String(x) === val
       else if (op === 'like' || op === 'ilike') r = new RegExp('^' + val.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/[*%]/g, '.*') + '$', 'i').test(String(x))
+      else if (x === null) r = false // como en PostgreSQL: null no es mayor ni menor que nada
       else { const a1 = String(x), b1 = val; r = op === 'gt' ? a1 > b1 : op === 'gte' ? a1 >= b1 : op === 'lt' ? a1 < b1 : a1 <= b1; if (!isNaN(+x) && !isNaN(+val) && !/^\d{4}-/.test(val)) r = op === 'gt' ? +x > +val : op === 'gte' ? +x >= +val : op === 'lt' ? +x < +val : +x <= +val }
       return neg ? !r : r
     })

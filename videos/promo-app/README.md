@@ -44,7 +44,7 @@ Las grabaciones, la música, los efectos, las fotos y el video final no se suben
 
 ## Tutorial para el equipo: completar un producto
 
-Composición `TutorialProducto` (1920x1080, unos 13 minutos). El guion está en `src/tutorial/pasos.ts` (título, reglas,
+Composición `TutorialProducto` (1920x1080, unos 15 minutos y medio). El guion está en `src/tutorial/pasos.ts` (título, reglas,
 ejemplo y si es solo del administrador) y la composición en `src/tutorial/TutorialProducto.tsx`: cada paso muestra la
 captura en un celular con el campo marcado. La duración de cada paso sale de lo que hay que leer.
 
@@ -52,4 +52,6 @@ captura en un celular con el campo marcado. La duración de cada paso sale de lo
    `node demo/servidor-tutorial.js`. La app compilada contra ese servidor en el puerto 3000, como arriba.
 2. Capturas: `node demo/capturar-tutorial.js public/tutorial` (o solo algunas: `... public/tutorial nombre,fraccion`).
    Deja los PNG y `capturas.json` con la marca de cada campo; no se suben al repositorio.
-3. Render: `npx remotion render TutorialProducto out/tutorial-productos.mp4 --codec=h264 --crf=24`.
+3. Render: `npx remotion render TutorialProducto out/tutorial-productos.mp4 --concurrency=4 --codec=h264 --crf=24` (unos
+   20 minutos con 4 núcleos). Las capturas de los campos se toman en el modo revisión (`editar?revisar=1`), que es como
+   el equipo recorre cada producto: aviso de lo que falta arriba y el botón «Revisado» al final.

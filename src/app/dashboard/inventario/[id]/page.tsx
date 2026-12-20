@@ -7,6 +7,7 @@ import { ListaPreciosCantidad } from '@/components/modulos/precios-cantidad'
 import { BotonAccionesProducto } from '@/components/modulos/acciones-inventario'
 import { traerTodo } from '@/lib/supabase/traer-todo'
 import { esAdmin } from '@/lib/permissions'
+import { EstadoRevisionProducto } from '@/components/modulos/revision-producto'
 
 export default async function DetalleProductoPage({
   params,
@@ -34,7 +35,8 @@ export default async function DetalleProductoPage({
   if (error || !producto) notFound()
 
   // Últimos cambios de precio: la tabla solo la pueden leer los administradores (RLS), así que a un empleado le llega vacía
-  const [{ data: cambiosPrecio }, { data: tramos }, { data: categorias }, { data: familias }, { data: perfil }] = await Promise.all([
+  // La revisión se lee aparte: si falta la migración revision_productos, el detalle sigue funcionando sin el bloque Estado
+  const [{ data: cambiosPrecio }, { data: tramos }, { data: categorias }, { data: familias }, { data: perfil }, { data: revision, error: errorRevision }] = await Promise.all([
     supabase
       .from('historial_precios')
       .select('id, campo, cantidad_minima, precio_anterior, precio_nuevo, origen, created_at, usuario:profiles(nombre_completo)')
@@ -45,7 +47,9 @@ export default async function DetalleProductoPage({
     supabase.from('categorias_producto').select('id, nombre').order('nombre'),
     traerTodo((desde, hasta) => supabase.from('producto_familias').select('id, nombre_base').order('id').range(desde, hasta)),
     supabase.from('profiles').select('rol').eq('id', user.id).single(),
+    supabase.from('productos').select('revisado_en, revisor:profiles!productos_revisado_por_fkey(nombre_completo)').eq('id', id).maybeSingle(),
   ])
+  const revisor = (revision?.revisor as { nombre_completo: string } | null)?.nombre_completo ?? null
   const preciosCantidad = (tramos ?? []).map(t => ({ cantidad_minima: t.cantidad_minima, precio_unitario: Number(t.precio_unitario) }))
   const ETIQUETA_CAMPO: Record<string, string> = { precio_venta: 'Precio de venta', precio_por_unidad_medida: 'Precio por fracción' }
   const ETIQUETA_ORIGEN: Record<string, string> = { escala: 'Escala de precios', grupo: 'Grupo de medidas', producto: 'Producto' }
@@ -157,6 +161,9 @@ export default async function DetalleProductoPage({
             familias={familias ?? []}
             esAdmin={admin}
           />
+          {!errorRevision && (
+            <EstadoRevisionProducto productoId={producto.id} revisadoEn={revision?.revisado_en ?? null} revisor={revisor} />
+          )}
         </div>
 
         <div className="space-y-5">

@@ -262,6 +262,14 @@ nómina).
   todo junto con la RPC `registrar_conteo_inventario` (migración del 2026-11-13, SQL en `sql/`; deja el movimiento
   `ajuste` con la misma forma que `guardar_producto` y `referencia_tipo` = `conteo_inventario`). Lo
   contado queda como borrador en el navegador (`localStorage`) hasta guardar o descartar.
+- **Revisión del catálogo** (`src/lib/revision.ts`, `revision-producto.tsx`, `revision-catalogo.tsx`, página
+  `inventario/revision`, migración `revision_productos`, nota 44 de `DATABASE.md`): `productos.revisado_en` y
+  `revisado_por` dicen cuándo y quién revisó el producto (no `updated_at`, que cambia con las ventas). Revisar es recorrer
+  todo el formulario: «Revisar» (detalle, grupo y lista de revisión) abre `inventario/[id]/editar?revisar=1`, que es
+  `ProductoForm` con `revision`: aviso arriba con lo que falta (`faltantesRevision`), el botón «Revisado» al final y no
+  fijo, y al guardar llama `marcarRevisados()` (RPC `marcar_productos_revisados`). Los demás guardados no marcan. Tiempos:
+  revisado hoy, últimos 7 días, últimos 30 días, últimos 3 meses, más de 3 meses y sin revisar (`tramoRevision`); al día =
+  últimos 30 días.
 - **Pedido sugerido** (Agotados y página del proveedor): `cantidadSugerida` toma la rotación de 90 días y, como mínimo,
   repone hasta el doble del stock mínimo (sin ventas la rotación es 0). Se descarga en PDF o se envía por WhatsApp.
 - **Hoja de tareas** (`/dashboard/tareas`, `tareas-panel.tsx`, `src/lib/tareas.ts`; tablas `tareas` y `tareas_plantillas`,

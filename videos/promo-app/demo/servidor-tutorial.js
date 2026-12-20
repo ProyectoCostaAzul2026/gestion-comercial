@@ -17,4 +17,19 @@ datos.productos.push(
     peso_unitario_g: null, descripcion: 'Tornillo punta fina para fijar láminas de drywall a perfiles metálicos. También se conoce como tornillo para yeso.', imagen_url: null, tramos: [],
     producto_familias: { id: tornillo.id, nombre_base: tornillo.nombre_base, imagen_url: null } },
 )
+// El bombillo de 9 W tiene proveedor y costo, pero sin la referencia: la revisión pide la foto y la referencia
+const p13 = datos.productos.find((p) => p.id === 'p13')
+p13.producto_proveedores = [{ id: 'pp-p13', proveedor_id: 'pr1', precio_costo: p13.precio_costo_base, referencia_proveedor: '', notas: null, es_costo_base_manual: true }]
+
+// Revisión del catálogo: unos revisados hoy, otros hace días y la mayoría sin revisar. El bombillo de 9 W (p13) se revisó
+// hace 45 días: sale «Por revisar», que es lo que el video enseña a resolver.
+const perfil = (id) => datos.tablas.profiles().find((x) => x.id === id)
+const hace = (dias, hora = 15) => new Date(Date.now() - dias * 86400e3).toISOString().slice(0, 10) + `T${String(hora).padStart(2, '0')}:20:00Z`
+const REVISIONES = { p11: [0, datos.USER.id], p12: [0, datos.USER.id], p13: [45, 'e2'], p14: [3, 'e2'], p15: [3, 'e2'], p21: [12, 'e3'], p25: [62, 'e3'], p31: [1, datos.USER.id] }
+for (const p of datos.productos) {
+  const r = REVISIONES[p.id]
+  p.revisado_en = r ? hace(r[0]) : null
+  p.revisado_por = r ? r[1] : null
+  p.revisor = r ? { nombre_completo: perfil(r[1]).nombre_completo } : null
+}
 require(DEMO + 'supabase-demo.js')

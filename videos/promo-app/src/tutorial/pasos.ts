@@ -18,6 +18,18 @@ export const PASOS: Paso[] = [
     'O entra por las tarjetas: categoría, familia, grupo y medida.',
     'Arriba tienes Contar, Agotados, Garantías y Desactivados.',
   ] },
+  { id: 'revision-acceso', seccion: 'Encontrar el producto', titulo: 'Revisión del catálogo', puntos: [
+    'Es tu lista de trabajo: dice qué parte del catálogo está al día.',
+    'La barra muestra cuántos se revisaron hoy, en 7 días, en 30 días, en 3 meses, hace más y cuántos nunca.',
+  ] },
+  { id: 'revision', seccion: 'Encontrar el producto', titulo: 'Filtrar por la última revisión', puntos: [
+    'Sin revisar, Revisado hoy, Últimos 7 días, Últimos 30 días, Últimos 3 meses o Más de 3 meses. Cada filtro dice cuántos hay.',
+    'Empieza siempre por «Sin revisar». Toca un producto y se abre su revisión.',
+  ] },
+  { id: 'revision-orden', seccion: 'Encontrar el producto', titulo: 'Orden, categoría y persona', puntos: [
+    '«Más antiguos primero» pone arriba lo que lleva más tiempo sin revisar.',
+    'Filtra por categoría para trabajar una zona del local; por persona, para ver lo que revisó cada quien.',
+  ] },
   { id: 'categorias', seccion: 'Encontrar el producto', titulo: 'Categorías', puntos: [
     'Cada tarjeta es una categoría grande del local: Iluminación, Plomería, Herramientas...',
     'Muestra cuántas familias y productos tiene, el stock y el rango de precios.',
@@ -36,8 +48,16 @@ export const PASOS: Paso[] = [
   ] },
   { id: 'detalle', seccion: 'Encontrar el producto', titulo: 'Detalle del producto', puntos: [
     'Aquí ves precio, existencias, costo, precios por cantidad y datos.',
-    'Toca «Editar» para completar o corregir la información.',
+    '«Editar» cambia un dato suelto; para dejar el producto al día usa «Revisar», más abajo.',
     '«Familia» y «Medidas» abren las otras variantes; «Mover...» lo cambia de sitio.',
+  ] },
+  { id: 'estado', seccion: 'Encontrar el producto', titulo: 'Estado: la última revisión', puntos: [
+    'Dice cuándo se revisó el producto y quién lo hizo. Verde hasta 30 días, ámbar hasta 3 meses y rojo después.',
+    'Toca «Revisar»: se abren todos los datos del producto.',
+  ] },
+  { id: 'revisar', seccion: 'Encontrar el producto', titulo: 'Revisar el producto', puntos: [
+    'Es el formulario completo del producto. Arriba dice lo que le falta.',
+    'Recorre cada sección de arriba abajo, compara con el producto real y corrige. Así se ve cada campo:',
   ] },
 
   // B. Datos del producto
@@ -129,8 +149,9 @@ export const PASOS: Paso[] = [
   ], ejemplo: '20 tornillos pesan 36 g  →  1.8 g por unidad' },
 
   // F. Guardar
-  { id: 'guardar', seccion: 'Guardar', titulo: 'Guardar cambios', puntos: [
-    'Revisa que no quede ningún campo vacío y toca «Guardar cambios».',
+  { id: 'revisado', seccion: 'Guardar', titulo: 'Revisado', puntos: [
+    'El botón está al final: solo llegas a él después de pasar por todas las secciones.',
+    'Dice si aún falta algo. Al tocarlo guarda los cambios y el producto queda revisado hoy, a tu nombre.',
     'Si dice que ya existe uno con el mismo nombre, marca y medida, no lo dupliques: busca el otro y deja uno solo.',
   ] },
 
@@ -185,6 +206,10 @@ export const PASOS: Paso[] = [
     'Aquí se reactivan. Los que no tienen ventas ni registros se pueden eliminar.',
     'Los desactivados sin registros se borran solos a los 3 meses.',
   ] },
+  { id: 'revision-grupo', seccion: 'Grupo de medidas', titulo: 'Revisión del grupo', puntos: [
+    'Al final de la página del grupo: cada medida con su última revisión, la más atrasada arriba.',
+    'Toca una medida para revisarla. Repite hasta que todo el grupo quede en verde.',
+  ] },
 
   // I. Listas de trabajo
   { id: 'por-completar', seccion: 'Listas de trabajo', titulo: 'Por completar', puntos: [
@@ -234,4 +259,5 @@ export const COMPLETO = [
   'Stock mínimo y prioridad',
   'Fracción, peso por unidad y precios por cantidad si aplican',
   'Medidas del grupo ordenadas, sin repetidos',
+  'Revisión terminada con el botón «Revisado»',
 ]
