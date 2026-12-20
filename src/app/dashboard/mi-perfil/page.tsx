@@ -25,13 +25,14 @@ export default async function MiPerfilPage() {
       <MiPerfilForm perfil={perfil as any} temaInicial={leerTema((await cookies()).get(COOKIE_TEMA)?.value)}>
         <VerificacionDosPasos />
       </MiPerfilForm>
-      <section className="space-y-1 rounded-2xl border border-linea bg-superficie p-4">
-        <h2 className="text-base font-bold text-tinta">Avisos por voz</h2>
-        <p className="text-sm text-suave">
-          El equipo dice en voz alta los pagos confirmados y cuando un cliente pide un asesor por WhatsApp. Queda activado
-          en este equipo: al abrir la app, arranca con el primer toque en la pantalla.
-        </p>
-        <BotonVozPagos />
+      <section className="grid items-center gap-4 rounded-2xl border border-linea bg-superficie p-4 sm:grid-cols-[1fr_auto] sm:p-5">
+        <div>
+          <h2 className="mb-1 text-lg font-bold text-tinta">Avisos por voz</h2>
+          <p className="text-sm text-suave">
+            Escucha los pagos confirmados y las solicitudes de asesor por WhatsApp. La preferencia se guarda en este equipo y la voz se inicia con el primer toque al abrir la app.
+          </p>
+        </div>
+        <BotonVozPagos compacto className="justify-center rounded-xl border border-linea bg-superficie-2 px-4 aria-pressed:border-entra/40 aria-pressed:text-entra" />
       </section>
     </div>
   )

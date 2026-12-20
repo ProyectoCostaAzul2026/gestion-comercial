@@ -16,7 +16,7 @@ export function EtiquetaRevision({ revisadoEn }: { revisadoEn: string | null }) 
   const tramo = tramoRevision(revisadoEn)
   const { clase, Icono } = ESTILO[tramo]
   return (
-    <span className={`inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-sm font-semibold ${clase}`}>
+    <span className={`inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-semibold ${clase}`}>
       <Icono className="size-3.5" strokeWidth={2.5} aria-hidden />{textoTramo(tramo)}
     </span>
   )
@@ -31,20 +31,22 @@ export function rutaRevisar(productoId: string, volver?: 'revision') {
 export function EstadoRevisionProducto({ productoId, revisadoEn, revisor }: { productoId: string; revisadoEn: string | null; revisor: string | null }) {
   return (
     <section className="space-y-3 rounded-2xl bg-superficie p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-lg font-bold text-tinta">Estado</h2>
-          <p className="text-[15px] text-tinta">{textoRevision(revisadoEn, revisor)}</p>
-          {revisadoEn && <p className="text-sm text-suave">{fechaRevision(revisadoEn)}</p>}
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-bold text-tinta">Última revisión</h2>
         <EtiquetaRevision revisadoEn={revisadoEn} />
       </div>
+      {revisadoEn && (
+        <div className="wrap-anywhere">
+          <p className="text-[15px] text-tinta">{textoRevision(revisadoEn, revisor)}</p>
+          <p className="text-sm text-suave">{fechaRevision(revisadoEn)}</p>
+        </div>
+      )}
       <p className="text-sm text-suave">
-        «Revisar» abre todos los datos del producto. Al recorrerlos y tocar «Revisado» al final, queda al día.
+        Comprueba los datos del producto y toca «Revisado» al final del formulario.
       </p>
       <Link href={rutaRevisar(productoId)}
         className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accion px-4 text-[15px] font-semibold text-sobre-accion hover:brightness-105">
-        <ClipboardCheck className="size-[18px]" strokeWidth={2.25} aria-hidden />Revisar
+        <ClipboardCheck className="size-[18px]" strokeWidth={2.25} aria-hidden />Revisar producto
       </Link>
     </section>
   )

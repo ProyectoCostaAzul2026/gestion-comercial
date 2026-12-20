@@ -5,7 +5,8 @@
 // conversaciones reales se atienden en la bandeja (/dashboard/whatsapp).
 
 import { useMemo, useRef, useState } from 'react'
-import { CircleAlert, List, MapPin, RotateCcw, Send, Sparkles } from 'lucide-react'
+import { OpcionConfig } from './opcion-config'
+import { CircleAlert, List, MapPin, RotateCcw, Send, MessagesSquare } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -110,25 +111,23 @@ export function AsistenteSimulador({ web, falta, config = CONFIG_POR_DEFECTO, ia
 
       <section className="overflow-hidden rounded-2xl border border-linea bg-superficie">
         <div className="flex items-center justify-between gap-2 border-b border-linea px-4 py-2">
-          <p className="font-semibold text-tinta">Simulador</p>
-          <div className="flex flex-wrap items-center gap-2">
-            {iaDisponible && (
-              <label className="flex min-h-11 items-center gap-2 text-sm text-tinta" title="Cambiarlo reinicia la conversación">
-                <input type="checkbox" checked={conIA} disabled={ocupado} onChange={(e) => reiniciar(e.target.checked)} />
-                <Sparkles className="size-4 text-enlace" aria-hidden /> Con IA (gasta del presupuesto)
-              </label>
-            )}
-            <Button variant="outline" className="h-11" disabled={ocupado} onClick={() => reiniciar()}><RotateCcw className="size-4" aria-hidden /> Reiniciar</Button>
-          </div>
+          <h2 className="flex items-center gap-2 text-lg font-bold text-tinta"><MessagesSquare className="size-5 text-enlace" aria-hidden />Simulador</h2>
+          <Button variant="outline" className="h-11" disabled={ocupado} onClick={() => reiniciar()}><RotateCcw className="size-4" aria-hidden /> Reiniciar</Button>
         </div>
+        {iaDisponible && (
+          <div className="p-2">
+            <OpcionConfig titulo="Probar con IA" ayuda="Consume presupuesto. Cambiar esta opción reinicia la conversación."
+              valor={conIA} bloqueada={ocupado} cambiar={v => reiniciar(v)} />
+          </div>
+        )}
         <div className="max-h-[60vh] min-h-72 space-y-2 overflow-y-auto bg-fondo p-3" aria-live="polite">
           {burbujas.length === 0 && (
-            <div className="mx-auto max-w-sm space-y-3 py-6 text-center">
+            <div className="mx-auto max-w-sm space-y-3 py-5 text-center">
               <h3 className="font-bold text-tinta">Prueba una conversación</h3>
               <p className="text-sm text-suave">Usa la configuración guardada y el catálogo real. No envía mensajes ni crea pedidos.</p>
-              <div className="flex flex-wrap justify-center gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {['Hola', 'Horario', 'Codo PVC 1/2', 'Asesor'].map(ejemplo =>
-                  <Button key={ejemplo} variant="outline" disabled={ocupado} onClick={() => enviar({ tipo: 'texto', texto: ejemplo }, ejemplo)}>{ejemplo}</Button>)}
+                  <Button key={ejemplo} className="min-h-11 rounded-xl bg-superficie text-enlace" variant="outline" disabled={ocupado} onClick={() => enviar({ tipo: 'texto', texto: ejemplo }, ejemplo)}>{ejemplo}</Button>)}
               </div>
             </div>
           )}

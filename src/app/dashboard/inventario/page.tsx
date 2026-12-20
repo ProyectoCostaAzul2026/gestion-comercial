@@ -62,19 +62,21 @@ export default async function InventarioPage() {
           </div>
           <Link
             href="/dashboard/inventario/revision"
-            className="mt-2 flex min-h-12 items-center gap-3 rounded-xl bg-superficie px-4 py-2 text-[15px] font-semibold text-tinta hover:bg-superficie-2"
+            className="mt-2 flex min-h-16 items-center gap-3 rounded-xl bg-linear-to-r from-[#115d96] to-[#092740] px-3 py-3 text-[15px] font-semibold text-white hover:brightness-110"
           >
-            <CheckCheck className="size-[22px] shrink-0 text-entra" strokeWidth={1.75} aria-hidden />
+            <CheckCheck className="size-6 shrink-0 text-[#ffdf16]" aria-hidden />
             <span className="min-w-0 flex-1">
-              Revisión del catálogo
+              <span className="flex flex-wrap items-center justify-between gap-x-2">
+                Revisión del catálogo
+                {!errorRevision && <strong className="text-sm text-[#ffdf16]">{avanceRevision}% al día</strong>}
+              </span>
               {!errorRevision && (
-                <span className="mt-1 block h-1.5 rounded-full bg-realce" aria-hidden>
-                  <span className="block h-1.5 rounded-full bg-entra" style={{ width: `${avanceRevision}%` }} />
+                <span className="mt-1.5 block h-1.5 rounded-full bg-white/20" aria-hidden>
+                  <span className="block h-full rounded-full bg-[#ffdf16]" style={{ width: `${avanceRevision}%` }} />
                 </span>
               )}
             </span>
-            {!errorRevision && <span className="cifra text-lg font-bold">{avanceRevision}% al día</span>}
-            <ChevronRight className="size-5 shrink-0 text-tenue" aria-hidden />
+            <ChevronRight className="size-4 shrink-0" aria-hidden />
           </Link>
           {(porCompletar ?? 0) > 0 && (
             <Link

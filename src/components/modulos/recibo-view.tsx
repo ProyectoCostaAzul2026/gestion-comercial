@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useSyncExternalStore } from 'react'
-import { Printer, MessageCircle } from 'lucide-react'
+import { Printer, MessageCircle, Check, ReceiptText, FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { enlaceWhatsApp } from '@/lib/whatsapp'
 import { toast } from '@/lib/avisos'
@@ -260,42 +260,43 @@ export function ReciboView({ venta, items, servicios, pagos, config }: ReciboVie
   }
 
   return (
-    <div>
-      <div className="mb-6 space-y-3 print:hidden">
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" className="h-12 flex-1 bg-accion px-5 text-base font-bold text-sobre-accion hover:bg-accion/90 sm:flex-none" disabled={imprimiendo} onClick={() => handleImprimir('pos')}>
-            <Printer className="mr-2 size-5" aria-hidden />Imprimir recibo
-          </Button>
-          <div role="group" aria-label="Ancho del papel de la impresora" className="flex rounded-xl border border-linea p-1">
-            {(['80', '58'] as const).map((a) => (
-              <button key={a} type="button" aria-pressed={ancho === a} onClick={() => elegirAncho(a)}
-                className={`min-h-10 rounded-lg px-3 text-sm font-semibold ${ancho === a ? 'bg-superficie-2 text-tinta' : 'text-suave'}`}>
-                {a} mm
-              </button>
-            ))}
-          </div>
+    <div className="mx-auto grid max-w-4xl items-start gap-6 md:grid-cols-2 print:block">
+      <section className="space-y-3 rounded-2xl bg-superficie p-3 sm:p-4 print:hidden">
+        <div className="flex items-center gap-2">
+          <ReceiptText className="size-5 text-enlace" aria-hidden />
+          <h2 className="text-lg font-bold text-tinta">Papel de la impresora POS</h2>
         </div>
-        <p className="text-xs text-tenue">
-          Imprime en la impresora POS de este equipo, con el papel de {ancho} mm (se recuerda en este equipo). En el diálogo,
-          elige la impresora térmica y quita los encabezados y pies de página del navegador.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <Button type="button" variant="outline" disabled={imprimiendo} onClick={() => handleImprimir('carta')}>
-            <Printer className="mr-2 size-4" aria-hidden />Imprimir en carta
+        <div role="group" aria-label="Ancho del papel de la impresora" className="grid grid-cols-2 gap-1 rounded-xl bg-fondo p-1">
+          {(['80', '58'] as const).map(a => (
+            <button key={a} type="button" aria-pressed={ancho === a} onClick={() => elegirAncho(a)}
+              className={`flex min-h-11 items-center justify-center gap-2 rounded-lg text-[15px] font-bold ${ancho === a ? 'bg-superficie-2 text-enlace ring-1 ring-enlace' : 'text-suave'}`}>
+              {ancho === a && <Check className="size-4" aria-hidden />}{a} mm
+            </button>
+          ))}
+        </div>
+        <Button type="button" className="h-12 w-full bg-accion text-base font-bold text-sobre-accion hover:bg-accion/90" disabled={imprimiendo} onClick={() => handleImprimir('pos')}>
+          <Printer className="size-5" aria-hidden />Imprimir recibo
+        </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button type="button" variant="outline" className="min-h-11 px-1" disabled={imprimiendo} onClick={() => handleImprimir('carta')} aria-label="Imprimir en carta">
+            <FileText className="size-4" aria-hidden />En carta
           </Button>
-          <Button type="button" variant="outline" className="text-entra" onClick={handleWhatsAppCliente}>
-            <MessageCircle className="mr-2 size-4" aria-hidden />WhatsApp cliente
+          <Button type="button" variant="outline" className="min-h-11 px-1 text-entra" onClick={handleWhatsAppCliente} aria-label="WhatsApp cliente">
+            <MessageCircle className="size-4" aria-hidden />WhatsApp
           </Button>
           {config?.whatsapp_negocio && (
-            <Button type="button" variant="outline" className="text-enlace" onClick={handleWhatsAppNegocio}>
-              <MessageCircle className="mr-2 size-4" aria-hidden />Factura electrónica
+            <Button type="button" variant="outline" className="col-span-2 min-h-11 text-enlace" onClick={handleWhatsAppNegocio}>
+              <MessageCircle className="size-4" aria-hidden />Factura electrónica
             </Button>
           )}
         </div>
-      </div>
+        <details className="border-t border-linea text-sm text-suave">
+          <summary className="min-h-11 cursor-pointer pt-3 font-semibold text-enlace">Cómo imprimir en papel térmico</summary>
+          El ancho de {ancho} mm se recuerda en este equipo. Al imprimir, elige la impresora térmica y quita los encabezados y pies de página del navegador.
+        </details>
+      </section>
 
-      {/* Vista previa recibo POS — papel claro centrado sobre el fondo oscuro */}
-      <div className="mx-auto max-w-xs rounded-2xl border border-linea bg-white p-4 font-mono text-xs text-slate-900 shadow-xl">
+      <div className={`mx-auto w-full wrap-anywhere rounded-xl border border-linea bg-white p-4 font-mono text-xs text-slate-900 shadow-xl print:max-w-xs ${ancho === '58' ? 'max-w-[252px]' : 'max-w-xs'}`}>
         <div className="mb-3 space-y-0.5 text-center">
           <p className="text-sm font-bold text-slate-900">{config?.nombre ?? 'Mi Negocio'}</p>
           {config?.regimen && <p className="text-slate-500">{config.regimen}</p>}

@@ -43,9 +43,9 @@ export default async function GrupoMedidasPage({
           {/* Un grupo de medidas lleva una sola foto, arriba */}
           <MiniaturaProducto url={fotoGrupo} nombre={producto.nombre} tam="md" />
           <div className="min-w-0">
-            <h1 className="truncate text-lg font-bold text-tinta">{producto.nombre}</h1>
-            <p className="truncate text-sm text-suave">
-              Grupo de medidas{producto.marca ? `, ${producto.marca}` : ''}, {miembros.length} {miembros.length === 1 ? 'medida' : 'medidas'}
+            <h1 className="line-clamp-2 text-lg leading-tight font-bold wrap-anywhere text-tinta">{producto.nombre}</h1>
+            <p className="text-sm wrap-anywhere text-suave">
+              {producto.marca && `${producto.marca} · `}{miembros.length} {miembros.length === 1 ? 'medida' : 'medidas'}
             </p>
           </div>
         </div>
@@ -60,19 +60,22 @@ export default async function GrupoMedidasPage({
           proveedoresDisponibles={proveedores ?? []}
         />
         {!errorRevision && ids.length > 0 && (
-          <section className="mt-5 space-y-3">
-            <div>
-              <h2 className="text-lg font-bold text-tinta">Revisión del grupo</h2>
-              <p className="text-[15px] text-suave">
-                {alDiaGrupo} de {ids.length} {ids.length === 1 ? 'medida revisada' : 'medidas revisadas'} en los últimos 30 días.
-                Revisa cada medida: arriba la que lleva más tiempo sin revisar.
-              </p>
+          <section className="mt-5 overflow-hidden rounded-2xl bg-superficie">
+            <div className="space-y-2 border-b border-linea p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-lg font-bold text-tinta">Revisión del grupo</h2>
+                <strong className="text-sm tabular-nums text-enlace">{alDiaGrupo} de {ids.length}</strong>
+              </div>
+              <div className="h-1.5 rounded-full bg-realce" aria-hidden>
+                <div className="h-full rounded-full bg-entra" style={{ width: `${alDiaGrupo / ids.length * 100}%` }} />
+              </div>
+              <p className="text-sm text-suave">Medidas revisadas en los últimos 30 días. Las que llevan más tiempo sin revisar aparecen primero.</p>
             </div>
-            <ul className="divide-y divide-linea overflow-hidden rounded-2xl bg-superficie">
+            <ul className="divide-y divide-linea">
               {porRevisar.map(r => (
                 <li key={r.id}>
-                  <Link href={rutaRevisar(r.id)} className="flex min-h-14 items-center gap-3 px-4 py-2 hover:bg-superficie-2">
-                    <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-tinta">{r.unidad_medida ?? r.nombre}</span>
+                  <Link href={rutaRevisar(r.id)} className="flex min-h-14 items-center gap-2 px-3 py-2 hover:bg-superficie-2">
+                    <span className="min-w-0 flex-1 wrap-anywhere text-[15px] font-semibold text-tinta">{r.unidad_medida ?? r.nombre}</span>
                     <EtiquetaRevision revisadoEn={r.revisado_en} />
                     <ChevronRight className="size-5 shrink-0 text-tenue" aria-hidden />
                   </Link>

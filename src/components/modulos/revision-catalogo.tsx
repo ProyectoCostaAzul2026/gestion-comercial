@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Search } from 'lucide-react'
+import { Search, ChevronRight, ChevronDown, SlidersHorizontal, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import Link from 'next/link'
 import { MiniaturaProducto } from '@/components/ui/producto-miniatura'
@@ -34,8 +34,14 @@ export type ProductoRevision = {
   revisado_por: string | null
 }
 
+// Los tramos no se acumulan. Mostrar límites explícitos en la leyenda y el selector.
+const RANGO: Record<FiltroRevision, string> = {
+  todos: 'Todas las fechas', hoy: 'Hoy', semana: 'De 1 a 7 días', mes: 'De 8 a 30 días',
+  trimestre: 'De 31 a 90 días', antiguo: 'Más de 90 días', sin_revisar: 'Sin revisar',
+}
+
 const POR_PAGINA = 60
-const SELECT = 'h-11 w-full rounded-lg border border-linea bg-superficie-2 px-3 text-[16px] text-tinta'
+const SELECT = 'h-11 w-full min-w-0 rounded-xl border border-linea bg-superficie-2 px-3 text-[16px] text-tinta'
 
 const normalizar = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const esFiltro = (v: string | null): v is FiltroRevision => FILTROS_REVISION.some(f => f.id === v)
@@ -88,51 +94,77 @@ export function RevisionCatalogo({ productos, categorias, personas }: {
     return { avance: avanceRevision(fechas, ahora), alDia: c.hoy + c.semana + c.mes, total: c }
   }, [productos, ahora])
 
+  const extras = Number(!!categoria) + Number(!!revisor) + Number(orden !== 'antiguos')
   return (
-    <div className="space-y-4">
-      <section className="space-y-2 rounded-2xl bg-superficie p-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-lg font-bold text-tinta">Avance del catálogo</h2>
-          <p className="cifra text-[28px] font-bold leading-none text-tinta">{avance}%</p>
+    <div className="space-y-3">
+      <section className="overflow-hidden rounded-2xl bg-superficie">
+        <div className="flex items-center gap-4 bg-linear-to-br from-[#115d96] to-[#092740] p-4 text-white sm:px-6">
+          <div className="relative grid size-20 shrink-0 place-items-center">
+            <svg viewBox="0 0 80 80" aria-hidden className="absolute inset-0 -rotate-90 fill-none" strokeWidth="7">
+              <circle cx="40" cy="40" r="35" stroke="#ffffff30" />
+              {avance > 0 && <circle cx="40" cy="40" r="35" pathLength="100" stroke="#ffdf16" strokeLinecap="round" strokeDasharray={`${avance} 100`} />}
+            </svg>
+            <strong className="text-xl tabular-nums">{avance}%</strong>
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-white">Avance del catálogo</h2>
+            <p className="text-[15px] leading-snug text-blue-50"><strong className="text-[#ffdf16]">{alDia} de {total.todos}</strong> productos revisados en los últimos {DIAS_REVISION_AL_DIA} días</p>
+          </div>
+          <dl className="ml-auto hidden shrink-0 gap-6 border-l border-white/25 pl-6 md:flex">
+            <div>
+              <dt className="text-sm text-blue-100">Revisados hoy</dt>
+              <dd className="text-2xl font-bold tabular-nums">{total.hoy}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-blue-100">Sin revisar</dt>
+              <dd className="text-2xl font-bold tabular-nums">{total.sin_revisar}</dd>
+            </div>
+          </dl>
         </div>
-        {/* Cada producto en su tiempo desde la última revisión, de lo más reciente a lo nunca revisado */}
-        <div className="flex h-3 overflow-hidden rounded-full bg-realce" role="img"
-          aria-label={TRAMOS_REVISION.map(t => `${t.texto}: ${total[t.id]}`).join(', ')}>
-          {TRAMOS_REVISION.map(t => total[t.id] > 0 && (
-            <div key={t.id} className={COLOR_TRAMO[t.id]} style={{ width: `${(total[t.id] / Math.max(total.todos, 1)) * 100}%` }} />
-          ))}
-        </div>
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-suave">
-          {TRAMOS_REVISION.map(t => (
-            <li key={t.id} className="flex items-center gap-1.5">
-              <span aria-hidden className={`size-2.5 rounded-full ${COLOR_TRAMO[t.id]} ${t.id === 'sin_revisar' ? 'ring-1 ring-inset ring-linea' : ''}`} />
-              {t.texto} <span className="cifra text-base text-tinta">{total[t.id]}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="text-sm text-suave">
-          {alDia} de {productos.length} productos revisados en los últimos {DIAS_REVISION_AL_DIA} días. Toca un producto para
-          revisarlo: se abren todos sus datos y al final está el botón «Revisado».
-        </p>
+        <details className="group px-4">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-tinta">
+            Por antigüedad
+            <span className="ml-auto text-suave md:hidden">{total.sin_revisar} sin revisar</span>
+            <ChevronDown aria-hidden className="size-4 group-open:rotate-180 md:ml-auto" />
+          </summary>
+          <div className="mb-3 flex h-2 overflow-hidden rounded-full bg-realce" aria-hidden>
+            {TRAMOS_REVISION.map(t => total[t.id] > 0 && (
+              <div key={t.id} className={COLOR_TRAMO[t.id]} style={{ width: `${(total[t.id] / total.todos) * 100}%` }} />
+            ))}
+          </div>
+          <ul className="grid gap-x-6 gap-y-2 pb-4 text-sm text-suave sm:grid-cols-2">
+            {TRAMOS_REVISION.map(t => (
+              <li key={t.id} className="flex items-center gap-2">
+                <span aria-hidden className={`size-2.5 rounded-full ${COLOR_TRAMO[t.id]}`} />
+                {RANGO[t.id]} <strong className="ml-auto tabular-nums text-tinta">{total[t.id]}</strong>
+              </li>
+            ))}
+          </ul>
+        </details>
       </section>
 
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Última revisión">
-        {FILTROS_REVISION.map(({ id, texto: etiqueta }) => (
-          <button key={id} type="button" aria-pressed={filtro === id} onClick={() => cambiar('filtro', id === 'todos' ? '' : id)}
-            className={`h-9 rounded-full px-3.5 text-sm font-semibold transition-colors ${filtro === id ? 'bg-tinta text-fondo' : 'bg-superficie text-suave hover:text-tinta'}`}>
-            {etiqueta} <span className="cifra">({cuentas[id]})</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="space-y-2">
-        <div className="relative">
+      <div className="grid gap-2 sm:grid-cols-[1fr_15rem]">
+        <div className="relative min-w-0">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-tenue" aria-hidden />
-          <Input value={texto} onChange={e => { setTexto(e.target.value); setMostrar(POR_PAGINA) }} placeholder="Buscar por nombre, código, marca o medida"
-            aria-label="Buscar" className="h-11 border-linea bg-superficie-2 pl-9 text-[16px] text-tinta placeholder:text-tenue" />
+          <Input value={texto} onChange={e => { setTexto(e.target.value); setMostrar(POR_PAGINA) }} placeholder="Nombre, código, marca o medida"
+            aria-label="Buscar" className="h-11 border-linea bg-superficie-2 pr-10 pl-9 text-[16px] text-tinta placeholder:text-tenue" />
+          {texto && <button type="button" onClick={() => { setTexto(''); setMostrar(POR_PAGINA) }} aria-label="Limpiar búsqueda"
+            className="absolute inset-y-0 right-0 grid w-11 place-items-center text-suave"><X className="size-4" /></button>}
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <select aria-label="Orden" className={`${SELECT} col-span-2 sm:col-span-1`} value={orden} onChange={e => cambiar('orden', e.target.value === 'antiguos' ? '' : e.target.value)}>
+        <select aria-label="Última revisión" className={SELECT} value={filtro} onChange={e => cambiar('filtro', e.target.value === 'todos' ? '' : e.target.value)}>
+          {FILTROS_REVISION.map(({ id }) => <option key={id} value={id}>{RANGO[id]} ({cuentas[id]})</option>)}
+        </select>
+      </div>
+      <details className="group">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-1 text-sm">
+          <strong className="text-tinta">{lista.length} producto{lista.length === 1 ? '' : 's'}</strong>
+          <span className="flex items-center gap-1.5 font-semibold text-enlace">
+            <SlidersHorizontal aria-hidden className="size-4" />Filtros y orden{extras > 0 && ` (${extras})`}
+            <ChevronDown aria-hidden className="size-4 group-open:rotate-180" />
+          </span>
+        </summary>
+        <div className="grid gap-2 pt-1 sm:grid-cols-3">
+          <select aria-label="Orden" className={SELECT} value={orden} onChange={e => cambiar('orden', e.target.value === 'antiguos' ? '' : e.target.value)}>
             <option value="antiguos">Más antiguos primero</option>
             <option value="recientes">Más recientes primero</option>
           </select>
@@ -146,9 +178,7 @@ export function RevisionCatalogo({ productos, categorias, personas }: {
             {personas.map(p => <option key={p.id} value={p.id}>{p.nombre_completo}</option>)}
           </select>
         </div>
-      </div>
-
-      <p className="text-sm text-suave">{lista.length} producto{lista.length === 1 ? '' : 's'}</p>
+      </details>
 
       {lista.length === 0 ? (
         <p className="rounded-2xl bg-superficie p-8 text-center text-[15px] text-suave">No hay productos con estos filtros.</p>
@@ -156,18 +186,19 @@ export function RevisionCatalogo({ productos, categorias, personas }: {
         <ul className="divide-y divide-linea overflow-hidden rounded-2xl bg-superficie">
           {lista.slice(0, mostrar).map(p => (
             <li key={p.id}>
-              <Link href={rutaRevisar(p.id, 'revision')} className="flex items-center gap-3 px-3 py-3 hover:bg-superficie-2">
+              <Link href={rutaRevisar(p.id, 'revision')} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 p-3 hover:bg-superficie-2 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
                 <MiniaturaProducto url={p.imagen_url} nombre={p.nombre} tam="sm" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-semibold text-tinta">{p.nombre}</span>
-                  <span className="block truncate text-sm text-suave">{[p.unidad_medida, p.marca, p.codigo].filter(Boolean).join(', ')}</span>
+                  <span className="block wrap-anywhere text-[15px] font-semibold text-tinta">{p.nombre}</span>
+                  <span className="block wrap-anywhere text-sm text-suave">{[p.unidad_medida, p.marca, p.codigo].filter(Boolean).join(' · ')}</span>
                   {p.revisado_en && (
-                    <span className="block truncate text-sm text-suave">
+                    <span className="block wrap-anywhere text-sm text-suave">
                       {textoRevision(p.revisado_en, p.revisado_por ? nombrePersona.get(p.revisado_por) : null, ahora)}
                     </span>
                   )}
                 </span>
-                <EtiquetaRevision revisadoEn={p.revisado_en} />
+                <span className="col-start-2 sm:col-start-3"><EtiquetaRevision revisadoEn={p.revisado_en} /></span>
+                <ChevronRight aria-hidden className="col-start-3 row-start-1 size-4 text-tenue sm:col-start-4" />
               </Link>
             </li>
           ))}
