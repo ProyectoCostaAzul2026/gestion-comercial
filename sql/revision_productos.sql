@@ -4,7 +4,8 @@
 -- persona que recorre todos los datos del producto: «Revisar» abre Editar producto en modo revisión y el botón «Revisado»,
 -- al final del formulario, guarda y llama a marcar_productos_revisados. Así Inventario › Revisión muestra qué falta.
 --
--- Estado: preparado; se aplica en la base real con el sí de Luis.
+-- Aplicada en la base real el 20-dic-2026 con el sí de Luis (migración revision_productos), sin el begin y commit de este
+-- archivo. Después: avisos de seguridad sin cambios y prueba de fuga de la web sin fallas (112 de 112 tablas cerradas).
 --
 -- Deshacer: ver el final.
 
