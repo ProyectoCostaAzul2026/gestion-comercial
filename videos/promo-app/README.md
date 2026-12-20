@@ -41,3 +41,15 @@ celular, en modo claro, con grabaciones reales de la app usando datos de demostr
    Sin música: `--props='{"conMusica":false}'`.
 
 Las grabaciones, la música, los efectos, las fotos y el video final no se suben al repositorio (`.gitignore`).
+
+## Tutorial para el equipo: completar un producto
+
+Composición `TutorialProducto` (1920x1080, unos 13 minutos). El guion está en `src/tutorial/pasos.ts` (título, reglas,
+ejemplo y si es solo del administrador) y la composición en `src/tutorial/TutorialProducto.tsx`: cada paso muestra la
+captura en un celular con el campo marcado. La duración de cada paso sale de lo que hay que leer.
+
+1. Servidor de demostración con dos productos más (un cable por metro y un tornillo con peso):
+   `node demo/servidor-tutorial.js`. La app compilada contra ese servidor en el puerto 3000, como arriba.
+2. Capturas: `node demo/capturar-tutorial.js public/tutorial` (o solo algunas: `... public/tutorial nombre,fraccion`).
+   Deja los PNG y `capturas.json` con la marca de cada campo; no se suben al repositorio.
+3. Render: `npx remotion render TutorialProducto out/tutorial-productos.mp4 --codec=h264 --crf=24`.

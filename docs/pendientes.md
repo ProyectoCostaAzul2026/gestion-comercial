@@ -106,6 +106,20 @@ completo:
   `docs/acta-decisiones-web.md`; etapas 0 (seguridad) y 1 (esquema `web` aislado) aplicadas en producción el
   2026-12-16, con la prueba de fuga en verde.
 
+## Mapa del local y códigos en los cajones (plan, 20-dic)
+
+Plan del dueño, todavía sin uso real porque exige organizar el local con detalle:
+
+1. **Mapa de la ferretería**: grabar un video recorriendo el local y armar con él una página (HTML dentro del sistema)
+   con la estructura real: zonas, estantes, cajones y racks. Cada lugar tiene un código propio (por ejemplo `E3-C12`).
+2. **Asignar productos a lugares**: desde el mapa o desde el producto. La columna `productos.ubicacion` ya se llena con un
+   formato estándar («Estante 3», «Cajón 12», «Rack cables»; ver la guía del catálogo), así que se pasa al mapa sin
+   volver a escribirla. Probablemente una tabla `ubicaciones` (lugar, zona, posición en el mapa) y `productos.ubicacion_id`.
+3. **Códigos para escanear en el lugar, no en el producto**: un tornillo no lleva código, pero su cajón sí. En Nueva venta,
+   leer el código del cajón (cámara del celular o lector USB) agrega el producto; si el cajón guarda varias medidas, se
+   elige la medida.
+4. **Prueba**: primero en una sola zona (por ejemplo la tornillería) antes de organizar todo el local.
+
 ## Videos promocionales
 
 Se harán con Remotion (videos escritos en React, el mismo lenguaje de la app); las skills `remotion-*` ya están instaladas
@@ -121,6 +135,12 @@ sube al repositorio.
    firma "By: Luis Ortiz". Inicio con explosión y efectos de sonido (teclas, toques, cobro, notificaciones) desde el
    2026-11-19. Cómo rehacerlo en `videos/promo-app/README.md`. Falta: que el dueño lo revise y, si quiere,
    cambiar la música por una pista suya (mismo pulso, 120 por minuto) o grabar una versión horizontal.
+
+3. **Tutorial para el equipo: completar un producto del catálogo** (20-dic, `videos/promo-app/src/tutorial/`, horizontal
+   1920x1080, unos 13 minutos): 45 pasos en 10 partes con capturas reales de la app (datos de demostración) y el campo
+   marcado: buscar el producto, datos, IVA y costos, existencias, formas de vender, grupo de medidas (con la escala de
+   precios), familias y tarjetas, listas de trabajo y lo del administrador. Lo acompaña una guía escrita con las reglas y
+   el plan de trabajo (con las cifras del catálogo; no se sube al repositorio). Cómo rehacerlo en el README del video.
 
 Para el video de la ferretería se necesita del dueño: el logo en buena calidad, fotos o videos del local y del equipo, la música (con
 licencia libre) y si el video lleva voz (grabada por alguien del negocio o generada). La licencia de Remotion es gratuita
