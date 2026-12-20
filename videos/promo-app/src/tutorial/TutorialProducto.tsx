@@ -1,11 +1,15 @@
 // Tutorial "Completar un producto del catálogo" (1920x1080): cada paso muestra la captura de la app en un celular, con
-// el campo marcado y un acercamiento suave, y al lado el título, las reglas y un ejemplo. Las capturas salen de
-// demo/capturar-tutorial.js (datos ficticios) y quedan en public/tutorial con sus marcas en capturas.json.
+// el campo marcado y un acercamiento suave, y al lado el título, las reglas y un ejemplo, con narración. Las capturas
+// salen de demo/capturar-tutorial.js (datos ficticios) y quedan en public/tutorial con sus marcas en capturas.json; la
+// voz sale de demo/narrar.mjs (Piper) en public/tutorial/voz, con la duración de cada frase en duraciones.json. Cada
+// tramo dura lo que dura su narración y cada punto aparece cuando la voz empieza a decirlo.
 
+import { Audio } from '@remotion/media'
 import { AbsoluteFill, Img, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
 import capturas from '../../public/tutorial/capturas.json'
+import duracionesVoz from '../../public/tutorial/voz/duraciones.json'
 import { C, LETRA } from '../tema'
-import { COMPLETO, PASOS, SECCIONES, type Paso } from './pasos'
+import { COMPLETO, PASOS, SECCIONES, VOZ_CIERRE, VOZ_INTRO, type Paso } from './pasos'
 
 const FPS = 30
 const INTRO = 7 * FPS
@@ -13,29 +17,61 @@ const TITULO_SECCION = 3 * FPS
 const CIERRE = 18 * FPS
 const NAVY = '#0c2340'
 
-/** Segundos de un paso según lo que hay que leer (unas 2,6 palabras por segundo, más el tiempo de mirar la pantalla) */
-export function duracionPaso(p: Paso): number {
-  const palabras = [p.titulo, ...p.puntos, p.ejemplo ?? ''].join(' ').split(/\s+/).filter(Boolean).length
-  return Math.round((4 + palabras / 2.6) * FPS)
+const DUR_VOZ = duracionesVoz as Record<string, number>
+const ANTES = 12 // cuadros antes de la primera frase
+const PAUSA = 9 // cuadros entre frases
+const COLA = 30 // cuadros después de la última frase
+
+type Frase = { clave: string; inicio: number; dur: number }
+
+/** Frases narradas una tras otra: en qué cuadro empieza cada una y cuánto dura el tramo (al menos `minimo`) */
+function cronograma(claves: string[], minimo: number, cola = COLA): { frases: Frase[]; dur: number } {
+  let f = ANTES
+  const frases = claves.map((clave) => {
+    const dur = Math.ceil((DUR_VOZ[clave] ?? 0) * FPS)
+    const frase = { clave, inicio: f, dur }
+    f += dur + PAUSA
+    return frase
+  })
+  return { frases, dur: Math.max(minimo, f - PAUSA + cola) }
 }
 
 type Tramo = { tipo: 'intro' } | { tipo: 'seccion'; nombre: string; indice: number } | { tipo: 'paso'; paso: Paso; numero: number } | { tipo: 'cierre' }
 
-export const TRAMOS: { inicio: number; dur: number; t: Tramo }[] = (() => {
-  const out: { inicio: number; dur: number; t: Tramo }[] = []
+export const TRAMOS: { inicio: number; dur: number; t: Tramo; frases: Frase[] }[] = (() => {
+  const out: { inicio: number; dur: number; t: Tramo; frases: Frase[] }[] = []
   let f = 0
-  const poner = (dur: number, t: Tramo) => { out.push({ inicio: f, dur, t }); f += dur }
-  poner(INTRO, { tipo: 'intro' })
+  const poner = (t: Tramo, c: { frases: Frase[]; dur: number }) => { out.push({ inicio: f, dur: c.dur, t, frases: c.frases }); f += c.dur }
+  poner({ tipo: 'intro' }, cronograma(VOZ_INTRO.map((_, i) => `intro-${i}`), INTRO))
   let numero = 0
   SECCIONES.forEach((s, i) => {
-    poner(TITULO_SECCION, { tipo: 'seccion', nombre: s, indice: i })
-    for (const p of PASOS.filter((x) => x.seccion === s)) { numero += 1; poner(duracionPaso(p), { tipo: 'paso', paso: p, numero }) }
+    poner({ tipo: 'seccion', nombre: s, indice: i }, cronograma([`seccion-${i}`], TITULO_SECCION, 18))
+    for (const p of PASOS.filter((x) => x.seccion === s)) {
+      numero += 1
+      poner({ tipo: 'paso', paso: p, numero }, cronograma(p.voz.map((_, k) => `${p.id}-${k}`), 4 * FPS))
+    }
   })
-  poner(CIERRE, { tipo: 'cierre' })
+  poner({ tipo: 'cierre' }, cronograma(['cierre-inicio', ...VOZ_CIERRE.items.map((_, i) => `cierre-item-${i}`), 'cierre-fin'], CIERRE, 60))
   return out
 })()
 
 export const DURACION_TUTORIAL = TRAMOS.reduce((s, t) => s + t.dur, 0)
+
+/** La voz del tramo: cada frase suena desde su cuadro */
+function Voz({ frases }: { frases: Frase[] }) {
+  return (
+    <>
+      {frases.map((fr) => (
+        <Sequence key={fr.clave} from={fr.inicio} durationInFrames={fr.dur + 2} layout="none">
+          <Audio src={staticFile(`tutorial/voz/${fr.clave}.wav`)} />
+        </Sequence>
+      ))}
+    </>
+  )
+}
+
+/** Aparece suave cuando la voz empieza a decirlo */
+const aparece = (f: number, desde: number) => interpolate(f, [desde - 4, desde + 12], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
 
 const marcas = Object.fromEntries((capturas as { id: string; marca: Paso['marca'] | null }[]).map((c) => [c.id, c.marca]))
 
@@ -77,7 +113,7 @@ function Barra({ desde }: { desde: number }) {
   )
 }
 
-function PasoVista({ paso, numero, desde }: { paso: Paso; numero: number; desde: number }) {
+function PasoVista({ paso, numero, desde, frases }: { paso: Paso; numero: number; desde: number; frases: Frase[] }) {
   const f = useCurrentFrame()
   const { fps } = useVideoConfig()
   const entra = spring({ frame: f, fps, config: { damping: 18 } })
@@ -94,7 +130,7 @@ function PasoVista({ paso, numero, desde }: { paso: Paso; numero: number; desde:
         <h1 style={{ fontSize: 70, fontWeight: 800, lineHeight: 1.05, margin: '34px 0 34px' }}>{paso.titulo}</h1>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 26 }}>
           {paso.puntos.map((t, i) => {
-            const a = interpolate(f, [18 + i * 26, 34 + i * 26], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
+            const a = aparece(f, frases[i + 1]?.inicio ?? 18 + i * 26)
             return (
               <div key={i} style={{ display: 'flex', gap: 22, alignItems: 'flex-start', opacity: a, transform: `translateY(${(1 - a) * 14}px)` }}>
                 <span style={{ flex: '0 0 auto', width: 48, height: 48, borderRadius: 24, background: C.amarillo, color: NAVY, fontSize: 28, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>{i + 1}</span>
@@ -106,7 +142,7 @@ function PasoVista({ paso, numero, desde }: { paso: Paso; numero: number; desde:
         {paso.ejemplo && (
           <div style={{
             marginTop: 40, borderLeft: `10px solid ${C.amarillo}`, background: 'rgba(255,255,255,0.1)', borderRadius: 14, padding: '20px 28px',
-            fontSize: 34, lineHeight: 1.35, opacity: interpolate(f, [30 + paso.puntos.length * 26, 46 + paso.puntos.length * 26], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
+            fontSize: 34, lineHeight: 1.35, opacity: aparece(f, frases[1 + paso.puntos.length]?.inicio ?? 30 + paso.puntos.length * 26),
           }}>
             <span style={{ fontWeight: 800, color: C.amarillo }}>Ejemplo: </span>{paso.ejemplo}
           </div>
@@ -151,7 +187,7 @@ function IntroVista() {
   )
 }
 
-function CierreVista() {
+function CierreVista({ frases }: { frases: Frase[] }) {
   const f = useCurrentFrame()
   return (
     <AbsoluteFill style={{ background: NAVY, color: C.blanco, fontFamily: LETRA, padding: '90px 140px' }}>
@@ -159,13 +195,13 @@ function CierreVista() {
       <div style={{ fontSize: 80, fontWeight: 800, margin: '10px 0 44px' }}>Un producto está completo cuando tiene:</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px 70px' }}>
         {COMPLETO.map((t, i) => (
-          <div key={t} style={{ display: 'flex', gap: 20, alignItems: 'center', fontSize: 38, opacity: interpolate(f, [10 + i * 12, 22 + i * 12], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }) }}>
+          <div key={t} style={{ display: 'flex', gap: 20, alignItems: 'center', fontSize: 38, opacity: aparece(f, frases[1 + i]?.inicio ?? 10 + i * 12) }}>
             <span style={{ width: 46, height: 46, borderRadius: 10, background: C.amarillo, color: NAVY, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto' }}>✓</span>
             {t}
           </div>
         ))}
       </div>
-      <div style={{ position: 'absolute', left: 140, bottom: 80, fontSize: 32, opacity: 0.8 }}>
+      <div style={{ position: 'absolute', left: 140, bottom: 80, fontSize: 32, opacity: 0.8 * aparece(f, frases[frases.length - 1]?.inicio ?? 150) }}>
         Lo marcado «Solo administrador» se lo pides al administrador. Ante la duda, pregunta antes de crear algo nuevo.
       </div>
     </AbsoluteFill>
@@ -174,12 +210,13 @@ function CierreVista() {
 
 export const TutorialProducto: React.FC = () => (
   <AbsoluteFill style={{ background: NAVY }}>
-    {TRAMOS.map(({ inicio, dur, t }, i) => (
+    {TRAMOS.map(({ inicio, dur, t, frases }, i) => (
       <Sequence key={i} from={inicio} durationInFrames={dur}>
         {t.tipo === 'intro' && <IntroVista />}
         {t.tipo === 'seccion' && <SeccionVista nombre={t.nombre} indice={t.indice} desde={inicio} />}
-        {t.tipo === 'paso' && <PasoVista paso={t.paso} numero={t.numero} desde={inicio} />}
-        {t.tipo === 'cierre' && <CierreVista />}
+        {t.tipo === 'paso' && <PasoVista paso={t.paso} numero={t.numero} desde={inicio} frases={frases} />}
+        {t.tipo === 'cierre' && <CierreVista frases={frases} />}
+        <Voz frases={frases} />
       </Sequence>
     ))}
   </AbsoluteFill>

@@ -25,13 +25,13 @@ const caja = (texto) => (p) => p.getByText(texto, { exact: true }).first().locat
 
 // Cada captura: ruta, lo que se hace antes y qué se marca (uno o varios elementos: se marca el rectángulo que los cubre)
 const CAPTURAS = [
-  { id: 'inventario', ruta: '/dashboard/inventario', marcar: [(p) => p.getByPlaceholder(/Buscar producto/)] },
+  { id: 'inventario', ruta: '/dashboard/inventario', marcar: [(p) => p.getByPlaceholder('Nombre, código o marca')] },
   { id: 'revision-acceso', ruta: '/dashboard/inventario', marcar: [(p) => p.getByRole('link', { name: /Revisión del catálogo/ })] },
-  { id: 'revision', ruta: '/dashboard/inventario/revision?filtro=sin_revisar', marcar: [(p) => p.getByRole('group', { name: 'Última revisión' })] },
-  { id: 'revision-orden', ruta: '/dashboard/inventario/revision', marcar: [(p) => p.getByRole('combobox', { name: 'Orden' }), (p) => p.getByRole('combobox', { name: 'Revisado por' })] },
-  { id: 'estado', ruta: '/dashboard/inventario/p13', marcar: [seccion('Estado')] },
-  { id: 'revisar', ruta: '/dashboard/inventario/p13/editar?revisar=1', marcar: [(p) => p.getByText('Revisión del producto', { exact: true }).locator('xpath=..')], arriba: 140 },
-  { id: 'revisado', ruta: '/dashboard/inventario/p13/editar?revisar=1', marcar: [seccion('Terminar la revisión')] },
+  { id: 'revision', ruta: '/dashboard/inventario/revision?filtro=sin_revisar', antes: async (p) => { await p.getByText('Por antigüedad').first().click() }, marcar: [(p) => p.getByRole('heading', { name: 'Avance del catálogo' }).locator('xpath=ancestor::section[1]'), (p) => p.getByRole('combobox', { name: 'Última revisión' })], arriba: 120 },
+  { id: 'revision-orden', ruta: '/dashboard/inventario/revision', antes: async (p) => { await p.getByText('Filtros y orden').click() }, marcar: [(p) => p.getByRole('combobox', { name: 'Orden' }), (p) => p.getByRole('combobox', { name: 'Revisado por' })] },
+  { id: 'estado', ruta: '/dashboard/inventario/p13', marcar: [seccion('Última revisión')] },
+  { id: 'revisar', ruta: '/dashboard/inventario/p13/editar?revisar=1', antes: async (p) => { await p.getByText(/datos? pendientes?/).first().click() }, marcar: [seccion('Revisión del producto')], arriba: 140 },
+  { id: 'revisado', ruta: '/dashboard/inventario/p13/editar?revisar=1', antes: async (p) => { await p.getByText(/datos? pendientes?/).last().click() }, marcar: [seccion('Terminar la revisión')] },
   { id: 'revision-grupo', ruta: '/dashboard/inventario/p13/grupo', marcar: [(p) => p.getByRole('heading', { name: 'Revisión del grupo', exact: true }).locator('xpath=ancestor::section[1]')], arriba: 140 },
   { id: 'categorias', ruta: '/dashboard/inventario', marcar: [porTexto('Iluminación')], arriba: 120 },
   { id: 'familias', ruta: '/dashboard/inventario', antes: async (p) => { await porTexto('Iluminación')(p).click() }, marcar: [porTexto('Bombillo LED')] },
