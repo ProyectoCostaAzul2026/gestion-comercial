@@ -660,21 +660,26 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
     volver(rutaVolver, { refrescar: true })
   }
 
+  const pendientes = revision && faltantes.length > 0 && (
+    <details className="rounded-xl bg-aviso/10 px-3">
+      <summary className="min-h-11 cursor-pointer py-2.5 font-semibold text-aviso">
+        {faltantes.length === 1 ? '1 dato pendiente' : `${faltantes.length} datos pendientes`}
+      </summary>
+      <ul className="list-disc space-y-1 pb-3 pl-5 text-sm text-tinta marker:text-aviso">
+        {faltantes.map(dato => <li key={dato}>{dato}</li>)}
+      </ul>
+    </details>
+  )
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {revision && (
-        <div className="space-y-2 rounded-[14px] bg-[color-mix(in_oklab,var(--enlace)_12%,transparent)] px-4 py-3 text-[15px] text-tinta">
-          <p className="font-semibold">Revisión del producto</p>
-          <p className="text-suave">
-            Recorre cada sección de arriba abajo, compara con el producto real y corrige lo que haga falta. Al final está el
-            botón «Revisado»: guarda los cambios y deja el producto al día.
-          </p>
-          {faltantes.length > 0 && (
-            <p className="flex gap-2 text-aviso">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-              <span>Falta: {faltantes.join(', ')}.</span>
-            </p>
-          )}
+        <div className="space-y-2 rounded-2xl bg-superficie p-4 text-[15px] text-tinta">
+          <h2 className="flex items-center gap-2 text-lg font-bold">
+            <CheckCheck className="size-5 text-enlace" aria-hidden />Revisión del producto
+          </h2>
+          <p className="text-suave">Compara cada sección con el producto real. Al final, toca «Revisado» para guardar los cambios.</p>
+          {pendientes}
         </div>
       )}
       {fijo && contexto && (
@@ -1280,12 +1285,7 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
         // En la revisión el botón no flota: se llega a él después de pasar por todas las secciones
         <section className="space-y-3 rounded-2xl bg-superficie p-4">
           <h3 className="text-lg font-bold text-tinta">Terminar la revisión</h3>
-          {faltantes.length > 0 ? (
-            <p className="flex gap-2 text-[15px] text-aviso">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-              <span>Aún falta: {faltantes.join(', ')}. Complétalo arriba si puedes.</span>
-            </p>
-          ) : (
+          {pendientes || (
             <p className="flex gap-2 text-[15px] text-entra">
               <CheckCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>Tiene todos los datos. Si todo coincide con el producto real, toca «Revisado».</span>

@@ -74,7 +74,7 @@ export default async function DetalleProductoPage({
     ['Categoría', categoriaNombre],
     ['Ubicación', producto.ubicacion ?? 'Sin ubicación'],
     ['IVA', producto.tiene_iva ? `${producto.porcentaje_iva}%, ${producto.iva_incluido ? 'incluido en el costo' : 'aparte del costo'}` : 'No aplica'],
-    ['Prioridad de pedido', String(producto.prioridad)],
+    ['Prioridad de pedido', String(producto.prioridad ?? 'Sin dato')],
   ]
   const TITULO = 'text-lg font-bold text-tinta'
 

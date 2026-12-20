@@ -197,7 +197,7 @@ export function InventarioNavegador({ productos, categorias, familias, esAdmin }
           value={query}
           onChange={(e) => { setQuery(e.target.value); setLimite(PAGINA_BUSQUEDA) }}
           aria-label="Buscar por nombre, código, marca, medida o ubicación"
-          placeholder="Buscar producto, código o marca…"
+          placeholder="Nombre, código o marca"
           className="h-12 border-linea bg-superficie-2 pl-9 pr-10 text-[16px] text-tinta placeholder:text-tenue"
         />
         {buscando && (

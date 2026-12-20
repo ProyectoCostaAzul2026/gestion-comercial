@@ -177,7 +177,7 @@ export function FacturaElectronicaVenta({ ventaId, esAdmin, ventaAnulada, factur
             <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'outline', size: 'sm' })}><MessageCircle className="size-4" aria-hidden /> WhatsApp</a>
           )}
           {f.estado === 'aceptada' && envios && (
-            <Button variant="outline" size="sm" aria-expanded={correoAbierto === f.id} onClick={() => setCorreoAbierto(correoAbierto === f.id ? null : f.id)}>
+            <Button variant="outline" size="sm" className="min-h-11 aria-expanded:bg-enlace/10 aria-expanded:text-enlace" aria-expanded={correoAbierto === f.id} onClick={() => setCorreoAbierto(correoAbierto === f.id ? null : f.id)}>
               <Mail className="size-4" aria-hidden /> Correo
             </Button>
           )}
@@ -188,16 +188,17 @@ export function FacturaElectronicaVenta({ ventaId, esAdmin, ventaAnulada, factur
           )}
         </div>
         {f.estado === 'aceptada' && envios?.[f.id] && (envios[f.id].correo_enviado_a || envios[f.id].correo_error) && (
-          <p className={`text-xs ${envios[f.id].correo_error && !envios[f.id].correo_enviado_a ? 'text-sale' : 'text-suave'}`}>
+          <p className={`rounded-lg bg-superficie-2 p-2 text-sm wrap-anywhere ${envios[f.id].correo_error && !envios[f.id].correo_enviado_a ? 'text-sale' : 'text-suave'}`}>
             {envios[f.id].correo_enviado_a
               ? `Enviada por correo a ${envios[f.id].correo_enviado_a} el ${(envios[f.id].correo_enviado_en ?? '').slice(0, 10)}.`
               : `No salió por correo: ${envios[f.id].correo_error}`}
           </p>
         )}
         {correoAbierto === f.id && (
-          <div className="flex gap-2">
+          <div className="grid gap-2 rounded-xl bg-fondo p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <p className="text-sm font-semibold text-tinta sm:col-span-2">Correo del cliente</p>
             <Input type="email" aria-label="Correo del cliente" placeholder="correo@cliente.com" value={correo} onChange={(e) => setCorreo(e.target.value.trim())} />
-            <Button size="sm" className="h-10" disabled={!correoValido(correo) || ocupado === `correo-${f.id}`} onClick={() => enviarCorreo(f)}>
+            <Button size="sm" className="h-12" disabled={!correoValido(correo) || ocupado === `correo-${f.id}`} onClick={() => enviarCorreo(f)}>
               {ocupado === `correo-${f.id}` ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />} Enviar
             </Button>
           </div>
