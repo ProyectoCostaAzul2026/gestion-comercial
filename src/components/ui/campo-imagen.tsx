@@ -113,7 +113,7 @@ export function CampoImagen({
   return (
     <div className="space-y-2">
       <Label htmlFor={`${id}-enlace`} className={claseEtiqueta}>{etiqueta}</Label>
-      <div className="flex items-start gap-3">
+      <div className="flex flex-wrap items-start gap-3">
         {vistaPrevia && (
           <span className={`flex shrink-0 items-center justify-center overflow-hidden bg-white ring-1 ring-inset ring-[#12263a]/10 ${cajaPrevia}`}>
             {visible
@@ -122,20 +122,20 @@ export function CampoImagen({
               : <Package className="size-8 text-brand-blue" strokeWidth={1.5} aria-hidden />}
           </span>
         )}
-        <div className="min-w-0 flex-1 space-y-2">
+        <div className="min-w-0 flex-[1_1_182px] space-y-2">
           <div className="flex gap-2">
             {subiendo ? (
               <p className="flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border border-linea bg-superficie-2 px-3 text-[15px] font-semibold text-tinta">
                 <Loader2 className="size-5 animate-spin" aria-hidden />Reduciendo y subiendo…
               </p>
             ) : (
-              <div className="grid min-w-0 flex-1 grid-cols-2 gap-2">
+              <div className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(min(100%,108px),1fr))] gap-2">
                 <button type="button" onClick={tomarFoto} disabled={deshabilitado}
-                  className="flex h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-linea bg-superficie-2 px-1.5 text-sm font-semibold text-tinta hover:bg-superficie disabled:opacity-60">
+                  className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-linea bg-superficie-2 px-1.5 text-sm font-semibold text-tinta hover:bg-superficie disabled:opacity-60">
                   <Camera className="size-5 shrink-0 text-enlace" strokeWidth={1.75} aria-hidden />Tomar foto
                 </button>
                 <button type="button" onClick={() => archivoRef.current?.click()} disabled={deshabilitado}
-                  className="flex h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-linea bg-superficie-2 px-1.5 text-sm font-semibold text-tinta hover:bg-superficie disabled:opacity-60">
+                  className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-linea bg-superficie-2 px-1.5 text-sm font-semibold text-tinta hover:bg-superficie disabled:opacity-60">
                   <ImagePlus className="size-5 shrink-0 text-enlace" strokeWidth={1.75} aria-hidden />{subida ? 'Cambiar' : 'Subir foto'}
                 </button>
               </div>

@@ -1,3 +1,4 @@
+import { Bot, MessagesSquare, Plug } from 'lucide-react'
 import { headers } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
@@ -36,9 +37,20 @@ export default async function AsistenteWhatsAppPage() {
 
   return (
     <div className="max-w-3xl space-y-4">
-      <EncabezadoPagina titulo="Asistente de WhatsApp" subtitulo="Conexión con Meta, cómo responde el asistente y simulador para probarlo" atras="/dashboard/whatsapp" />
+      <EncabezadoPagina titulo="Asistente de WhatsApp" atras="/dashboard/whatsapp" />
+      <nav aria-label="Secciones del asistente" className="grid grid-cols-3 gap-1.5 sm:gap-3">
+        {[
+          { destino: 'conexion', icono: Plug, titulo: 'Conexión' },
+          { destino: 'respuestas', icono: Bot, titulo: 'Respuestas' },
+          { destino: 'simulador', icono: MessagesSquare, titulo: 'Simulador' },
+        ].map(({ destino, icono: Icono, titulo }) => (
+          <a key={destino} href={`#${destino}`} className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-linea bg-superficie py-3 text-sm font-semibold text-tinta hover:border-enlace sm:flex-row">
+            <Icono className="size-5 text-enlace" aria-hidden />{titulo}
+          </a>
+        ))}
+      </nav>
       {conexion.error
-        ? <p className="rounded-2xl bg-superficie p-4 text-sm text-suave">La conexión con WhatsApp se configura aquí cuando se aplique la migración integraciones_configurables. Mientras tanto usa las variables de Vercel.</p>
+        ? <p id="conexion" className="rounded-2xl bg-superficie p-4 text-sm text-suave">La conexión con WhatsApp se configura aquí cuando se aplique la migración integraciones_configurables. Mientras tanto usa las variables de Vercel.</p>
         : <WhatsAppConexionConfig
             inicial={{ conectado: !!conexion.data?.conectado, avisos_activo: !!conexion.data?.avisos_activo, telefono_id: conexion.data?.telefono_id ?? null }}
             guardados={(guardados.data ?? []).map((g) => ({ nombre: g.nombre, actualizado: g.actualizado }))}
@@ -46,7 +58,7 @@ export default async function AsistenteWhatsAppPage() {
             dosPasos={nivel?.currentLevel === 'aal2'}
             urlWebhook={`${origen}/api/whatsapp/webhook`} />}
       {filaConfig.error
-        ? <p className="rounded-2xl bg-superficie p-4 text-sm text-suave">Falta activar la configuración en la base de datos (migración bandeja_whatsapp). El simulador usa los valores por defecto.</p>
+        ? <p id="respuestas" className="rounded-2xl bg-superficie p-4 text-sm text-suave">Falta activar la configuración en la base de datos (migración bandeja_whatsapp). El simulador usa los valores por defecto.</p>
         : <AsistenteConfigForm inicial={config} limiteDia={Number((filaConfig.data as { limite_dia?: number } | null)?.limite_dia ?? 150)} />}
       {iaMigrada && (
         <AsistenteIAConfig activa={config.iaActiva} presupuesto={config.iaPresupuestoUsd} gastoMes={gasto.error ? null : Number(gasto.data ?? 0)}

@@ -56,9 +56,9 @@ export function AsistenteConfigForm({ inicial, limiteDia }: { inicial: ConfigAsi
   }
 
   return (
-    <section className="min-w-0 space-y-4 rounded-2xl border border-linea bg-superficie p-4 [&_fieldset]:min-w-0">
+    <section id="respuestas" className="min-w-0 space-y-4 rounded-2xl border border-linea bg-superficie p-4 [&_fieldset]:min-w-0">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-bold text-tinta">Configuración</h2>
+        <h2 className="text-lg font-bold text-tinta">Respuestas</h2>
         <a href="#simulador" className="inline-flex min-h-11 items-center text-sm font-semibold text-enlace">Ir al simulador</a>
       </div>
       <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-superficie-2 p-3 text-sm text-suave">

@@ -20,14 +20,12 @@ export default async function MiPerfilPage() {
   if (!perfil) redirect('/dashboard')
 
   return (
-    <div>
-      <div className="mb-6 relative py-1">
-        <h1 className="text-2xl font-bold text-tinta md:text-3xl">Mi perfil</h1>
-        <p className="mt-0.5 text-xs text-steel-300">Tu información de cuenta</p>
-      </div>
-      <MiPerfilForm perfil={perfil as any} temaInicial={leerTema((await cookies()).get(COOKIE_TEMA)?.value)} />
-      <div className="mt-6 max-w-md"><VerificacionDosPasos /></div>
-      <section className="mt-6 max-w-md space-y-1 rounded-2xl border border-linea bg-superficie p-4">
+    <div className="max-w-5xl space-y-4">
+      <h1 className="text-2xl font-bold text-tinta md:text-3xl">Mi perfil</h1>
+      <MiPerfilForm perfil={perfil as any} temaInicial={leerTema((await cookies()).get(COOKIE_TEMA)?.value)}>
+        <VerificacionDosPasos />
+      </MiPerfilForm>
+      <section className="space-y-1 rounded-2xl border border-linea bg-superficie p-4">
         <h2 className="text-base font-bold text-tinta">Avisos por voz</h2>
         <p className="text-sm text-suave">
           El equipo dice en voz alta los pagos confirmados y cuando un cliente pide un asesor por WhatsApp. Queda activado

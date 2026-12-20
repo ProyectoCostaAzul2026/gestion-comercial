@@ -121,14 +121,14 @@ export function ConfirmarIdentidad() {
   if (factor === undefined) return null
   return (
     <section className="space-y-2 rounded-2xl bg-superficie-2 p-4 text-sm">
-      <p className="flex items-center gap-2 font-semibold text-aviso"><ShieldCheck className="size-4" aria-hidden />Para cambiar los pagos, confirma que eres tú</p>
+      <p className="flex items-center gap-2 font-semibold text-aviso"><ShieldCheck className="size-4" aria-hidden />Confirma tu identidad para hacer cambios</p>
       {factor ? (
         <div className="flex gap-2">
           <CampoCodigo id="codigo-identidad" valor={codigo} onCambio={setCodigo} />
           <Button disabled={ocupado || codigo.length !== 6} onClick={confirmarCodigo}>Confirmar</Button>
         </div>
       ) : (
-        <p className="text-suave">Primero activa la verificación en dos pasos en <a href="/dashboard/mi-perfil" className="text-enlace underline">Mi perfil</a>.</p>
+        <p className="text-suave">Primero activa la verificación en dos pasos en <a href="/dashboard/mi-perfil#seguridad" className="text-enlace underline">Mi perfil</a>.</p>
       )}
     </section>
   )

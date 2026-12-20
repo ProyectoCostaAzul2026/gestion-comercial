@@ -121,7 +121,7 @@ export function ConfiguracionForm({ config }: { config: ConfigNegocio | null }) 
         <Input id="nombre" className={inputCls} value={form.nombre} onChange={e => handleChange('nombre', e.target.value)} />
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="nit" className={labelCls}>NIT</Label>
           <Input id="nit" className={inputCls} value={form.nit} onChange={e => handleChange('nit', e.target.value)} placeholder="123456789-0" />
@@ -140,7 +140,7 @@ export function ConfiguracionForm({ config }: { config: ConfigNegocio | null }) 
             <Label htmlFor="razon_social" className={labelCls}>Razón social o nombre del titular (como en el RUT)</Label>
             <Input id="razon_social" className={inputCls} value={form.razon_social} onChange={e => handleChange('razon_social', e.target.value)} />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="matricula_mercantil" className={labelCls}>Matrícula mercantil</Label>
               <Input id="matricula_mercantil" className={inputCls} value={form.matricula_mercantil} onChange={e => handleChange('matricula_mercantil', e.target.value)} />
@@ -158,7 +158,7 @@ export function ConfiguracionForm({ config }: { config: ConfigNegocio | null }) 
         <Input id="direccion" className={inputCls} value={form.direccion} onChange={e => handleChange('direccion', e.target.value)} />
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="ciudad" className={labelCls}>Ciudad</Label>
           <Input id="ciudad" className={inputCls} value={form.ciudad} onChange={e => handleChange('ciudad', e.target.value)} />
@@ -200,7 +200,7 @@ export function ConfiguracionForm({ config }: { config: ConfigNegocio | null }) 
         <p className="flex items-center gap-2 text-lg font-bold text-tinta">
           Configuración de caja y descuentos
         </p>
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4">
           <div className="space-y-2">
             <Label htmlFor="monto_base_caja_menor" className={labelCls}>Base caja menor</Label>
             <Input id="monto_base_caja_menor" type="number" className="h-12 border-linea bg-superficie text-[16px] text-tinta"
@@ -234,7 +234,7 @@ export function ConfiguracionForm({ config }: { config: ConfigNegocio | null }) 
         </div>
       </div>
 
-      <div className="sticky bottom-[var(--abajo-nav,0px)] z-10 -mx-4 bg-gradient-to-t from-fondo via-fondo/95 to-transparent px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-5 md:-mx-6 md:px-6 lg:static lg:mx-0 lg:bg-none lg:p-0">
+      <div className="sticky bottom-[var(--abajo-nav,0px)] z-10 -mx-3 bg-gradient-to-t from-fondo via-fondo/95 to-transparent px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-5 sm:-mx-5 sm:px-5 lg:static lg:mx-0 lg:bg-none lg:p-0">
 <Button type="submit" disabled={saving} className="h-14 w-full rounded-xl bg-accion text-lg font-bold text-sobre-accion hover:bg-accion hover:brightness-105">
         {saving ? 'Guardando…' : 'Guardar configuración'}
       </Button>
