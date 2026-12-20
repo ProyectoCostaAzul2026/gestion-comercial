@@ -31,13 +31,13 @@ select pg_temp.igual('un id que no existe no cuenta', public.marcar_productos_re
 select pg_temp.falla('lista vacía', $$select public.marcar_productos_revisados(array[]::uuid[])$$, 'no válida');
 select pg_temp.falla('lista nula', $$select public.marcar_productos_revisados(null)$$, 'no válida');
 select pg_temp.falla('más de 500', $$select public.marcar_productos_revisados(array(select gen_random_uuid() from generate_series(1, 501)))$$, 'no válida');
-select pg_temp.falla('el empleado no escribe la fecha a mano', $$update public.productos set revisado_en = now() - interval '1 year' where id = '33333333-0000-0000-0000-000000000003'$$, 'Marcar como revisado');
-select pg_temp.falla('ni pone a otro como revisor', $$update public.productos set revisado_por = '11111111-1111-1111-1111-111111111111' where id = '33333333-0000-0000-0000-000000000001'$$, 'Marcar como revisado');
+select pg_temp.falla('el empleado no escribe la fecha a mano', $$update public.productos set revisado_en = now() - interval '1 year' where id = '33333333-0000-0000-0000-000000000003'$$, 'botón «Revisado»');
+select pg_temp.falla('ni pone a otro como revisor', $$update public.productos set revisado_por = '11111111-1111-1111-1111-111111111111' where id = '33333333-0000-0000-0000-000000000001'$$, 'botón «Revisado»');
 update public.productos set descripcion = coalesce(descripcion, '') where id = '33333333-0000-0000-0000-000000000001';
 select pg_temp.igual('editar otra cosa no borra la revisión', (select revisado_por from public.productos where id = '33333333-0000-0000-0000-000000000001'), '33333333-3333-3333-3333-333333333333'::uuid);
 
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true) \g /dev/null
-select pg_temp.falla('el administrador tampoco la escribe a mano', $$update public.productos set revisado_en = null where id = '33333333-0000-0000-0000-000000000001'$$, 'Marcar como revisado');
+select pg_temp.falla('el administrador tampoco la escribe a mano', $$update public.productos set revisado_en = null where id = '33333333-0000-0000-0000-000000000001'$$, 'botón «Revisado»');
 
 -- 2. El administrador vuelve a marcar uno: la fecha y el nombre cambian
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true) \g /dev/null

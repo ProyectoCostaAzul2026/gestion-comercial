@@ -54,7 +54,7 @@ begin
   if current_user in ('authenticated', 'anon') then
     if tg_op = 'INSERT' and (new.revisado_en is not null or new.revisado_por is not null)
        or tg_op = 'UPDATE' and (new.revisado_en, new.revisado_por) is distinct from (old.revisado_en, old.revisado_por) then
-      raise exception 'La revisión solo se marca con «Marcar como revisado» o al guardar el producto' using errcode = '42501';
+      raise exception 'La revisión solo se marca con el botón «Revisado» al revisar el producto' using errcode = '42501';
     end if;
   end if;
   return new;

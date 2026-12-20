@@ -1919,7 +1919,7 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
       administrador; la escribe solo el servidor. `gasto_asistente_ia_mes()` (invocador) suma el mes en curso en hora de
       Bogotá: el servidor no llama a la IA si llegó al presupuesto.
 44. **Revisión del catálogo** (migración `revision_productos`, SQL en `sql/revision_productos.sql`, prueba en
-    `sql/pruebas_web/21_revision_productos.sql`, 20 casos; pendiente del sí de Luis para aplicarla):
+    `sql/pruebas_web/21_revision_productos.sql`, 19 casos; pendiente del sí de Luis para aplicarla):
     - `productos.revisado_en` y `productos.revisado_por` (FK a `profiles`, on delete set null), con índice cada una. No es
       `updated_at`, que se mueve con cada venta: esta fecha la pone una persona.
     - `marcar_productos_revisados(p_ids uuid[])` (`SECURITY DEFINER`, personal activo, 1 a 500 ids). La app la llama solo
