@@ -1,7 +1,8 @@
 'use client'
 
 // Visor del mapa del local con three.js: vista 3D (se gira con el dedo o el ratón) y vista por plantas desde arriba.
-// Coordenadas del modelo (src/lib/mapa.ts): x a lo ancho, y hacia el fondo, z hacia arriba. En three.js: x, z y y.
+// Coordenadas del modelo (src/lib/mapa.ts): x a lo ancho, y hacia el fondo, z hacia arriba. En three.js el fondo va hacia
+// -z (la calle queda en +z): así el modelo no sale en espejo (pasar y a +z cambiaría la mano de los ejes).
 // Se carga solo en el navegador (mapa-visor.tsx lo importa con next/dynamic y ssr: false).
 
 import { useEffect, useRef } from 'react'
@@ -36,6 +37,8 @@ const COLORES = {
 const COLOR_AREA = { almacen: 0x2f7fd0, bodega: 0xd98a2b }
 const COLOR_MUEBLE = { almacen: 0x5d86b3, bodega: 0x9b7752 }
 const AMARILLO = 0xffd21f
+/** Del fondo del modelo (y) a three.js (z) */
+const Z = (y: number) => -y
 
 function esOscuro() {
   return typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
@@ -108,7 +111,7 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
     const escena = new THREE.Scene()
     escena.add(new THREE.HemisphereLight(0xffffff, 0x8a96a3, 1.4))
     const sol = new THREE.DirectionalLight(0xffffff, 1.3)
-    sol.position.set(6, 14, -8)
+    sol.position.set(6, 14, 8)
     escena.add(sol)
     const contenido = new THREE.Group()
     const resaltado = new THREE.Group()
@@ -224,11 +227,11 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
       // Piso
       const rect = pisoDe(p)
       const piso = new THREE.Mesh(new THREE.BoxGeometry(rect.ancho, 0.06, rect.fondo), new THREE.MeshStandardMaterial({ color: tema.piso }))
-      piso.position.set(rect.x + rect.ancho / 2, -0.03, rect.y + rect.fondo / 2)
+      piso.position.set(rect.x + rect.ancho / 2, -0.03, Z(rect.y + rect.fondo / 2))
       grupo.add(piso)
       if (!enPlanta && plantaVista === 'todas') {
         const nombre = etiqueta(p.nombre, `${claseEtiqueta} mapa-etiqueta-planta`)
-        nombre.position.set(-0.4, 0.3, p.fondo_m / 2)
+        nombre.position.set(-0.4, 0.3, Z(p.fondo_m / 2))
         grupo.add(nombre)
       }
 
@@ -244,27 +247,27 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
               new THREE.BoxGeometry(e.ancho, (Number(e.alto) / pasos) * (i + 1), e.fondo / pasos),
               new THREE.MeshStandardMaterial({ color }),
             )
-            paso.position.set(0, (Number(e.alto) / pasos) * (i + 1) / 2, -e.fondo / 2 + (e.fondo / pasos) * (i + 0.5))
+            paso.position.set(0, (Number(e.alto) / pasos) * (i + 1) / 2, e.fondo / 2 - (e.fondo / pasos) * (i + 0.5))
             escalera.add(paso)
           }
-          escalera.position.set(Number(e.x) + e.ancho / 2, 0, Number(e.y) + e.fondo / 2)
-          escalera.rotation.y = -giro
+          escalera.position.set(Number(e.x) + e.ancho / 2, 0, Z(Number(e.y) + e.fondo / 2))
+          escalera.rotation.y = giro
           grupo.add(escalera)
           if (e.nombre) {
             const t = etiqueta(e.nombre, `${claseEtiqueta} mapa-etiqueta-chica`)
-            t.position.set(Number(e.x) + e.ancho / 2, 0.4, Number(e.y) + e.fondo / 2)
+            t.position.set(Number(e.x) + e.ancho / 2, 0.4, Z(Number(e.y) + e.fondo / 2))
             grupo.add(t)
           }
           continue
         }
         const alto = e.tipo === 'puerta' ? 0.04 : enPlanta ? 0.3 : Math.min(Number(e.alto), MURO_3D)
         const caja = new THREE.Mesh(new THREE.BoxGeometry(e.ancho, Math.max(alto, 0.02), e.fondo), new THREE.MeshStandardMaterial({ color }))
-        caja.position.set(Number(e.x) + e.ancho / 2, Math.max(alto, 0.02) / 2, Number(e.y) + e.fondo / 2)
-        caja.rotation.y = -THREE.MathUtils.degToRad(Number(e.rotacion))
+        caja.position.set(Number(e.x) + e.ancho / 2, Math.max(alto, 0.02) / 2, Z(Number(e.y) + e.fondo / 2))
+        caja.rotation.y = THREE.MathUtils.degToRad(Number(e.rotacion))
         grupo.add(caja)
         if (e.tipo === 'puerta' && e.nombre) {
           const t = etiqueta(e.nombre, `${claseEtiqueta} mapa-etiqueta-chica`)
-          t.position.set(Number(e.x) + e.ancho / 2, 0.2, Number(e.y) + e.fondo / 2)
+          t.position.set(Number(e.x) + e.ancho / 2, 0.2, Z(Number(e.y) + e.fondo / 2))
           grupo.add(t)
         }
       }
@@ -273,8 +276,8 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
       for (const u of ubicaciones.filter(x => x.planta_id === p.id && x.activo)) {
         const caja = cajaUbicacion(u, porId)
         if (!caja) continue
-        const centro = new THREE.Vector3(caja.x + caja.ancho / 2, 0, caja.y + caja.fondo / 2)
-        const giro = -THREE.MathUtils.degToRad(caja.rotacion)
+        const centro = new THREE.Vector3(caja.x + caja.ancho / 2, 0, Z(caja.y + caja.fondo / 2))
+        const giro = THREE.MathUtils.degToRad(caja.rotacion)
         if (u.tipo === 'zona') {
           const zona = new THREE.Mesh(
             new THREE.PlaneGeometry(caja.ancho, caja.fondo),
@@ -283,9 +286,11 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
           zona.rotation.x = -Math.PI / 2
           zona.position.set(centro.x, 0.01, centro.z)
           grupo.add(zona)
-          const t = etiqueta(u.nombre, claseEtiqueta)
-          t.position.set(centro.x, 0.05, centro.z)
-          grupo.add(t)
+          if (!separar || !u.padre_id) {
+            const t = etiqueta(u.nombre, claseEtiqueta)
+            t.position.set(centro.x, 0.05, centro.z)
+            grupo.add(t)
+          }
           continue
         }
         if (esMueble(u)) {
@@ -331,7 +336,7 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
     const ancho = Math.max(...visibles.map(p => Number(p.ancho_m)), 1)
     const fondo = Math.max(...visibles.map(p => Number(p.fondo_m)), 1)
     const altoTotal = separar ? Math.max(...visibles.map(p => (s.bases.get(p.id) ?? 0) + Number(p.altura_m)), 3) : 0
-    const centro = new THREE.Vector3(ancho / 2, altoTotal / 3, fondo / 2)
+    const centro = new THREE.Vector3(ancho / 2, altoTotal / 3, Z(fondo / 2))
     s.destino = null
     if (enPlanta) {
       s.camara = s.orto
@@ -348,7 +353,7 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
       s.orto.right = mitad * proporcion
       s.orto.zoom = 1
       s.orto.position.set(centro.x, 40, centro.z)
-      s.orto.up.set(0, 0, -1) // la fachada abajo de la pantalla, el fondo arriba
+      s.orto.up.set(0, 0, -1) // el fondo arriba de la pantalla y la fachada abajo, sin espejo
       s.orto.lookAt(centro.x, 0, centro.z)
       s.orto.updateProjectionMatrix()
       s.controles.target.set(centro.x, 0, centro.z)
@@ -359,8 +364,8 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
       s.controles.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }
       s.controles.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }
       // Desde la calle, un poco a la derecha y en alto: así se entra al local
-      const lejos = Math.max(ancho, fondo) + altoTotal
-      s.perspectiva.position.set(centro.x + ancho * 0.35, centro.y + lejos * 0.95, -lejos * 0.75)
+      const lejos = Math.max(ancho, fondo) * 0.85 + altoTotal * 0.6
+      s.perspectiva.position.set(centro.x + ancho * 0.3, centro.y + lejos * 0.8, centro.z + fondo / 2 + lejos * 0.75)
       s.controles.target.copy(centro)
       s.perspectiva.lookAt(centro)
     }
@@ -409,11 +414,11 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
       const material = new THREE.MeshStandardMaterial({ color: AMARILLO, emissive: AMARILLO, emissiveIntensity: 0.5, transparent: true, opacity: u.tipo === 'zona' ? 0.35 : 0.9 })
       s.pulsos.push(material)
       const marca = new THREE.Mesh(new THREE.BoxGeometry(caja.ancho * 1.04, u.tipo === 'zona' ? 0.04 : alto, caja.fondo * 1.08), material)
-      marca.position.set(caja.x + caja.ancho / 2, base + y, caja.y + caja.fondo / 2)
-      marca.rotation.y = -THREE.MathUtils.degToRad(caja.rotacion)
+      marca.position.set(caja.x + caja.ancho / 2, base + y, Z(caja.y + caja.fondo / 2))
+      marca.rotation.y = THREE.MathUtils.degToRad(caja.rotacion)
       s.resaltado.add(marca)
       const t = etiqueta(`${u.codigo}`, 'mapa-etiqueta mapa-etiqueta-resaltada')
-      t.position.set(caja.x + caja.ancho / 2, base + (u.tipo === 'zona' ? 0.3 : Math.max(Number(caja.z) + alto, 1) + 0.35), caja.y + caja.fondo / 2)
+      t.position.set(caja.x + caja.ancho / 2, base + (u.tipo === 'zona' ? 0.3 : Math.max(Number(caja.z) + alto, 1) + 0.35), Z(caja.y + caja.fondo / 2))
       s.resaltado.add(t)
       if (!primero) primero = marca.position.clone()
     }
@@ -425,12 +430,12 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
       const curva = new THREE.CurvePath<THREE.Vector3>()
       for (let i = 1; i < tramo.puntos.length; i++) {
         const a = tramo.puntos[i - 1], b = tramo.puntos[i]
-        curva.add(new THREE.LineCurve3(new THREE.Vector3(a.x, base, a.y), new THREE.Vector3(b.x, base, b.y)))
+        curva.add(new THREE.LineCurve3(new THREE.Vector3(a.x, base, Z(a.y)), new THREE.Vector3(b.x, base, Z(b.y))))
       }
       const tubo = new THREE.Mesh(new THREE.TubeGeometry(curva, Math.max(16, tramo.puntos.length * 8), 0.07, 8, false), new THREE.MeshBasicMaterial({ color: 0x18a058 }))
       s.resaltado.add(tubo)
       const inicio = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), new THREE.MeshBasicMaterial({ color: 0x18a058 }))
-      inicio.position.set(tramo.puntos[0].x, base + 0.1, tramo.puntos[0].y)
+      inicio.position.set(tramo.puntos[0].x, base + 0.1, Z(tramo.puntos[0].y))
       s.resaltado.add(inicio)
     }
 
@@ -440,7 +445,7 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
         s.destino = { objetivo: new THREE.Vector3(primero.x, 0, primero.z), posicion: new THREE.Vector3(primero.x, 40, primero.z), zoom: 1.6 }
       } else {
         const objetivo = primero.clone()
-        s.destino = { objetivo, posicion: objetivo.clone().add(new THREE.Vector3(2.5, 5.5, -6.5)), zoom: 1 }
+        s.destino = { objetivo, posicion: objetivo.clone().add(new THREE.Vector3(2.5, 5.5, 6.5)), zoom: 1 }
       }
     }
   }, [resaltadas, camino, ubicaciones, plantas, vista, planta])

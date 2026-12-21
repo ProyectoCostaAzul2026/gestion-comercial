@@ -2,6 +2,8 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect, notFound } from 'next/navigation'
 import { ProductoForm } from '@/components/modulos/producto-form'
 import { BotonAtras } from '@/components/ui/boton-atras'
+import { traerTodo } from '@/lib/supabase/traer-todo'
+import type { Ubicacion } from '@/lib/mapa'
 
 export default async function EditarProductoPage({
   params,
@@ -43,12 +45,27 @@ producto_proveedores ( id, proveedor_id, precio_costo, referencia_proveedor, not
 
   if (error || !producto) notFound()
 
-  const [{ data: categorias }, { data: proveedores }, { data: unidades }, { data: tramos }] = await Promise.all([
+  // Mapa del local (aparte: sin la migración mapa_local la ubicación se sigue escribiendo a mano)
+  const [{ data: categorias }, { data: proveedores }, { data: unidades }, { data: tramos }, mapaUbicaciones, mapaPlantas, asignadas] = await Promise.all([
     supabase.from('categorias_producto').select('id, nombre').order('nombre'),
     supabase.from('proveedores').select('id, nombre').eq('activo', true).order('nombre'),
     supabase.from('unidades_medida').select('nombre').eq('activo', true).order('orden'),
     supabase.from('precios_cantidad').select('cantidad_minima, precio_unitario').eq('producto_id', id).order('cantidad_minima'),
+    traerTodo((desde, hasta) => supabase.from('ubicaciones').select('*').eq('activo', true).order('id').range(desde, hasta)),
+    supabase.from('mapa_plantas').select('id, nombre').order('nivel'),
+    supabase.from('producto_ubicaciones').select('ubicacion_id, estado').eq('producto_id', id),
   ])
+  const mapa = !mapaUbicaciones.error && !mapaPlantas.error && !asignadas.error && (mapaPlantas.data ?? []).length > 0
+    ? {
+        ubicaciones: (mapaUbicaciones.data ?? []).map(u => ({
+          ...u, tipo: u.tipo as Ubicacion['tipo'], area: u.area as Ubicacion['area'], x: u.x == null ? null : Number(u.x), y: u.y == null ? null : Number(u.y),
+          z: Number(u.z), ancho: u.ancho == null ? null : Number(u.ancho), fondo: u.fondo == null ? null : Number(u.fondo),
+          alto: u.alto == null ? null : Number(u.alto), rotacion: Number(u.rotacion),
+        })),
+        plantas: mapaPlantas.data ?? [],
+        asignadas: asignadas.data ?? [],
+      }
+    : null
 
   return (
     <div className="-m-4 md:-m-6">
@@ -77,6 +94,7 @@ producto_proveedores ( id, proveedor_id, precio_costo, referencia_proveedor, not
           rutaVolver={rutaVolver}
           forzarActivacion={forzarActivacion}
           revision={revision}
+          mapa={mapa}
           preciosCantidad={(tramos ?? []).map(t => ({ cantidad_minima: t.cantidad_minima, precio_unitario: Number(t.precio_unitario) }))}
         />
       </div>

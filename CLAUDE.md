@@ -270,6 +270,14 @@ nómina).
   fijo, y al guardar llama `marcarRevisados()` (RPC `marcar_productos_revisados`). Los demás guardados no marcan. Tiempos:
   revisado hoy, últimos 7 días, últimos 30 días, últimos 3 meses, más de 3 meses y sin revisar (`tramoRevision`); al día =
   últimos 30 días.
+- **Mapa del local** (`/dashboard/mapa`, ambos roles; `src/lib/mapa.ts`, `mapa-3d.tsx` con three.js cargado solo en el
+  navegador por `mapa-visor.tsx`, `mapa-local.tsx`, `mapa-dialogo.tsx`, `selector-ubicaciones.tsx`, `donde-esta.tsx`;
+  migración `mapa_local`, nota 45 de `DATABASE.md`): modelo 3D y por plantas de la ferretería (Piso 1 con almacén y bodega,
+  Piso 2 bodega; 10,5 m de frente por 12 de fondo) con las ubicaciones zona › mueble › nivel. «¿Dónde está?» en el detalle
+  del producto, en la página del mapa (`?producto=`) y en cada línea de la venta (ventana, sin salir de la venta) resalta
+  el entrepaño y marca el camino a pie desde la entrada (A* en rejilla de 25 cm, sube por la escalera). En Editar y
+  Revisar producto la ubicación se elige de la lista. En three.js el fondo del modelo va hacia -z (si no, sale en espejo).
+  El levantamiento del video (instrucciones a Cowork) se convierte en SQL con `scripts/mapa/levantamiento-a-sql.mjs`.
 - **Pedido sugerido** (Agotados y página del proveedor): `cantidadSugerida` toma la rotación de 90 días y, como mínimo,
   repone hasta el doble del stock mínimo (sin ventas la rotación es 0). Se descarga en PDF o se envía por WhatsApp.
 - **Hoja de tareas** (`/dashboard/tareas`, `tareas-panel.tsx`, `src/lib/tareas.ts`; tablas `tareas` y `tareas_plantillas`,

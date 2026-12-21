@@ -172,6 +172,24 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
     ],
   },
   {
+    id: 'mapa-local',
+    categoria: 'Inventario',
+    titulo: 'Mapa del local: dónde está cada producto',
+    soloAdmin: false,
+    secciones: [
+      {
+        pasos: [
+          'En el menú, "Mapa del local" muestra la ferretería en 3D (se gira con un dedo y se acerca con dos) o "Por plantas", desde arriba, piso por piso.',
+          'Busca un producto o una ubicación arriba del panel. Al elegir un producto se resaltan en amarillo el mueble y el entrepaño donde está, y una línea verde marca el camino desde la entrada (si está en el piso 2, sube por la escalera).',
+          'Toca un mueble para ver qué productos tiene. Sus niveles salen como botones para ver cada entrepaño.',
+          'En el detalle de un producto, "¿Dónde está?" lista sus ubicaciones y abre el mapa. En una venta, cada producto tiene "¿Dónde está?" y el mapa se abre en una ventana sin salir de la venta.',
+          'La ubicación se elige en Editar o Revisar producto, con "Agregar ubicación": se busca por código (por ejemplo ALM-A-E03-N2) o se entra por zona, mueble y nivel. Un producto puede estar en el almacén y en la bodega.',
+          'Las ubicaciones marcadas "Por confirmar" se pusieron por lo que se vio en el video o por inferencia. Al terminar la revisión del producto quedan confirmadas.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'revision-catalogo',
     categoria: 'Inventario',
     titulo: 'Revisión del catálogo: cuándo se revisó cada producto',

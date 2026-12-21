@@ -1932,3 +1932,22 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
     - Tiempos (`src/lib/revision.ts`, días de calendario de Bogotá): revisado hoy, últimos 7 días, últimos 30 días,
       últimos 3 meses (90 días), más de 3 meses y sin revisar (null); cada producto cae en uno. Al día = últimos 30 días.
       Vista Inventario › Revisión (`/dashboard/inventario/revision`).
+
+45. **Mapa del local** (migración `mapa_local`, SQL en `sql/mapa_local.sql`, prueba en `sql/pruebas_web/22_mapa_local.sql`,
+    27 casos; pendiente del sí de Luis para aplicarla):
+    - `mapa_plantas` (Piso 1, Piso 2: medidas y, si la planta no cubre todo el edificio, su área con piso `piso_*`),
+      `mapa_estructura` (muros, puertas, escaleras con `destino_planta_id`, columnas, ventanas, barandas) y `ubicaciones`
+      (zona › mueble › nivel o cajón; `codigo` único tipo `ALM-A-E03-N2`, `nombre`, `tipo`, `area` almacén o bodega,
+      `planta_id`, `padre_id`, posición en metros `x`, `y` (desde la esquina izquierda de la fachada), `z`, `ancho`,
+      `fondo`, `alto`; un nivel sin posición toma la de su mueble). Con sesión se leen; las cambia el administrador.
+    - `producto_ubicaciones` (producto, ubicación, `estado` por_confirmar o confirmada, `origen` manual, video o inferida,
+      quién y cuándo): un producto puede estar en varias. Solo se escribe con `asignar_ubicaciones_producto(producto,
+      ubicaciones, confirmar)` (`SECURITY DEFINER`, personal activo, máximo 10): lo que elige una persona queda
+      confirmado; con `p_confirmar` (al terminar la revisión) también lo que estaba por confirmar.
+    - `productos.ubicacion` (el texto que muestran Ventas y Conteo) se llena solo con `texto_ubicaciones_producto`
+      (rutas de `ruta_ubicacion`, primero el almacén) por triggers de sentencia en `producto_ubicaciones` y al renombrar
+      o mover ubicaciones.
+    - Los permisos por defecto de Supabase se quitan explícitamente (incluido TRUNCATE, que no pasa por RLS). Bitácora de
+      borrados en ubicaciones, asignaciones y estructura.
+    - El mapa se llena desde el levantamiento del video con `scripts/mapa/levantamiento-a-sql.mjs` (valida códigos,
+      padres, límites y cruces; actualiza por código sin borrar asignaciones; reemplaza la estructura).

@@ -8,6 +8,8 @@ import { BotonAccionesProducto } from '@/components/modulos/acciones-inventario'
 import { traerTodo } from '@/lib/supabase/traer-todo'
 import { esAdmin } from '@/lib/permissions'
 import { EstadoRevisionProducto } from '@/components/modulos/revision-producto'
+import { DondeEsta, type UbicacionDelProducto } from '@/components/modulos/donde-esta'
+import { NOMBRE_AREA, indexar, rutaUbicacion, type Ubicacion } from '@/lib/mapa'
 
 export default async function DetalleProductoPage({
   params,
@@ -36,7 +38,8 @@ export default async function DetalleProductoPage({
 
   // Últimos cambios de precio: la tabla solo la pueden leer los administradores (RLS), así que a un empleado le llega vacía
   // La revisión se lee aparte: si falta la migración revision_productos, el detalle sigue funcionando sin el bloque Estado
-  const [{ data: cambiosPrecio }, { data: tramos }, { data: categorias }, { data: familias }, { data: perfil }, { data: revision, error: errorRevision }] = await Promise.all([
+  // Las ubicaciones también van aparte: sin la migración mapa_local el detalle no muestra «¿Dónde está?»
+  const [{ data: cambiosPrecio }, { data: tramos }, { data: categorias }, { data: familias }, { data: perfil }, { data: revision, error: errorRevision }, asignadas, mapaUbicaciones, mapaPlantas] = await Promise.all([
     supabase
       .from('historial_precios')
       .select('id, campo, cantidad_minima, precio_anterior, precio_nuevo, origen, created_at, usuario:profiles(nombre_completo)')
@@ -48,7 +51,19 @@ export default async function DetalleProductoPage({
     traerTodo((desde, hasta) => supabase.from('producto_familias').select('id, nombre_base').order('id').range(desde, hasta)),
     supabase.from('profiles').select('rol').eq('id', user.id).single(),
     supabase.from('productos').select('revisado_en, revisor:profiles!productos_revisado_por_fkey(nombre_completo)').eq('id', id).maybeSingle(),
+    supabase.from('producto_ubicaciones').select('ubicacion_id, estado').eq('producto_id', id),
+    traerTodo((desde, hasta) => supabase.from('ubicaciones').select('id, codigo, nombre, tipo, area, planta_id, padre_id').order('id').range(desde, hasta)),
+    supabase.from('mapa_plantas').select('id, nombre'),
   ])
+  const hayMapa = !asignadas.error && !mapaUbicaciones.error && (mapaPlantas.data ?? []).length > 0
+  const porIdUbicacion = indexar((mapaUbicaciones.data ?? []) as unknown as Ubicacion[])
+  const dondeEsta: UbicacionDelProducto[] = (asignadas.data ?? []).flatMap(a => {
+    const u = porIdUbicacion.get(a.ubicacion_id)
+    return u ? [{
+      ruta: rutaUbicacion(u, porIdUbicacion), codigo: u.codigo, area: NOMBRE_AREA[u.area],
+      planta: (mapaPlantas.data ?? []).find(p => p.id === u.planta_id)?.nombre ?? u.planta_id, porConfirmar: a.estado === 'por_confirmar',
+    }] : []
+  }).sort((a, b) => a.area.localeCompare(b.area) || a.codigo.localeCompare(b.codigo))
   const revisor = (revision?.revisor as { nombre_completo: string } | null)?.nombre_completo ?? null
   const preciosCantidad = (tramos ?? []).map(t => ({ cantidad_minima: t.cantidad_minima, precio_unitario: Number(t.precio_unitario) }))
   const ETIQUETA_CAMPO: Record<string, string> = { precio_venta: 'Precio de venta', precio_por_unidad_medida: 'Precio por fracción' }
@@ -161,6 +176,7 @@ export default async function DetalleProductoPage({
             familias={familias ?? []}
             esAdmin={admin}
           />
+          {hayMapa && <DondeEsta productoId={producto.id} ubicaciones={dondeEsta} />}
           {!errorRevision && (
             <EstadoRevisionProducto productoId={producto.id} revisadoEn={revision?.revisado_en ?? null} revisor={revisor} />
           )}

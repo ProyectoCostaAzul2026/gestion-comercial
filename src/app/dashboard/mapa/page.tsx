@@ -19,7 +19,7 @@ export default async function MapaPage({ searchParams }: { searchParams: Promise
   const [datos, { data: perfil }, productoRes] = await Promise.all([
     cargarMapa(supabase),
     supabase.from('profiles').select('rol').eq('id', user.id).single(),
-    productoId && /^[0-9a-f-]{36}$/i.test(productoId)
+    productoId && /^[0-9A-Za-z-]{1,40}$/.test(productoId)
       ? supabase.from('productos').select('id, nombre, unidad_medida, marca, imagen_url, producto_ubicaciones(ubicacion_id, estado)').eq('id', productoId).maybeSingle()
       : Promise.resolve({ data: null }),
   ])
