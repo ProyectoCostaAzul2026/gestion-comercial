@@ -638,3 +638,20 @@ aside .menu-modulos a[aria-current] {
     .rejilla-3 > :last-child:nth-child(3n + 2) { grid-column: span 3; }
   }
 }
+
+/* Mapa del local (mapa-3d.tsx): etiquetas sobre el modelo */
+.mapa-etiqueta {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.88);
+  color: #12263a;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.18);
+}
+.mapa-etiqueta-oscura { background: rgb(15 22 32 / 0.86); color: #e8eef5; }
+.mapa-etiqueta-chica { font-size: 10px; padding: 1px 6px; font-weight: 700; }
+.mapa-etiqueta-planta { font-size: 14px; background: #12263a; color: #fff; }
+.mapa-etiqueta-resaltada { background: #ffd21f; color: #12263a; font-size: 13px; font-weight: 800; }
