@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { EnlaceA, MiniaturaProducto, rutaProducto } from '@/components/ui/producto-miniatura'
 import { BotonAtras } from '@/components/ui/boton-atras'
 import { Printer } from 'lucide-react'
+import { enPlural } from '@/lib/precios-cantidad'
+import { ETIQUETA_ESTADO_LLAVE, type EstadoLlave } from '@/lib/llaves'
 import { VentaAcciones, type AccionVenta } from '@/components/modulos/venta-acciones'
 import { FacturaElectronicaVenta, type EnvioCorreo } from '@/components/modulos/factura-electronica-venta'
 import type { ConfigFacturacion, FilaFactura, ResolucionFila } from '@/lib/facturacion/motor'
@@ -73,7 +75,7 @@ export default async function VentaDetallePage({
   ] = await Promise.all([
     supabase
       .from('venta_items')
-      .select('id, nombre_producto, precio_unitario, iva_unitario, cantidad, descuento_linea, subtotal_linea, es_fraccionado, cantidad_fraccion, descuento_porcentaje, precio_cantidad_desde, producto_id, devolucion_items(cantidad, cantidad_fraccion), productos(imagen_url, producto_proveedores(proveedor_id, es_proveedor_principal, proveedores(id, nombre)))')
+      .select('id, nombre_producto, precio_unitario, iva_unitario, cantidad, descuento_linea, subtotal_linea, es_fraccionado, cantidad_fraccion, descuento_porcentaje, precio_cantidad_desde, producto_id, devolucion_items(cantidad, cantidad_fraccion), productos(imagen_url, medida_venta, producto_proveedores(proveedor_id, es_proveedor_principal, proveedores(id, nombre)))')
       .eq('venta_id', id),
     supabase
       .from('venta_servicios')
@@ -130,6 +132,10 @@ export default async function VentaDetallePage({
     .select('id, correo_enviado_a, correo_enviado_en, correo_error' as 'id')
     .eq('venta_id', id)
   const envios = errorEnvios ? null : Object.fromEntries(((enviosFe ?? []) as unknown as EnvioCorreo[]).map((e) => [e.id, e]))
+
+  // Duplicados de llaves de esta venta (sin la migración garantia_llaves, se omite)
+  const { data: llaves } = await supabase.from('duplicados_llaves')
+    .select('id, numero, nombre_modelo, cantidad, estado').eq('venta_id', id).order('numero')
 
   const estadoBadge =
     venta.estado === 'anulada' ? 'border-brand-red/30 bg-brand-red/20 text-sale'
@@ -285,7 +291,7 @@ export default async function VentaDetallePage({
                 </EnlaceA>
                 <p className="text-sm text-suave">
                   {item.es_fraccionado
-                    ? `${item.cantidad_fraccion} (fraccionado)`
+                    ? `${Number(item.cantidad_fraccion).toLocaleString('es-CO')} ${enPlural((item.productos as { medida_venta?: string | null } | null)?.medida_venta || 'fracción', Number(item.cantidad_fraccion))} × $${Number(item.precio_unitario).toLocaleString('es-CO')}`
                     : `${item.cantidad} × $${Number(item.precio_unitario).toLocaleString('es-CO')}`}
                   {item.precio_cantidad_desde != null && (
                     <span className="ml-2 text-emerald-400">Precio por cantidad (desde {item.precio_cantidad_desde})</span>
@@ -313,6 +319,22 @@ export default async function VentaDetallePage({
           )}
         </div>
       </div>
+
+      {(llaves ?? []).length > 0 && (
+        <div className="rounded-2xl bg-superficie p-4">
+          <h2 className="mb-1 text-lg font-bold text-tinta">Duplicados de llaves</h2>
+          <ul className="divide-y divide-linea">
+            {llaves!.map(l => (
+              <li key={l.id}>
+                <Link href={`/dashboard/llaves?ticket=${venta.numero_ticket}`} className="flex min-h-12 items-center justify-between gap-3 text-[15px] text-tinta hover:text-enlace">
+                  <span>{l.nombre_modelo}{l.cantidad > 1 ? `, ${l.cantidad} llaves` : ''}</span>
+                  <span className="text-sm text-suave">{ETIQUETA_ESTADO_LLAVE[l.estado as EstadoLlave]}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Servicios */}
       {(servicios ?? []).length > 0 && (

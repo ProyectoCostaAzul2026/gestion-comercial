@@ -83,6 +83,7 @@ export const navItems: NavItem[] = [
   { label: 'Inventario', href: '/dashboard/inventario', icon: 'Package', grupo: 'Operación' },
   { label: 'Mapa del local', href: '/dashboard/mapa', icon: 'Map', grupo: 'Operación' },
   { label: 'Recepción', href: '/dashboard/recepcion', icon: 'ClipboardCheck', grupo: 'Operación' },
+  { label: 'Llaves', href: '/dashboard/llaves', icon: 'KeyRound', grupo: 'Operación' },
   { label: 'Clientes', href: '/dashboard/clientes', icon: 'Users', grupo: 'Operación' },
   { label: 'Pedidos web', href: '/dashboard/pedidos-web', icon: 'ClipboardList', grupo: 'Operación' },
   { label: 'WhatsApp', href: '/dashboard/whatsapp', icon: 'MessageCircle', grupo: 'Operación' },

@@ -24,6 +24,9 @@ export interface ProductoAsistente {
   medida_venta: string | null
   cantidad_minima_venta: number | null
   precios_cantidad: { desde: number; precio: number }[] | null
+  /** Venta por fracción: lo que vale cada metro (kilo...) y sus precios por cantidad */
+  precio_por_unidad_medida?: number | null
+  precios_fraccion?: { desde: number; precio: number }[] | null
   promociones: { precio: number; desde: string | null; hasta: string | null }[] | null
   /** Para el enlace a la página del producto en la tienda y para buscar parecidos */
   grupo_slug?: string | null
@@ -247,8 +250,16 @@ const corto = (t: string, n: number) => (t.length <= n ? t : `${t.slice(0, n - 1
 
 const DISPONIBILIDAD: Record<Disponibilidad, string> = { disponible: 'Disponible', pocas: 'Pocas unidades', agotado: 'Agotado' }
 
-/** Precio por unidad que aplica hoy para esa cantidad: el menor entre lista, promoción vigente y precio por cantidad */
+/**
+ * Precio por unidad que aplica hoy para esa cantidad: el menor entre lista, promoción vigente y precio por cantidad. Un
+ * producto que se vende por fracción se cotiza por metro (o kilo), con sus precios por cantidad de la fracción.
+ */
 export function precioVigente(p: ProductoAsistente, cantidad: number, ahora: Date): number {
+  if (p.vender_por_fraccion && Number(p.precio_por_unidad_medida) > 0) {
+    let porMedida = Number(p.precio_por_unidad_medida)
+    for (const tramo of p.precios_fraccion ?? []) if (cantidad >= tramo.desde) porMedida = Math.min(porMedida, Number(tramo.precio))
+    return porMedida
+  }
   let precio = Number(p.precio)
   const t = ahora.getTime()
   for (const pr of p.promociones ?? []) {

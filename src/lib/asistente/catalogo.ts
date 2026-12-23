@@ -25,19 +25,22 @@ interface FilaCatalogo {
   medida_venta: string | null
   cantidad_minima_venta: number | null
   precios_cantidad: { desde: number; precio: number }[] | null
+  precio_por_unidad_medida?: number | null
+  precios_fraccion?: { desde: number; precio: number }[] | null
   promociones: { precio: number; desde: string | null; hasta: string | null }[] | null
   familia_id?: string | null
   grupo_slug?: string | null
   medida_slug?: string | null
 }
 
-const COLUMNAS = 'producto_id, nombre, familia, familia_id, caracteristica, marca, medida, orden_medida, grupo_slug, medida_slug, precio, disponibilidad, vender_por_fraccion, medida_venta, cantidad_minima_venta, precios_cantidad, promociones'
+const COLUMNAS = 'producto_id, nombre, familia, familia_id, caracteristica, marca, medida, orden_medida, grupo_slug, medida_slug, precio, disponibilidad, vender_por_fraccion, medida_venta, cantidad_minima_venta, precios_cantidad, precio_por_unidad_medida, precios_fraccion, promociones'
 
 function aProducto(f: FilaCatalogo): ProductoAsistente {
   return {
     producto_id: f.producto_id, nombre: f.nombre, medida: f.medida, marca: f.marca, precio: Number(f.precio),
     disponibilidad: f.disponibilidad, vender_por_fraccion: !!f.vender_por_fraccion, medida_venta: f.medida_venta,
-    cantidad_minima_venta: f.cantidad_minima_venta, precios_cantidad: f.precios_cantidad, promociones: f.promociones,
+    cantidad_minima_venta: f.cantidad_minima_venta, precios_cantidad: f.precios_cantidad, precio_por_unidad_medida: f.precio_por_unidad_medida,
+    precios_fraccion: f.precios_fraccion, promociones: f.promociones,
     grupo_slug: f.grupo_slug ?? null, medida_slug: f.medida_slug ?? null, familia_id: f.familia_id ?? null, caracteristica: f.caracteristica ?? null,
   }
 }

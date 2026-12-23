@@ -10,7 +10,7 @@ import { MapPin } from 'lucide-react'
 import { Dialogo } from '@/components/ui/dialogo'
 import { MapaVisor } from './mapa-visor'
 import { createClient } from '@/lib/supabase/client'
-import { cargarMapa, type DatosMapa } from '@/lib/mapa-servidor'
+import { mapaDelNavegador, type DatosMapa } from '@/lib/mapa-servidor'
 import { NOMBRE_AREA, hijosPorPadre, indexar, rutaUbicacion, type Ubicacion } from '@/lib/mapa'
 import { FrenteMueble, mueblesDe } from './frente-mueble'
 import { Recorrido, useRecorrido } from './recorrido-mapa'
@@ -26,7 +26,7 @@ export function MapaDialogo({ productoId, nombre, abierto, alCambiar }: {
     if (!abierto || datos?.producto === productoId) return
     let vigente = true
     const supabase = createClient()
-    Promise.all([cargarMapa(supabase), supabase.from('producto_ubicaciones').select('ubicacion_id').eq('producto_id', productoId)])
+    Promise.all([mapaDelNavegador(supabase), supabase.from('producto_ubicaciones').select('ubicacion_id').eq('producto_id', productoId)])
       .then(([mapa, asignadas]) => { if (vigente) setDatos({ mapa, ids: (asignadas.data ?? []).map(a => a.ubicacion_id), producto: productoId }) })
     return () => { vigente = false }
   }, [abierto, productoId, datos?.producto])
@@ -35,7 +35,6 @@ export function MapaDialogo({ productoId, nombre, abierto, alCambiar }: {
   const porId = useMemo(() => indexar(actual?.mapa.ubicaciones ?? []), [actual])
   const hijos = useMemo(() => hijosPorPadre(actual?.mapa.ubicaciones ?? []), [actual])
   const [origen, setOrigen] = useState<Ubicacion | null>(null)
-  const [deFrente, setDeFrente] = useState(false)
   const ids = useMemo(() => actual?.ids ?? [], [actual])
   const { destino, camino } = useRecorrido(actual?.mapa ?? null, porId, ids, origen)
 
@@ -49,12 +48,9 @@ export function MapaDialogo({ productoId, nombre, abierto, alCambiar }: {
         <p className="py-4 text-[15px] text-suave">Este producto todavía no tiene ubicación en el mapa.</p>
       ) : (
         <div className="space-y-3">
-          <div className="relative h-[42vh] min-h-[260px] overflow-hidden rounded-xl bg-superficie-2">
+          <div className="h-[42vh] min-h-[260px] overflow-hidden rounded-xl bg-superficie-2">
             <MapaVisor className="h-full w-full" plantas={actual.mapa.plantas} estructura={actual.mapa.estructura} ubicaciones={actual.mapa.ubicaciones}
-              vista="3d" planta="todas" resaltadas={ids} camino={camino} deFrente={deFrente} />
-            <button type="button" onClick={() => setDeFrente(v => !v)} className="absolute right-2 bottom-2 min-h-10 rounded-full bg-accion px-4 text-sm font-semibold text-sobre-accion">
-              {deFrente ? 'Ver el recorrido' : 'Ver de frente'}
-            </button>
+              vista="3d" planta="todas" resaltadas={ids} camino={camino} />
           </div>
           <ul className="space-y-1">
             {ids.map(id => porId.get(id)).filter((u): u is Ubicacion => !!u).map(u => (

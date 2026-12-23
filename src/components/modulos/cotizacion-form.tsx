@@ -11,12 +11,12 @@ import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Search, Plus, Trash2, Printer, MessageCircle, Package } from 'lucide-react'
-import { precioConCantidad, type TramoPrecio } from '@/lib/precios-cantidad'
+import { cadaUna, enPlural, precioConCantidad, type TramoPrecio } from '@/lib/precios-cantidad'
 import { leerPromocion, precioBase, textoHasta, type PromocionVigente } from '@/lib/promociones-precio'
 import { AvisoPrecioCantidad } from './precios-cantidad'
 import { enlaceWhatsApp } from '@/lib/whatsapp'
 import { useNavegacion } from '@/lib/navegacion'
-import { cantidadTexto, type PedidoWeb } from '@/lib/pedidos-web'
+import type { PedidoWeb } from '@/lib/pedidos-web'
 
 interface ProductoSearch {
   unidad_medida: string | null
@@ -25,6 +25,9 @@ interface ProductoSearch {
   iva_incluido: boolean; porcentaje_iva: number
   /** Precios por cantidad (buscar_productos), de menor a mayor cantidad mínima */
   precios_cantidad?: TramoPrecio[] | null
+  /** Venta por fracción: cómo se mide, lo que vale cada metro (kilo...) y sus precios por cantidad */
+  vender_por_fraccion?: boolean; medida_venta?: string | null; precio_por_unidad_medida?: number | null
+  cantidad_minima_venta?: number | null; precios_fraccion?: TramoPrecio[] | null
   /** Promoción vigente (buscar_productos o promociones_vigentes) */
   promocion?: PromocionVigente | null
 }
@@ -45,6 +48,23 @@ interface ItemCotizacion {
   /** Promoción de la que sale precio_base (como en la venta). Esa línea no admite descuento */
   promocion?: PromocionVigente | null
   precio_normal?: number
+  /** Línea por fracción: cómo se mide (metro, kg) y de a cuánto se vende. Sin ella, la línea va por unidades */
+  medida?: string | null
+  minimo?: number
+}
+
+/** «50 metros» o «3»: la cantidad de una línea como la lee el cliente */
+const cantidadLinea = (i: ItemCotizacion) =>
+  i.medida ? `${i.cantidad.toLocaleString('es-CO')} ${enPlural(i.medida, i.cantidad)}` : String(i.cantidad)
+
+/** Línea por fracción de un producto, con la cantidad que se pida */
+function lineaFraccion(p: ProductoSearch, key: string, cantidad: number): ItemCotizacion {
+  const precio = Number(p.precio_por_unidad_medida ?? 0)
+  return conCantidad({
+    key, producto_id: p.id, nombre: p.nombre, imagen_url: p.imagen_url ?? null, precio_unitario: precio, cantidad,
+    descuento_habilitado: false, descuento_porcentaje: 0, agotado: p.stock_almacen <= 0, precio_base: precio,
+    tramos: p.precios_fraccion ?? [], tramo_desde: null, medida: p.medida_venta || 'fracción', minimo: Number(p.cantidad_minima_venta) || 1,
+  }, cantidad)
 }
 
 // Una línea que va con el precio de una promoción (no con un precio por cantidad más barato)
@@ -73,21 +93,21 @@ interface ServicioCotizacion {
 /** Cotización pedida desde la página web, con los productos como están hoy en el sistema */
 export interface CotizacionDesdeWeb {
   pedido: PedidoWeb
-  productos: (ProductoSearch & { precio_por_unidad_medida: number | null })[]
+  productos: ProductoSearch[]
 }
 
-// Las líneas de la cotización web con los precios de hoy: unidades con su precio por cantidad, y la fracción
-// (metros, kilos) como una sola línea con su total
+// Las líneas de la cotización web con los precios de hoy: unidades y fracciones (metros, kilos) con su precio por cantidad
 function carritoDesdeWeb({ pedido, productos }: CotizacionDesdeWeb): ItemCotizacion[] {
   return pedido.items.map((i, n) => {
     const pr = productos.find(x => x.id === i.producto_id)
     const key = `${i.producto_id}-web-${n}`
     if (i.modo === 'fraccion') {
-      const total = pr?.precio_por_unidad_medida ? Math.round(pr.precio_por_unidad_medida * Number(i.cantidad)) : Number(i.total)
+      if (pr?.precio_por_unidad_medida) return lineaFraccion(pr, key, Number(i.cantidad))
       return {
-        key, producto_id: i.producto_id, nombre: `${pr?.nombre ?? i.nombre} (${cantidadTexto(i)})`, imagen_url: pr?.imagen_url ?? null,
-        precio_unitario: total, cantidad: 1, descuento_habilitado: false, descuento_porcentaje: 0,
-        agotado: (pr?.stock_almacen ?? 0) <= 0, precio_base: total, tramos: [], tramo_desde: null,
+        key, producto_id: i.producto_id, nombre: pr?.nombre ?? i.nombre, imagen_url: pr?.imagen_url ?? null,
+        precio_unitario: Number(i.precio), cantidad: Number(i.cantidad), descuento_habilitado: false, descuento_porcentaje: 0,
+        agotado: (pr?.stock_almacen ?? 0) <= 0, precio_base: Number(i.precio), tramos: [], tramo_desde: null,
+        medida: i.unidad || pr?.medida_venta || 'fracción', minimo: 1,
       }
     }
     const promocion = pr ? leerPromocion(pr.promocion) : null
@@ -146,11 +166,15 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10, desde
     setResultadosProducto((data as any) ?? [])
   }, [supabase])
 
-  const agregarProducto = (p: ProductoSearch) => {
+  const agregarProducto = (p: ProductoSearch, fraccion = false) => {
     setResultadosProducto([]); setQueryProducto('')
-    const idx = carrito.findIndex(i => i.producto_id === p.id)
+    const idx = carrito.findIndex(i => i.producto_id === p.id && !!i.medida === fraccion)
     if (idx >= 0) {
-      setCarrito(prev => prev.map((it, i) => i === idx ? conCantidad(it, it.cantidad + 1) : it))
+      setCarrito(prev => prev.map((it, i) => i === idx ? conCantidad(it, it.cantidad + (it.minimo ?? 1)) : it))
+      return
+    }
+    if (fraccion) {
+      setCarrito(prev => [...prev, lineaFraccion(p, `${p.id}-fraccion-${Date.now()}`, Number(p.cantidad_minima_venta) || 1)])
       return
     }
     const promocion = leerPromocion(p.promocion)
@@ -213,8 +237,8 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10, desde
     const lineasItems = carrito.map(i => {
       const subtotal = i.precio_unitario * i.cantidad * (1 - (i.descuento_habilitado ? i.descuento_porcentaje / 100 : 0))
       return formato === 'carta'
-        ? `<tr><td>${i.nombre}${i.agotado ? ' <em>(agotado)</em>' : ''}${i.tramo_desde != null ? ' <em>(precio por cantidad)</em>' : ''}${enPromocion(i) && i.promocion ? ` <em>(promoción ${i.promocion.nombre}, ${textoHasta(i.promocion.hasta)})</em>` : ''}</td><td>${i.cantidad}</td><td>${fmt(i.precio_unitario)}</td><td>${i.descuento_habilitado ? `${i.descuento_porcentaje}%` : '—'}</td><td><strong>${fmt(subtotal)}</strong></td></tr>`
-        : `<div class="item-name b">${i.nombre}${i.agotado ? ' (agotado)' : ''}${i.tramo_desde != null ? ' (precio por cantidad)' : ''}${enPromocion(i) && i.promocion ? ` (promoción ${i.promocion.nombre}, ${textoHasta(i.promocion.hasta)})` : ''}</div><div class="row item-detail"><span>${i.cantidad} × ${fmt(i.precio_unitario)}${i.descuento_habilitado ? ` (-${i.descuento_porcentaje}%)` : ''}</span><span>${fmt(subtotal)}</span></div>`
+        ? `<tr><td>${i.nombre}${i.agotado ? ' <em>(agotado)</em>' : ''}${i.tramo_desde != null ? ' <em>(precio por cantidad)</em>' : ''}${enPromocion(i) && i.promocion ? ` <em>(promoción ${i.promocion.nombre}, ${textoHasta(i.promocion.hasta)})</em>` : ''}</td><td>${cantidadLinea(i)}</td><td>${fmt(i.precio_unitario)}</td><td>${i.descuento_habilitado ? `${i.descuento_porcentaje}%` : '—'}</td><td><strong>${fmt(subtotal)}</strong></td></tr>`
+        : `<div class="item-name b">${i.nombre}${i.agotado ? ' (agotado)' : ''}${i.tramo_desde != null ? ' (precio por cantidad)' : ''}${enPromocion(i) && i.promocion ? ` (promoción ${i.promocion.nombre}, ${textoHasta(i.promocion.hasta)})` : ''}</div><div class="row item-detail"><span>${cantidadLinea(i)} × ${fmt(i.precio_unitario)}${i.descuento_habilitado ? ` (-${i.descuento_porcentaje}%)` : ''}</span><span>${fmt(subtotal)}</span></div>`
     }).join('')
 
     const lineasServicios = serviciosCarrito.map(s => {
@@ -335,7 +359,7 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10, desde
       `*Productos y servicios:*`,
       ...carrito.map(i => {
         const sub = i.precio_unitario * i.cantidad * (1 - (i.descuento_habilitado ? i.descuento_porcentaje / 100 : 0))
-        return `  • ${i.nombre}${i.agotado ? ' _(agotado)_' : ''}${i.tramo_desde != null ? ' _(precio por cantidad)_' : ''}${enPromocion(i) && i.promocion ? ` _(promoción ${i.promocion.nombre}, ${textoHasta(i.promocion.hasta)})_` : ''} × ${i.cantidad} = ${fmt(sub)}${i.descuento_habilitado ? ` (-${i.descuento_porcentaje}%)` : ''}`
+        return `  • ${i.nombre}${i.agotado ? ' _(agotado)_' : ''}${i.tramo_desde != null ? ' _(precio por cantidad)_' : ''}${enPromocion(i) && i.promocion ? ` _(promoción ${i.promocion.nombre}, ${textoHasta(i.promocion.hasta)})_` : ''} × ${cantidadLinea(i)} = ${fmt(sub)}${i.descuento_habilitado ? ` (-${i.descuento_porcentaje}%)` : ''}`
       }),
       ...serviciosCarrito.map(s => {
         const sub = s.precio_aplicado * (1 - (s.descuento_habilitado ? s.descuento_porcentaje / 100 : 0))
@@ -408,7 +432,24 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10, desde
               placeholder="Buscar producto…" className={`h-12 pl-9 ${INPUT_CLS}`} />
             {resultadosProducto.length > 0 && (
               <div className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-linea bg-superficie shadow-xl">
-                {resultadosProducto.map(p => (
+                {resultadosProducto.map(p => p.vender_por_fraccion && p.precio_por_unidad_medida ? (
+                  <div key={p.id} className="space-y-2 px-3 py-2">
+                    <div className="flex items-center gap-2.5 text-sm">
+                      <MiniaturaProducto url={p.imagen_url} nombre={p.nombre} tam="xs" />
+                      <span className="flex-1 font-medium text-tinta">{p.nombre}{p.unidad_medida && <span className="ml-2 font-bold text-brand-yellow">{p.unidad_medida}</span>}</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button type="button" onClick={() => agregarProducto(p)} className="min-h-12 rounded-xl border border-linea px-3 py-2 text-left hover:bg-velo/5">
+                        <span className="block text-sm font-semibold text-tinta">Unidad completa</span>
+                        <span className="text-sm text-suave">{fmt(precioBase(p.precio_venta, leerPromocion(p.promocion)))}</span>
+                      </button>
+                      <button type="button" onClick={() => agregarProducto(p, true)} className="min-h-12 rounded-xl border border-linea px-3 py-2 text-left hover:bg-velo/5">
+                        <span className="block text-sm font-semibold text-tinta">Por {p.medida_venta || 'fracción'}</span>
+                        <span className="text-sm text-suave">{fmt(p.precio_por_unidad_medida)} {cadaUna(p.medida_venta || 'fracción')}</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
                   <button key={p.id} type="button"
                     className="flex min-h-12 w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-velo/5"
                     onClick={() => agregarProducto(p)}>
@@ -440,12 +481,13 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10, desde
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="text-sm font-semibold text-suave">Cantidad</label>
-                  <Input type="number" min={1} value={item.cantidad} className="border-linea bg-superficie text-tinta"
-                    onChange={e => setCarrito(prev => prev.map((it, i) => i === idx ? conCantidad(it, parseInt(e.target.value) || 1) : it))} />
+                  <label className="text-sm font-semibold text-suave">{item.medida ? `Cantidad (${enPlural(item.medida)})` : 'Cantidad'}</label>
+                  <Input type="number" min={item.minimo ?? 1} step={item.minimo ?? 1} value={item.cantidad || ''} className="border-linea bg-superficie text-tinta"
+                    onChange={e => setCarrito(prev => prev.map((it, i) => i === idx ? conCantidad(it, it.medida ? parseFloat(e.target.value) || 0 : parseInt(e.target.value) || 1) : it))}
+                    onBlur={() => { if (!(item.cantidad > 0)) setCarrito(prev => prev.map((it, i) => i === idx ? conCantidad(it, it.minimo ?? 1) : it)) }} />
                 </div>
                 <div>
-                  <label className="text-sm font-semibold text-suave">Precio</label>
+                  <label className="text-sm font-semibold text-suave">{item.medida ? `Precio ${cadaUna(item.medida)}` : 'Precio'}</label>
                   <Input type="number" value={item.precio_unitario} className="border-linea bg-superficie text-tinta"
                     onChange={e => setCarrito(prev => prev.map((it, i) => i === idx ? { ...it, precio_unitario: parseFloat(e.target.value) || 0 } : it))} />
                 </div>
@@ -462,7 +504,7 @@ export function CotizacionForm({ catalogo, config, maxDescuentoPct = 0.10, desde
                   {item.precio_normal != null && <> (normal <s>{fmt(item.precio_normal)}</s>)</>}. Sin descuento adicional.
                 </p>
               )}
-              <AvisoPrecioCantidad tramos={item.tramos} precioVenta={item.precio_base} cantidad={item.cantidad} />
+              <AvisoPrecioCantidad tramos={item.tramos} precioVenta={item.precio_base} cantidad={item.cantidad} medida={item.medida} />
               {descuentoHabilitado && item.tramo_desde == null && !enPromocion(item) && (
                 <div className="flex items-center gap-2 border-t border-linea pt-2">
                   <Switch aria-label="Descuento del producto" checked={item.descuento_habilitado}

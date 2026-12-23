@@ -31,16 +31,6 @@ export function baseMueble(m: Pick<Ubicacion, 'x' | 'y' | 'ancho' | 'fondo' | 'f
   return { W: aLoAncho ? a : f, D: aLoAncho ? f : a, mundo: (u, v, w) => { const [px, py] = planta(u, w); return [px, v, -py] } }
 }
 
-/** Hacia dónde mira el mueble, en three.js */
-export function direccionFrente(frente: Frente | null | undefined): THREE.Vector3 {
-  switch (frente) {
-    case 'fondo': return new THREE.Vector3(0, 0, -1)
-    case 'derecha': return new THREE.Vector3(1, 0, 0)
-    case 'izquierda': return new THREE.Vector3(-1, 0, 0)
-    default: return new THREE.Vector3(0, 0, 1)
-  }
-}
-
 class Malla {
   private pos: number[] = []
   private nor: number[] = []
@@ -232,14 +222,4 @@ export function armarMueble(m: Ubicacion, niveles: Ubicacion[]): { opaco: THREE.
     }
   }
   return { opaco: solido.geometria(), vidrio: cristal.geometria() }
-}
-
-/** Qué nivel (y qué casilla) se tocó, dado el punto en coordenadas de la planta */
-export function nivelEnPunto(m: Ubicacion, niveles: Ubicacion[], punto: THREE.Vector3): { nivel: Ubicacion; columna: number } | null {
-  const { W, mundo } = baseMueble(m)
-  const nivel = [...niveles].sort((a, b) => b.z - a.z).find(n => punto.y >= Number(n.z) - 0.03)
-  if (!nivel) return null
-  const o = new THREE.Vector3(...mundo(0, 0, 0)), eje = new THREE.Vector3(...mundo(1, 0, 0)).sub(o)
-  const u = punto.clone().sub(o).dot(eje)
-  return { nivel, columna: Math.min(nivel.columnas, Math.max(1, Math.floor((u / W) * nivel.columnas) + 1)) }
 }

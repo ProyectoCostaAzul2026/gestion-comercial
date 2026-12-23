@@ -1,9 +1,9 @@
 'use client'
 
-import { useState, useMemo, useSyncExternalStore, useEffect, useRef } from 'react'
+import { useState, useCallback, useMemo, useSyncExternalStore, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { calcularIvaUnitario } from '@/lib/precio-utils'
-import { precioConCantidad, type TramoPrecio } from '@/lib/precios-cantidad'
+import { enPlural, ordenarTramos, precioConCantidad, preciosFraccion, type TramoPrecio } from '@/lib/precios-cantidad'
 import { leerPromocion, precioBase, promocionTerminada, textoHasta, type PromocionVigente } from '@/lib/promociones-precio'
 import { baseConEspecial, leerEspecial, type ListaAplicada, type PrecioEspecial } from '@/lib/listas-precios'
 import { cobroKits, planKit, textoDescuento } from '@/lib/kits'
@@ -13,6 +13,7 @@ import { Dialogo } from '@/components/ui/dialogo'
 import { CAMPOS_PRODUCTO_VENTA } from '@/lib/campos-venta'
 import { AvisoPrecioCantidad } from './precios-cantidad'
 import { toast } from '@/lib/avisos'
+import { LLAVES_VACIO, LlavesEnVenta, type DatosLlavesVenta } from './llaves-en-venta'
 import { Button } from '@/components/ui/button'
 import { MiniaturaProducto } from '@/components/ui/producto-miniatura'
 import { Input } from '@/components/ui/input'
@@ -63,6 +64,8 @@ interface ProductoSearch {
   peso_unitario_g?: number | null
   /** Precios por cantidad (buscar_productos), de menor a mayor cantidad mínima */
   precios_cantidad?: TramoPrecio[] | null
+  /** Precios por cantidad de la fracción (metros, kilos) */
+  precios_fraccion?: TramoPrecio[] | null
   /** Promoción vigente (buscar_productos o promociones_vigentes): su precio es la base de la venta por unidades */
   promocion?: PromocionVigente | null
 }
@@ -129,10 +132,12 @@ interface ItemCarrito {
   lista?: ListaAplicada | null
   /** IVA del producto en % (0 si no tiene), para el IVA contenido en el precio que se cobre */
   porcentaje_iva: number
-  /** Precios por cantidad del producto (vacío si no tiene o es una fracción) */
+  /** Precios por cantidad: los de la unidad completa o, en una línea por fracción, los de la fracción */
   tramos: TramoPrecio[]
   /** Cantidad mínima del tramo que aplica (null: precio normal). Esa línea no admite descuento */
   tramo_desde: number | null
+  /** En una línea por fracción, lo que vale la unidad completa: avisa cuando sale mejor llevarla */
+  precio_completo?: number
   /** Kit con descuento del que hace parte la línea. Esa línea no admite descuento ni la venta descuento global */
   kit?: KitLinea | null
   /** Si la línea del kit se cobra con su precio de kit (true) o con el que ya tenía, más barato (false). null: sin kit */
@@ -315,6 +320,33 @@ function ajustarKits(carrito: ItemCarrito[]): { carrito: ItemCarrito[]; deshecho
   return { carrito: cambio ? nuevo : carrito, deshechos }
 }
 
+/** Precio de las líneas por fracción según todo lo que se lleva del producto por metros o kilos. Mismo carrito si nada cambia */
+function ajustarFracciones(carrito: ItemCarrito[]): ItemCarrito[] {
+  const indices = carrito.flatMap((it, i) => (it.es_fraccionado && it.tramos.length > 0 ? [i] : []))
+  if (indices.length === 0) return carrito
+  const precios = preciosFraccion(indices.map(i => ({
+    producto_id: carrito[i].producto_id, cantidad: carrito[i].cantidad_fraccion, precioBase: carrito[i].precio_base, tramos: carrito[i].tramos,
+  })))
+  let cambio = false
+  const nuevo = [...carrito]
+  indices.forEach((i, k) => {
+    const { precio, tramoDesde } = precios[k]
+    if (carrito[i].precio_unitario === precio && carrito[i].tramo_desde === tramoDesde) return
+    cambio = true
+    nuevo[i] = {
+      ...carrito[i], precio_unitario: precio, tramo_desde: tramoDesde,
+      iva_unitario: carrito[i].porcentaje_iva > 0 ? calcularIvaUnitario(precio, carrito[i].porcentaje_iva) : 0,
+    }
+  })
+  return cambio ? nuevo : carrito
+}
+
+/** Kits y fracciones: los precios que dependen de todo el carrito */
+function ajustarPrecios(carrito: ItemCarrito[]): { carrito: ItemCarrito[]; deshechos: string[] } {
+  const kits = ajustarKits(carrito)
+  return { carrito: ajustarFracciones(kits.carrito), deshechos: kits.deshechos }
+}
+
 // Le pone a cada línea por unidades el precio especial que da la base de datos para el cliente de la venta (su lista o
 // la promoción vigente, la más barata; sin especial, el normal). Devuelve la misma línea si no cambia nada.
 function conEspecial(item: ItemCarrito, especial: PrecioEspecial | null, ahora: number): ItemCarrito {
@@ -436,7 +468,8 @@ function nuevaLinea(p: ProductoSearch, modo: 'completo' | 'fraccion'): ItemCarri
     medida_venta: p.medida_venta, cantidad_minima_venta: p.cantidad_minima_venta,
     remanente_fraccion: p.remanente_fraccion, cantidad_total_unidad: p.cantidad_total_unidad,
     imagen_url: p.imagen_url, peso_unitario_g: null,
-    precio_base: p.precio_por_unidad_medida ?? 0, porcentaje_iva: 0, tramos: [], tramo_desde: null,
+    precio_base: p.precio_por_unidad_medida ?? 0, porcentaje_iva: p.tiene_iva ? p.porcentaje_iva : 0,
+    tramos: p.precios_fraccion ?? [], tramo_desde: null, precio_completo: p.precio_venta,
   }
 }
 
@@ -457,6 +490,10 @@ export function lineaConCantidad(p: ProductoSearch, modo: 'completo' | 'fraccion
 export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.10, whatsappNegocio, inicial, onCambio, onRegistrada, onSalir, pestanas, accionesCabecera, prefijoId = '' }: NuevaVentaFormProps) {
   const { volver, reemplazar } = useNavegacion()
   const supabase = createClient()
+
+  // ── Duplicados de llaves (garantía) ──
+  const [llaves, setLlaves] = useState<DatosLlavesVenta>(LLAVES_VACIO)
+  const cambiarLlaves = useCallback((c: Partial<DatosLlavesVenta>) => setLlaves(prev => ({ ...prev, ...c })), [])
 
   // ── Cliente ──
   const [cliente, setCliente] = useState<ClienteSearch>(inicial?.cliente ?? clienteGeneral)
@@ -484,11 +521,11 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
     return () => window.clearInterval(reloj)
   }, [carrito])
 
-  // Kits con descuento: cada cambio del carrito revisa que sigan completos y les pone su precio (ajustarKits). Si uno
+  // Kits con descuento: cada cambio del carrito revisa que sigan completos y les pone su precio (ajustarPrecios). Si uno
   // queda incompleto (se quitó un producto o cambió una cantidad), sus productos vuelven a su precio de siempre.
   useEffect(() => {
     const ajustar = () => {
-      const { carrito: nuevo, deshechos } = ajustarKits(carrito)
+      const { carrito: nuevo, deshechos } = ajustarPrecios(carrito)
       if (nuevo === carrito) return
       setCarrito(nuevo)
       if (deshechos.length > 0) {
@@ -693,6 +730,18 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
 
   const despuesDeRegistrar = async (ventaId: string, seguir: () => void) => {
     facturarAlVender(ventaId)
+    // Los duplicados de llaves quedan anotados con quién los hizo y el cliente, para la garantía
+    const duplicados = llaves.registrar ? llaves.modelos.flatMap(id => {
+      const cantidad = carrito.filter(i => i.producto_id === id && !i.es_fraccionado).reduce((s, i) => s + i.cantidad, 0)
+      return cantidad > 0 ? [{
+        producto_id: id, cantidad, venta_id: ventaId, hecha_por: llaves.hechaPor || null,
+        ...(cliente.es_cliente_generico ? { cliente_nombre: llaves.nombre, cliente_telefono: llaves.telefono } : {}),
+      }] : []
+    }) : []
+    if (duplicados.length > 0) {
+      const { error: errLlaves } = await supabase.rpc('registrar_duplicados_llave', { p_llaves: duplicados })
+      if (errLlaves) toast.warning('El duplicado de la llave no quedó anotado', { description: `${errLlaves.message}. Regístralo en Llaves.` })
+    }
     if (cobroQr) {
       const { error: errCobro } = await supabase.rpc('vincular_venta_cobro', { p_id: cobroQr.cobroId, p_venta_id: ventaId })
       if (errCobro) toast.warning('El cobro con QR no quedó unido a la venta', { description: `${errCobro.message}. Referencia ${cobroQr.referencia}.` })
@@ -735,7 +784,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
 
   // Una venta con precio por cantidad o promoción no admite descuento global ni total editado (la BD también lo exige):
   // haya una línea así, esas dos opciones quedan apagadas
-  const hayPrecioCantidad = carrito.some(i => !i.es_fraccionado && (i.tramo_desde != null || enPromocion(i) || enLista(i) || !!i.kit))
+  const hayPrecioCantidad = carrito.some(i => i.tramo_desde != null || (!i.es_fraccionado && (enPromocion(i) || enLista(i) || !!i.kit)))
   // Un cupón tampoco se suma a otro descuento
   const hayCupon = !!cupon || carrito.some(i => !!i.cupon)
   const descuentoTotalVigente = descuentoTotalActivo && !hayPrecioCantidad && !hayCupon
@@ -938,12 +987,13 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
     if (error) { toast.error('No se pudo agregar el kit', { description: error.message }); return }
     const promocionDe = new Map((promociones ?? []).map(f => [f.producto_id, f.promocion]))
     const porId = new Map((productos ?? []).map(pr => {
-      const { precios_cantidad, activo, ...resto } = pr as unknown as ProductoSearch & { activo: boolean; precios_cantidad: TramoPrecio[] | null }
+      const { precios_cantidad, precios_fraccion, activo, ...resto } = pr as unknown as ProductoSearch & { activo: boolean }
       return [resto.id, {
         activo,
         producto: {
           ...resto,
-          precios_cantidad: [...(precios_cantidad ?? [])].sort((a, b) => a.cantidad_minima - b.cantidad_minima),
+          precios_cantidad: ordenarTramos(precios_cantidad ?? []),
+          precios_fraccion: ordenarTramos(precios_fraccion ?? []),
           promocion: (promocionDe.get(resto.id) ?? null) as PromocionVigente | null,
         } as ProductoSearch,
       }]
@@ -1070,7 +1120,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
       return
     }
     if (carrito.some(i => i.kit && i.kit.componentes.length === 0)) { toast.error('Todavía se están leyendo los kits del pedido. Intenta de nuevo en un momento.'); return }
-    if (ajustarKits(carrito).carrito !== carrito) { toast.error('Los precios de un kit cambiaron. Revisa el total antes de cobrar.'); return }
+    if (ajustarPrecios(carrito).carrito !== carrito) { toast.error('Los precios de la venta cambiaron. Revisa el total antes de cobrar.'); return }
     if (cupon && cupon.firma !== firmaActual) { toast.error('Cambió la venta: vuelve a aplicar el cupón antes de cobrar.'); return }
     setSubmitting(true)
     setSubmitAction(action)
@@ -1083,7 +1133,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
         descuento_habilitado: item.descuento_habilitado,
         descuento_porcentaje: item.descuento_porcentaje,
         // El precio que se ve en pantalla: la BD lo compara con el que cobra y avisa si cambió
-        ...(item.es_fraccionado ? {} : { precio_unitario: item.precio_unitario }),
+        precio_unitario: item.precio_unitario,
         // Línea de un kit completo con descuento (la BD revisa que el kit esté completo)
         ...(item.kit && !item.es_fraccionado ? { kit_id: item.kit.id } : {}),
       }))
@@ -1424,6 +1474,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                         const promo = leerPromocion(p.promocion)
                         const base = precioBase(p.precio_venta, promo)
                         const primero = (p.precios_cantidad ?? []).find(t => t.precio_unitario < base)
+                        const primeroFraccion = (p.precios_fraccion ?? []).find(t => t.precio_unitario < (p.precio_por_unidad_medida ?? 0))
                         return (
                           <li key={p.id} className="border-b border-linea last:border-0">
                             {p.vender_por_fraccion ? (
@@ -1433,10 +1484,12 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                                   <button type="button" className="min-h-14 rounded-xl border border-linea px-3 py-2 text-left hover:bg-velo/5" onClick={() => agregarProducto(p, 'completo')}>
                                     <span className="block text-[15px] font-semibold text-tinta">Unidad completa</span>
                                     <span className="text-sm text-suave">{pesos(base)}{base < p.precio_venta && <> <s>{pesos(p.precio_venta)}</s></>}, almacén {p.stock_almacen}</span>
+                                    {primero && <span className="block text-xs font-semibold text-entra">Desde {primero.cantidad_minima}: {pesos(primero.precio_unitario)} c/u</span>}
                                   </button>
                                   <button type="button" className="min-h-14 rounded-xl border border-linea px-3 py-2 text-left hover:bg-velo/5" onClick={() => agregarProducto(p, 'fraccion')}>
                                     <span className="block text-[15px] font-semibold text-tinta">Por {p.medida_venta}</span>
                                     <span className="text-sm text-suave">{pesos(p.precio_por_unidad_medida ?? 0)} el {p.medida_venta}, quedan {p.remanente_fraccion}</span>
+                                    {primeroFraccion && <span className="block text-xs font-semibold text-entra">Desde {primeroFraccion.cantidad_minima} {enPlural(p.medida_venta)}: {pesos(primeroFraccion.precio_unitario)}</span>}
                                   </button>
                                 </div>
                               </div>
@@ -1627,8 +1680,15 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                               {item.precio_normal != null && <> (normal <s>{pesos(item.precio_normal)}</s>)</>}. Sin descuento adicional.
                             </p>
                           )}
-                          {!item.es_fraccionado && (
-                            <AvisoPrecioCantidad tramos={item.tramos} precioVenta={item.precio_base} cantidad={item.cantidad} />
+                          {item.es_fraccionado
+                            ? <AvisoPrecioCantidad tramos={item.tramos} precioVenta={item.precio_base} medida={item.medida_venta}
+                                cantidad={carrito.reduce((n, i) => n + (i.es_fraccionado && i.producto_id === item.producto_id ? i.cantidad_fraccion : 0), 0)} />
+                            : <AvisoPrecioCantidad tramos={item.tramos} precioVenta={item.precio_base} cantidad={item.cantidad} />}
+                          {item.es_fraccionado && !!item.precio_completo && !!item.cantidad_total_unidad && item.stock_almacen > 0
+                            && item.cantidad_fraccion <= item.cantidad_total_unidad && subtotal > item.precio_completo && (
+                            <p className="text-xs font-semibold text-aviso">
+                              Sale mejor completo: {item.cantidad_total_unidad.toLocaleString('es-CO')} {enPlural(item.medida_venta)} por {pesos(item.precio_completo)}.
+                            </p>
                           )}
                           {!item.es_fraccionado && item.peso_unitario_g != null && item.peso_unitario_g > 0 && (
                             <AyudaPesoVenta id={`peso-${item.key}`} pesoUnitario={item.peso_unitario_g} cantidad={item.cantidad}
@@ -1692,6 +1752,9 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                   <p className="text-[15px] text-suave">Escribe el nombre, la medida o el código. También puedes agregar un servicio.</p>
                 </div>
               )}
+
+              <LlavesEnVenta productos={carrito.filter(i => !i.es_fraccionado).map(i => i.producto_id)} valor={llaves} onCambio={cambiarLlaves}
+                conCliente={cliente.es_cliente_generico ? null : cliente.nombre} />
 
               {/* SERVICIO Y DESCUENTO */}
               <div className="grid grid-cols-2 gap-2 min-[470px]:grid-cols-4">

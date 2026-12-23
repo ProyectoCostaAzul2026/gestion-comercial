@@ -79,16 +79,18 @@ export function EmpleadoForm({ empleado }: EmpleadoFormProps) {
         volver('/dashboard/empleados', { refrescar: true })
       } else {
         if (!form.email.trim()) { toast.error('El email es obligatorio'); setSaving(false); return }
-        const { enlace } = await invitarEmpleado({
+        const r = await invitarEmpleado({
           email: form.email,
           nombre_completo: form.nombre_completo,
           telefono: form.telefono || null,
-          foto_url: imagenVisible(foto) || null,
+          foto_subida: foto.subida.trim() || null,
+          foto_enlace: foto.enlace.trim() || null,
           rol: form.rol,
           salario_base: form.salario_base || null,
         })
+        if (r.error !== undefined) throw new Error(r.error)
         toast.success('Empleado creado')
-        setEnlaceNuevo(enlace)
+        setEnlaceNuevo(r.enlace)
       }
     } catch (err: any) {
       toast.error('No se pudo completar la acción', { description: err.message })
@@ -102,7 +104,8 @@ export function EmpleadoForm({ empleado }: EmpleadoFormProps) {
     if (!(await confirmar({ titulo: `¿Desactivar a "${empleado.nombre_completo}"?`, mensaje: 'No podrá iniciar sesión ni aparecerá en el horario y la nómina. Su historial se conserva.', tono: 'peligro', textoConfirmar: 'Desactivar' }))) return
     setAccionando(true)
     try {
-      await desactivarEmpleado(empleado.id)
+      const r = await desactivarEmpleado(empleado.id)
+      if (r.error) throw new Error(r.error)
       toast.success('Empleado desactivado')
       volver('/dashboard/empleados', { refrescar: true })
     } catch (err: any) {
@@ -116,7 +119,8 @@ export function EmpleadoForm({ empleado }: EmpleadoFormProps) {
     if (!empleado) return
     setAccionando(true)
     try {
-      await reactivarEmpleado(empleado.id)
+      const r = await reactivarEmpleado(empleado.id)
+      if (r.error) throw new Error(r.error)
       toast.success('Empleado reactivado')
       router.refresh()
     } catch (err: any) {

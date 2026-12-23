@@ -102,10 +102,18 @@ function Encabezado({ renglon }: { renglon: RenglonVista }) {
       <p className="text-xs text-steel-300">
         {[renglon.producto?.marca, renglon.referencia ? `Ref. ${renglon.referencia}` : null].filter(Boolean).join(' · ')}
       </p>
-      {renglon.precio_aprobado != null && (
-        <p className="text-xs text-tinta">Precio de venta <span className="font-bold text-brand-yellow">{pesos(renglon.precio_aprobado)}</span></p>
-      )}
     </div>
+  )
+}
+
+/** El precio de venta aprobado, en grande: es el que se marca en la mercancía mientras se cuenta */
+function PrecioParaMarcar({ renglon }: { renglon: RenglonVista }) {
+  if (renglon.precio_aprobado == null) return null
+  return (
+    <p className="flex items-center justify-between gap-3 rounded-xl bg-letrero px-3.5 py-2 text-tinta-fija">
+      <span className="text-[15px] font-semibold">Precio de venta</span>
+      <span className="cifra text-3xl leading-none font-bold">{pesos(renglon.precio_aprobado)}</span>
+    </p>
   )
 }
 
@@ -162,6 +170,7 @@ export function RecepcionConteo({ recepcion, renglones, esAdmin }: {
                     <Encabezado renglon={r} />
                     {botonCorregir(r)}
                   </div>
+                  <PrecioParaMarcar renglon={r} />
                   {esAdmin ? (
                     <p className="text-xs text-tinta">
                       Facturadas {r.cantidad_facturada} · Contadas {r.cantidad_contada}
@@ -195,6 +204,7 @@ export function RecepcionConteo({ recepcion, renglones, esAdmin }: {
             {porContar.map(r => (
               <li key={r.id} className="space-y-3 rounded-2xl bg-superficie p-3">
                 <Encabezado renglon={r} />
+                <PrecioParaMarcar renglon={r} />
                 {editable ? <FilaConteo renglon={r} onListo={() => {}} /> : <p className="text-xs text-steel-500">Sin contar</p>}
               </li>
             ))}
@@ -231,6 +241,7 @@ export function RecepcionConteo({ recepcion, renglones, esAdmin }: {
                   <Encabezado renglon={r} />
                   {botonCorregir(r)}
                 </div>
+                <PrecioParaMarcar renglon={r} />
                 <p className="flex items-center gap-1.5 text-xs text-steel-300">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
                   {resumenContado(r)}{r.contado_por_nombre ? ` · ${r.contado_por_nombre}` : ''}

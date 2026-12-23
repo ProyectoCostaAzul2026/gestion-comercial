@@ -22,7 +22,7 @@ export default async function RecepcionDetallePage({ params }: { params: Promise
   const [{ data: items, error: errorItems }, { data: catalogo }] = await Promise.all([
     traerTodo((desde, hasta) => supabase
       .from('recepcion_items')
-      .select('id, producto_id, descripcion, referencia, cantidad_facturada, costo_unitario, cantidad_contada, cantidad_averiada, cantidad_almacen, ingresado_bodega, ingresado_almacen, stock_ingresado, contado_at, precio_aprobado, productos(id, nombre, codigo, imagen_url, marca, unidad_medida, activo, precio_venta, tiene_iva, iva_incluido, porcentaje_iva, vender_por_fraccion, stock_bodega, stock_almacen), profiles(nombre_completo)')
+      .select('id, producto_id, descripcion, referencia, cantidad_facturada, costo_unitario, cantidad_contada, cantidad_averiada, cantidad_almacen, ingresado_bodega, ingresado_almacen, stock_ingresado, contado_at, precio_aprobado, productos(id, nombre, codigo, imagen_url, marca, unidad_medida, activo, precio_venta, tiene_iva, iva_incluido, porcentaje_iva, vender_por_fraccion, medida_venta, stock_bodega, stock_almacen), profiles(nombre_completo)')
       .eq('recepcion_id', id)
       .order('created_at')
       .order('id')
@@ -56,12 +56,15 @@ export default async function RecepcionDetallePage({ params }: { params: Promise
   let conTramos = new Set<string>()
   if (administrador) {
     const idsProductos = items.map(i => i.producto_id).filter((x): x is string => !!x)
-    const [{ data: factura }, { data: config }, { data: unidades }, { data: tramos }] = await Promise.all([
+    const [{ data: factura }, { data: config }, { data: unidades }, { data: tramos }, { data: tramosFraccion }] = await Promise.all([
       supabase.from('facturas_proveedor').select('monto_total, estado').eq('id', rec.factura_id).maybeSingle(),
       supabase.from('configuracion_negocio').select('margen_default').maybeSingle(),
       supabase.from('unidades_medida').select('nombre').eq('activo', true).order('orden'),
       idsProductos.length > 0
         ? supabase.from('precios_cantidad').select('producto_id').in('producto_id', idsProductos)
+        : Promise.resolve({ data: [] as { producto_id: string }[] }),
+      idsProductos.length > 0
+        ? supabase.from('precios_fraccion').select('producto_id').in('producto_id', idsProductos)
         : Promise.resolve({ data: [] as { producto_id: string }[] }),
     ])
     datosAdmin = {
@@ -70,7 +73,7 @@ export default async function RecepcionDetallePage({ params }: { params: Promise
       margenDefault: config?.margen_default != null ? Number(config.margen_default) * 100 : 40,
       unidades: (unidades ?? []).map(u => u.nombre),
     }
-    conTramos = new Set((tramos ?? []).map(t => t.producto_id))
+    conTramos = new Set([...(tramos ?? []), ...(tramosFraccion ?? [])].map(t => t.producto_id))
   }
 
   const recepcion: RecepcionVista = {
@@ -119,6 +122,7 @@ export default async function RecepcionDetallePage({ params }: { params: Promise
       iva_incluido: i.productos.iva_incluido,
       porcentaje_iva: Number(i.productos.porcentaje_iva),
       vender_por_fraccion: i.productos.vender_por_fraccion,
+      medida_venta: i.productos.medida_venta,
       stock_bodega: i.productos.stock_bodega,
       stock_almacen: i.productos.stock_almacen,
     } : null,

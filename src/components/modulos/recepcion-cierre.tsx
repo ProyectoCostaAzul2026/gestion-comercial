@@ -6,12 +6,14 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from '@/lib/avisos'
 import { confirmar } from '@/components/ui/confirmar'
-import { AlertTriangle, CheckCircle2, ExternalLink } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ExternalLink, Send } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { cuadraConTotal, diferenciaRenglon, hayDiferencias, pendientesParaCerrar, sumaRenglones } from '@/lib/recepcion'
+import { mensajeRecepcion } from '@/lib/mensaje-proveedor'
+import { enviarAlProveedor } from './enviar-proveedor'
 import { LABEL_CLS } from './producto-form'
 import { nombreConMedida, pesos, type RecepcionVista, type RenglonVista } from './recepcion-tipos'
 
@@ -43,6 +45,17 @@ export function RecepcionCierre({ recepcion, renglones, totalFactura, estadoPago
   const conDiferencias = hayDiferencias(renglones)
   const lineasConDiferencia = renglones.filter(r => diferenciaRenglon(r)?.cuadra === false)
 
+  // Lo que no cuadró, para el vendedor del proveedor (WhatsApp o correo)
+  const avisarVendedor = (observaciones: string | null) => enviarAlProveedor({
+    proveedorId: recepcion.proveedor_id,
+    titulo: 'Enviar la reclamación al vendedor',
+    asunto: `Reclamación${recepcion.numero_factura ? ` de la factura ${recepcion.numero_factura}` : ''}`,
+    texto: (negocio, contacto) => mensajeRecepcion({
+      negocio, contacto, numeroFactura: recepcion.numero_factura, fecha: recepcion.fecha_factura, observaciones,
+      renglones: lineasConDiferencia.map(r => ({ ...r, nombre: r.producto ? nombreConMedida(r.producto) : r.descripcion })),
+    }),
+  })
+
   const cerrar = async () => {
     if (conDiferencias && !nota.trim()) { toast.error('Escribe la nota de reclamación o devolución'); return }
     const ok = await confirmar({
@@ -59,8 +72,10 @@ export function RecepcionCierre({ recepcion, renglones, totalFactura, estadoPago
     setGuardando(false)
     if (error) { toast.error('No se pudo cerrar la recepción', { description: error.message }); return }
     toast.success(data === 'reclamacion' ? 'Recepción cerrada con la reclamación pendiente' : 'Recepción cerrada', { description: data === 'reclamacion' ? 'Cuando el proveedor responda, marca la reclamación como resuelta.' : 'Ya no se puede editar.' })
+    const observaciones = nota.trim()
     setNota('')
     router.refresh()
+    if (data === 'reclamacion') await avisarVendedor(observaciones)
   }
 
   const resolver = async () => {
@@ -114,6 +129,10 @@ export function RecepcionCierre({ recepcion, renglones, totalFactura, estadoPago
               )
             })}
           </ul>
+          <Button type="button" variant="outline" onClick={() => avisarVendedor(nota.trim() || recepcion.nota_cierre)}
+            className="h-11 w-full border-linea bg-superficie text-[15px] font-semibold text-tinta hover:bg-velo/5 hover:text-tinta">
+            <Send className="size-4.5" aria-hidden />Enviar al vendedor
+          </Button>
         </div>
       )}
 

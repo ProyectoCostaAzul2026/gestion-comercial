@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { margenResultante } from '@/lib/escala-precios'
 import {
-  MAX_TRAMOS, erroresTramos, ordenarTramos, precioConCantidad, precioPaquete, precioSugeridoTramo, siguienteTramo,
+  MAX_TRAMOS, cadaUna, cantidadMinimaTramo, enPlural, erroresTramos, ordenarTramos, precioConCantidad, precioPaquete, precioSugeridoTramo, siguienteTramo,
   unitarioDePaquete,
   type DatosTramos, type TramoPrecio,
 } from '@/lib/precios-cantidad'
@@ -35,12 +35,12 @@ interface Fila {
 }
 
 /** Tramos que salen de las filas del editor (una fila vacía no cuenta). */
-function tramosDeFilas(filas: Fila[]): TramoPrecio[] {
+function tramosDeFilas(filas: Fila[], minima: number): TramoPrecio[] {
   return filas
     .filter(f => f.cantidad.trim() !== '' || f.paquete.trim() !== '')
     .map(f => {
       const cantidad = numero(f.cantidad)
-      return { cantidad_minima: cantidad, precio_unitario: unitarioDePaquete(numero(f.paquete), cantidad) ?? 0 }
+      return { cantidad_minima: cantidad, precio_unitario: unitarioDePaquete(numero(f.paquete), cantidad, minima) ?? 0 }
     })
 }
 
@@ -65,9 +65,10 @@ export function EditorTramos({ id, inicial, datos, margenNormal, onChange }: {
   })))
   const [siguienteClave, setSiguienteClave] = useState(inicial.length)
 
+  const minima = cantidadMinimaTramo(datos.medida), cu = cadaUna(datos.medida), unidades = enPlural(datos.medida)
   const actualizar = (nuevas: Fila[]) => {
     setFilas(nuevas)
-    onChange(tramosDeFilas(nuevas))
+    onChange(tramosDeFilas(nuevas, minima))
   }
   const cambiar = (clave: number, cambio: Partial<Fila>) => actualizar(filas.map(f => (f.clave === clave ? { ...f, ...cambio } : f)))
   const agregar = () => {
@@ -77,38 +78,38 @@ export function EditorTramos({ id, inicial, datos, margenNormal, onChange }: {
   }
 
   const datosPrecio = { costo: datos.costo ?? 0, tieneIva: datos.tieneIva, ivaIncluido: datos.ivaIncluido, porcentajeIva: datos.porcentajeIva }
-  const errores = erroresTramos(tramosDeFilas(filas), datos)
+  const errores = erroresTramos(tramosDeFilas(filas, minima), datos)
 
   return (
     <div className="space-y-3">
       <p className="text-xs text-steel-300">
-        Precio normal: <span className="font-semibold text-tinta">{pesos(datos.precioVenta)} c/u</span>. Desde cada cantidad,
-        todas las unidades se cobran al precio de ese tramo, sin descuento adicional.
+        Precio normal: <span className="font-semibold text-tinta">{pesos(datos.precioVenta)} {cu}</span>. Desde cada cantidad,
+        todo se cobra al precio de ese tramo, sin descuento adicional.
       </p>
 
       {filas.length === 0 && (
         <p className="rounded-xl border border-dashed border-linea p-3 text-xs text-steel-500">
-          Sin precios por cantidad. Agrega uno, por ejemplo: desde 100 unidades, el paquete a $25.000.
+          Sin precios por cantidad. Agrega uno, por ejemplo: {datos.medida ? `desde 50 ${unidades}, todo a $60.000` : 'desde 100 unidades, el paquete a $25.000'}.
         </p>
       )}
 
       {filas.map((f, i) => {
         const cantidad = numero(f.cantidad)
-        const unitario = unitarioDePaquete(numero(f.paquete), cantidad)
+        const unitario = unitarioDePaquete(numero(f.paquete), cantidad, minima)
         const margen = unitario ? margenResultante(datosPrecio, unitario) : null
-        const sugerido = cantidad >= 2 ? precioSugeridoTramo(datosPrecio, numero(f.margen)) : 0
+        const sugerido = cantidad >= minima ? precioSugeridoTramo(datosPrecio, numero(f.margen)) : 0
         const paqueteReal = unitario ? unitario * cantidad : 0
         return (
           <div key={f.clave} className="space-y-2 rounded-xl border border-linea bg-superficie-2 p-3">
             <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
               <div className="space-y-1">
-                <Label htmlFor={`${id}-cantidad-${f.clave}`} className={ETIQUETA}>Desde (unidades)</Label>
-                <Input id={`${id}-cantidad-${f.clave}`} type="number" inputMode="numeric" min={2} step={1} placeholder="Ej: 100"
+                <Label htmlFor={`${id}-cantidad-${f.clave}`} className={ETIQUETA}>Desde ({unidades})</Label>
+                <Input id={`${id}-cantidad-${f.clave}`} type="number" inputMode="numeric" min={minima} step={1} placeholder={datos.medida ? 'Ej: 50' : 'Ej: 100'}
                   value={f.cantidad} onChange={e => cambiar(f.clave, { cantidad: e.target.value })} className={INPUT} />
               </div>
               <div className="space-y-1">
-                <Label htmlFor={`${id}-paquete-${f.clave}`} className={ETIQUETA}>Precio del paquete</Label>
-                <Input id={`${id}-paquete-${f.clave}`} type="number" inputMode="numeric" min={0} step={1} placeholder="Ej: 25000"
+                <Label htmlFor={`${id}-paquete-${f.clave}`} className={ETIQUETA}>{datos.medida ? `Precio de esa cantidad` : 'Precio del paquete'}</Label>
+                <Input id={`${id}-paquete-${f.clave}`} type="number" inputMode="numeric" min={0} step={1} placeholder={datos.medida ? 'Ej: 60000' : 'Ej: 25000'}
                   value={f.paquete} onChange={e => cambiar(f.clave, { paquete: e.target.value })} className={INPUT} />
               </div>
               <Button type="button" variant="ghost" size="icon" aria-label={`Quitar el precio ${i + 1}`}
@@ -120,9 +121,9 @@ export function EditorTramos({ id, inicial, datos, margenNormal, onChange }: {
 
             {unitario !== null && (
               <p className="text-xs text-steel-300">
-                = <span className="font-semibold text-tinta">{pesos(unitario)} c/u</span>
+                = <span className="font-semibold text-tinta">{pesos(unitario)} {cu}</span>
                 {margen !== null && <> · margen {porcentaje(margen)}</>}
-                {paqueteReal !== numero(f.paquete) && <> · el paquete queda en {pesos(paqueteReal)}</>}
+                {paqueteReal !== numero(f.paquete) && <> · queda en {pesos(paqueteReal)}</>}
               </p>
             )}
 
@@ -137,7 +138,7 @@ export function EditorTramos({ id, inicial, datos, margenNormal, onChange }: {
                   <Button type="button" size="sm" variant="outline"
                     onClick={() => cambiar(f.clave, { paquete: String(sugerido * cantidad) })}
                     className="h-8 border-brand-blue/40 bg-transparent text-xs text-enlace hover:bg-brand-blue/10 hover:text-enlace">
-                    Usar {pesos(sugerido)} c/u ({pesos(sugerido * cantidad)})
+                    Usar {pesos(sugerido)} {cu} ({pesos(sugerido * cantidad)})
                   </Button>
                 )}
               </div>
@@ -163,15 +164,15 @@ export function EditorTramos({ id, inicial, datos, margenNormal, onChange }: {
 }
 
 /** Precios por cantidad de solo lectura (empleados, ficha del producto). Tacha los que ya no son más baratos. */
-export function ListaPreciosCantidad({ tramos, precioVenta }: { tramos: readonly TramoPrecio[]; precioVenta: number }) {
+export function ListaPreciosCantidad({ tramos, precioVenta, medida }: { tramos: readonly TramoPrecio[]; precioVenta: number; medida?: string | null }) {
   if (tramos.length === 0) return null
   return (
     <ul className="divide-y divide-linea rounded-xl border border-linea">
       {ordenarTramos(tramos).map(t => (
         <li key={t.cantidad_minima}
           className={`flex flex-wrap items-center justify-between gap-x-3 px-3 py-2 text-sm ${t.precio_unitario < precioVenta ? 'text-tinta' : 'text-steel-500 line-through'}`}>
-          <span>Desde {t.cantidad_minima.toLocaleString('es-CO')} unidades</span>
-          <span><span className="font-semibold">{pesos(t.precio_unitario)} c/u</span> · paquete {pesos(precioPaquete(t))}</span>
+          <span>Desde {t.cantidad_minima.toLocaleString('es-CO')} {enPlural(medida)}</span>
+          <span><span className="font-semibold">{pesos(t.precio_unitario)} {cadaUna(medida)}</span> · {medida ? 'total' : 'paquete'} {pesos(precioPaquete(t))}</span>
         </li>
       ))}
     </ul>
@@ -182,11 +183,13 @@ export function ListaPreciosCantidad({ tramos, precioVenta }: { tramos: readonly
  * En una línea de venta, cotización o cambio: el precio por cantidad que aplica y cuánto falta para el siguiente.
  * Con `soloNormal` (venta con descuento global) avisa que se cobra el precio normal.
  */
-export function AvisoPrecioCantidad({ tramos, precioVenta, cantidad, soloNormal }: {
+export function AvisoPrecioCantidad({ tramos, precioVenta, cantidad, soloNormal, medida }: {
   tramos: readonly TramoPrecio[] | null | undefined
   precioVenta: number
   cantidad: number
   soloNormal?: boolean
+  /** En una línea por fracción, cómo se mide (metro, kg) */
+  medida?: string | null
 }) {
   if (!tramos || tramos.length === 0) return null
   if (soloNormal) {
@@ -205,15 +208,15 @@ export function AvisoPrecioCantidad({ tramos, precioVenta, cantidad, soloNormal 
       {tramo && (
         <p className="flex items-start gap-1.5 text-emerald-400">
           <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-          <span>Precio por cantidad desde {tramo.cantidad_minima}: {pesos(tramo.precio_unitario)} c/u (sin descuento adicional)</span>
+          <span>Precio por cantidad desde {tramo.cantidad_minima}{medida ? ` ${enPlural(medida)}` : ''}: {pesos(tramo.precio_unitario)} {cadaUna(medida)} (sin descuento adicional)</span>
         </p>
       )}
       {siguiente && (
         <p className="flex items-start gap-1.5 text-steel-300">
           <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-enlace" aria-hidden />
           <span>
-            Lleve {siguiente.cantidad_minima} y paga <span className="font-semibold text-tinta">{pesos(siguiente.precio_unitario)} c/u</span>
-            {' '}(faltan {siguiente.cantidad_minima - cantidad})
+            Lleve {siguiente.cantidad_minima}{medida ? ` ${enPlural(medida)}` : ''} y paga <span className="font-semibold text-tinta">{pesos(siguiente.precio_unitario)} {cadaUna(medida)}</span>
+            {' '}(faltan {(siguiente.cantidad_minima - cantidad).toLocaleString('es-CO', { maximumFractionDigits: 2 })})
           </span>
         </p>
       )}

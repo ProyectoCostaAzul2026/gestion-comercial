@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useNavegacion } from '@/lib/navegacion'
 import { toast } from '@/lib/avisos'
+import { mensajeGarantia, type GarantiaMensaje } from '@/lib/mensaje-proveedor'
+import { enviarAlProveedor } from './enviar-proveedor'
 import { confirmar } from '@/components/ui/confirmar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -237,6 +239,7 @@ export function VentaAcciones({
     seleccionados: { venta_item_id: string; cantidad: number; es_fraccionado?: boolean }[]
   ) => {
     const fallos: string[] = []
+    const registradas = new Map<string, GarantiaMensaje[]>()
     for (const sel of seleccionados) {
       const g = garantias[sel.venta_item_id]
       if (!g?.esGarantia || sel.es_fraccionado) continue
@@ -250,9 +253,22 @@ export function VentaAcciones({
       })
       if (error) {
         fallos.push(`${g.nombre}: ${error.code === 'PGRST202' ? 'falta activar las garantías en la base de datos (migración garantias_y_fraccion)' : error.message}`)
+      } else {
+        registradas.set(g.proveedorId, [...(registradas.get(g.proveedorId) ?? []), { nombre: g.nombre, cantidad: sel.cantidad, observaciones: g.observacion || null }])
       }
     }
     if (fallos.length > 0) toast.error(`No se registró la garantía de ${fallos.join('; ')}`, { duration: 10000 })
+    return registradas
+  }
+
+  // Un mensaje por proveedor, con lo que se le devuelve por garantía
+  const avisarVendedores = async (registradas: Map<string, GarantiaMensaje[]>) => {
+    for (const [proveedorId, garantias] of registradas) {
+      await enviarAlProveedor({
+        proveedorId, titulo: 'Enviar la garantía al vendedor', asunto: 'Devolución por garantía',
+        texto: (negocio, contacto) => mensajeGarantia({ negocio, contacto, garantias }),
+      })
+    }
   }
 
   /** Una garantía marcada sin proveedor no se puede registrar: se avisa antes de hacer la devolución o el cambio */
@@ -289,12 +305,13 @@ export function VentaAcciones({
         p_medio_devolucion: medioDevolucion,
       })
       if (error) throw error
-      await registrarGarantias(garantiasDevolucion, seleccionadosDevolucion)
+      const registradas = await registrarGarantias(garantiasDevolucion, seleccionadosDevolucion)
       const partes = [
         devolucionADeuda > 0 ? `Descontado de la deuda: $${devolucionADeuda.toLocaleString('es-CO')}` : '',
         devolucionEnDinero > 0 ? `Devolver: $${devolucionEnDinero.toLocaleString('es-CO')} (${MEDIO_AJUSTE_LABEL[medioDevolucion]})` : '',
       ].filter(Boolean)
       toast.success('Devolución registrada', partes.length > 0 ? { description: partes.join('. ') + '.' } : undefined)
+      await avisarVendedores(registradas)
       router.refresh()
       cerrar()
     } catch (err: any) {
@@ -376,7 +393,7 @@ export function VentaAcciones({
         p_medio_pago: medioCambio,
       })
       if (error) throw error
-      await registrarGarantias(garantiasCambio, seleccionadosCambio)
+      const registradas = await registrarGarantias(garantiasCambio, seleccionadosCambio)
       const r = data as any
       const medio = MEDIO_AJUSTE_LABEL[medioCambio]
       const ajuste = Number(r.ajuste_credito ?? 0)
@@ -387,6 +404,7 @@ export function VentaAcciones({
         r.devolver_al_cliente > 0 ? `Devolver: $${Number(r.devolver_al_cliente).toLocaleString('es-CO')} (${medio})` : '',
       ].filter(Boolean)
       toast.success('Cambio registrado', { description: partes.length > 0 ? partes.join('. ') + '.' : 'Sin diferencia de dinero.' })
+      await avisarVendedores(registradas)
       router.refresh(); cerrar()
     } catch (err: any) {
       toast.error('No se pudo completar la acción', { description: err.message })

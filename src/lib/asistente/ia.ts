@@ -120,7 +120,7 @@ export function resultadoParaIA(productos: ProductoAsistente[]): string {
   if (!productos.length) return 'Sin resultados. Prueba con otras palabras (el tipo de producto, el material o la medida).'
   return productos.slice(0, 10).map((p, i) => {
     const nombre = [p.nombre, p.medida, p.marca && p.marca !== 'Generica' ? p.marca : null].filter(Boolean).join(' ')
-    const precio = `$${Math.round(p.precio).toLocaleString('es-CO')}${p.vender_por_fraccion ? ` por ${p.medida_venta ?? 'unidad'}` : ''}`
+    const precio = `$${Math.round(p.vender_por_fraccion && p.precio_por_unidad_medida ? Number(p.precio_por_unidad_medida) : p.precio).toLocaleString('es-CO')}${p.vender_por_fraccion ? ` por ${p.medida_venta ?? 'unidad'}` : ''}`
     return `${i + 1}. ${nombre}: ${precio}, ${DISPONIBILIDAD[p.disponibilidad]}`
   }).join('\n')
 }
