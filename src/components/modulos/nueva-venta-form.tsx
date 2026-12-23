@@ -21,7 +21,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import {
-  Search, Plus, Minus, Trash2, AlertTriangle, ArrowRightLeft, MapPin, Wrench, Check, ChevronDown, ChevronLeft,
+  Search, Plus, Minus, Trash2, AlertTriangle, ArrowRightLeft, Wrench, Check, ChevronDown, ChevronLeft,
   ChevronRight, Percent, PackagePlus, ShoppingBasket, UserRound, Boxes, Ticket, Copy, MessageCircle,
 } from 'lucide-react'
 import { MedioPagoIcono } from '@/components/ui/medio-pago-icono'
@@ -29,6 +29,7 @@ import { CobroQr, type CobroPagado } from '@/components/modulos/cobro-qr'
 import { AyudaPesoVenta } from './peso-por-unidad'
 import { useNavegacion } from '@/lib/navegacion'
 import { MapaDialogo } from './mapa-dialogo'
+import { UbicacionDesplegable } from './ubicacion-desplegable'
 
 type MetodoPago = 'efectivo' | 'nequi' | 'daviplata' | 'tarjeta'
 
@@ -610,7 +611,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
   const [agregandoKit, setAgregandoKit] = useState<string | null>(null)
   const busquedaProducto = useBusquedaVenta<ProductoSearch>('buscar_productos')
   const [mostrarAltaRapida, setMostrarAltaRapida] = useState(false)
-  const [altaRapida, setAltaRapida] = useState({ nombre: '', precio: 0, margen: 30 })
+  const [altaRapida, setAltaRapida] = useState({ nombre: '', precio: 0, margen: 30, unidades: 1 })
   const [guardandoAltaRapida, setGuardandoAltaRapida] = useState(false)
   const [alertaStock, setAlertaStock] = useState<AlertaStockInfo | null>(null)
   const [transfiriendo, setTransfiriendo] = useState(false)
@@ -918,6 +919,8 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
 
   const guardarAltaRapida = async () => {
     if (!altaRapida.nombre.trim() || altaRapida.precio <= 0) { toast.error('Nombre y precio son obligatorios'); return }
+    const unidades = Math.floor(altaRapida.unidades)
+    if (!(unidades >= 1)) { toast.error('Escribe cuántas unidades hay', { description: 'Cuenta también la que vas a vender: sin existencias no se puede registrar la venta.' }); return }
     setGuardandoAltaRapida(true)
     const costo = altaRapida.precio * (1 - altaRapida.margen / 100) / 1.19
     const { data, error } = await supabase.from('productos').insert({
@@ -928,13 +931,20 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
       // Queda en Inventario › Por completar hasta que tenga categoría, familia y proveedor con costo
       por_completar: true,
     }).select('id, nombre, precio_venta, tiene_iva, iva_incluido, porcentaje_iva').single()
+    if (error) { setGuardandoAltaRapida(false); toast.error('No se pudo completar la acción', { description: error.message }); return }
+    // Las unidades entran con el conteo de inventario, para que quede el movimiento con quién y cuándo
+    const conteo = await supabase.rpc('registrar_conteo_inventario', { p_conteos: [{ producto_id: data.id, stock_almacen: unidades, stock_bodega: 0 }] })
     setGuardandoAltaRapida(false)
-    if (error) { toast.error('No se pudo completar la acción', { description: error.message }); return }
+    if (conteo.error) {
+      setMostrarAltaRapida(false)
+      toast.error('El producto se creó, pero sin existencias', { description: `Escribe cuántas hay en Inventario › Conteo y búscalo de nuevo. ${conteo.error.message}` })
+      return
+    }
     const iva = calcularIva(data)
     setCarrito(prev => [...prev, {
       key: `${data.id}-${Date.now()}`, producto_id: data.id, nombre: data.nombre,
       precio_unitario: data.precio_venta, iva_unitario: iva,
-      cantidad: 1, stock_almacen: 0, stock_bodega: 0, ubicacion: null,
+      cantidad: 1, stock_almacen: unidades, stock_bodega: 0, ubicacion: null,
       descuento_habilitado: false, descuento_porcentaje: 0,
       es_fraccionado: false, cantidad_fraccion: 0,
       medida_venta: null, cantidad_minima_venta: null, remanente_fraccion: 0, cantidad_total_unidad: null,
@@ -942,7 +952,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
       precio_base: data.precio_venta, porcentaje_iva: data.tiene_iva ? data.porcentaje_iva : 0, tramos: [], tramo_desde: null,
     }])
     setMostrarAltaRapida(false)
-    setAltaRapida({ nombre: '', precio: 0, margen: 30 })
+    setAltaRapida({ nombre: '', precio: 0, margen: 30, unidades: 1 })
     toast.success('Producto creado y agregado al carrito. Queda en Inventario › Por completar.')
   }
 
@@ -1502,7 +1512,6 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                                   {p.unidad_medida && <span className="mt-1 block w-fit rounded-md bg-accion/10 px-2 py-0.5 text-[15px] font-bold text-brand-yellow">{p.unidad_medida}</span>}
                                   <span className="mt-0.5 flex flex-wrap gap-x-2 text-sm text-suave">
                                     {p.codigo && <span>{p.codigo}</span>}
-                                    {p.ubicacion && <span className="inline-flex items-center gap-0.5"><MapPin className="size-3.5" aria-hidden />{p.ubicacion}</span>}
                                   </span>
                                 </span>
                                 <span className="shrink-0 text-right">
@@ -1517,6 +1526,8 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                                 </span>
                               </button>
                             )}
+                            <UbicacionDesplegable ubicacion={p.ubicacion} className={`pr-3 ${p.vender_por_fraccion ? '-mt-1 pl-3' : '-mt-1.5 pl-[72px]'}`}
+                              onMapa={() => setDondeEsta({ id: p.id, nombre: p.nombre })} />
                           </li>
                         )
                       })}
@@ -1542,13 +1553,18 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                       <Input id={`${prefijoId}alta-precio`} type="number" inputMode="numeric" className={CAMPO} value={altaRapida.precio || ''} onChange={e => setAltaRapida(p => ({ ...p, precio: parseFloat(e.target.value) || 0 }))} />
                     </div>
                     <div className="space-y-1">
+                      <label htmlFor={`${prefijoId}alta-unidades`} className={ETIQUETA}>Unidades que hay *</label>
+                      <Input id={`${prefijoId}alta-unidades`} type="number" inputMode="numeric" min={1} className={CAMPO} value={altaRapida.unidades || ''} onChange={e => setAltaRapida(p => ({ ...p, unidades: parseFloat(e.target.value) || 0 }))} />
+                    </div>
+                    <div className="space-y-1">
                       <label htmlFor={`${prefijoId}alta-margen`} className={ETIQUETA}>Margen %</label>
                       <Input id={`${prefijoId}alta-margen`} type="number" inputMode="numeric" min={0} max={99} className={CAMPO} value={altaRapida.margen || ''} onChange={e => setAltaRapida(p => ({ ...p, margen: parseFloat(e.target.value) || 0 }))} />
                     </div>
+                    {altaRapida.precio > 0 && (
+                      <p className="self-end pb-2.5 text-sm text-suave">Costo calculado<span className="cifra block text-lg text-tinta">{pesos(altaRapida.precio * (1 - altaRapida.margen / 100) / 1.19)}</span></p>
+                    )}
                   </div>
-                  {altaRapida.precio > 0 && (
-                    <p className="text-sm text-suave">Costo calculado: <span className="cifra text-base text-tinta">{pesos(altaRapida.precio * (1 - altaRapida.margen / 100) / 1.19)}</span></p>
-                  )}
+                  <p className="text-sm text-suave">Cuenta también las que vas a vender: el sistema las descuenta al registrar.</p>
                   <div className="grid grid-cols-2 gap-2">
                     <Button type="button" className="h-11 bg-accion font-bold text-sobre-accion" onClick={guardarAltaRapida} disabled={guardandoAltaRapida}>
                       {guardandoAltaRapida ? 'Creando…' : 'Crear y agregar'}
@@ -1608,13 +1624,9 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                               <p className="text-[17px] font-semibold leading-tight text-tinta">{item.nombre}</p>
                               <p className="mt-0.5 text-sm text-suave">
                                 {item.es_fraccionado ? `Por ${item.medida_venta}` : `${item.stock_almacen} en almacén`}
-                                {item.ubicacion ? `, ${item.ubicacion}` : ''}
                               </p>
-                              {item.ubicacion && !item.kit && (
-                                <button type="button" onClick={() => setDondeEsta({ id: item.producto_id, nombre: item.nombre })}
-                                  className="mt-1 inline-flex min-h-8 items-center gap-1 text-sm font-semibold text-enlace">
-                                  <MapPin className="size-3.5" aria-hidden />¿Dónde está?
-                                </button>
+                              {!item.kit && (
+                                <UbicacionDesplegable ubicacion={item.ubicacion} onMapa={() => setDondeEsta({ id: item.producto_id, nombre: item.nombre })} />
                               )}
                             </div>
                             <p className="cifra shrink-0 text-[21px] font-bold text-tinta">{pesos(subtotal)}</p>
