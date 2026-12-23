@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Banknote, KeyRound, Plus, RefreshCcw, Search, Wrench } from 'lucide-react'
+import { Banknote, KeyRound, Phone, Plus, RefreshCcw, Search, Wrench } from 'lucide-react'
 import { toast } from '@/lib/avisos'
 import { createClient } from '@/lib/supabase/client'
 import { AvatarPersona } from '@/components/ui/avatar-persona'
@@ -61,7 +61,7 @@ export function LlavesPanel({ duplicados, pendientes, modelos, personas, esAdmin
   const resumen = useMemo(() => resumirLlaves(duplicados.filter(d => d.created_at >= desde30)), [duplicados, desde30])
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <Button type="button" onClick={() => setRegistro({})} className="h-12 w-full bg-accion text-base font-bold text-sobre-accion hover:brightness-105 sm:w-auto sm:px-6">
         <Plus className="size-5" aria-hidden />Registrar duplicado
       </Button>
@@ -95,7 +95,7 @@ export function LlavesPanel({ duplicados, pendientes, modelos, personas, esAdmin
         <div className="flex gap-1 rounded-xl border border-linea bg-superficie p-1" role="group" aria-label="Filtrar">
           {([['todas', 'Todas'], ['garantia', 'Con garantía'], ['devueltas', 'Devueltas']] as const).map(([id, texto]) => (
             <button key={id} type="button" aria-pressed={filtro === id} onClick={() => setFiltro(id)}
-              className={`min-h-10 flex-1 rounded-lg px-2 text-[15px] font-semibold ${filtro === id ? 'bg-tinta text-fondo' : 'text-suave hover:bg-velo/5'}`}>{texto}</button>
+              className={`min-h-11 grow rounded-lg px-1 text-sm font-semibold ${filtro === id ? 'bg-tinta text-fondo' : 'text-suave hover:bg-velo/5'}`}>{texto}</button>
           ))}
         </div>
 
@@ -155,24 +155,32 @@ function Tarjeta({ d, persona, modelos, esAdmin, onPaso }: {
   const puedeSeguir = sigue && (sigue !== 'devolucion' || esAdmin)
   const Icono = sigue ? ICONO_PASO[sigue] : KeyRound
   return (
-    <li className="space-y-3 rounded-2xl bg-superficie p-4">
-      <div className="flex items-start gap-3">
-        <MiniaturaProducto url={d.imagen_url} nombre={d.nombre_modelo} tam="md" />
-        <div className="min-w-0 flex-1">
-          <p className="text-[17px] leading-tight font-semibold text-tinta">{d.cliente_nombre ?? 'Cliente sin nombre'}</p>
-          <p className="text-[15px] text-suave">
-            <Link href={`/dashboard/inventario/${d.producto_id}`} className="underline-offset-2 hover:text-enlace hover:underline">{d.nombre_modelo}</Link>
-            {d.cantidad > 1 ? `, ${d.cantidad} llaves` : ''}
-          </p>
-          <p className="text-sm text-suave">
-            {fechaHora(d.created_at)}, la hizo {persona(d.hecha_por)?.nombre ?? 'alguien que ya no está'}
-            {d.venta_id && <>, <Link href={`/dashboard/ventas/${d.venta_id}`} className="text-enlace underline-offset-2 hover:underline">ticket #{d.ticket ?? '?'}</Link></>}
-          </p>
-          {d.cliente_telefono && <a href={`tel:${d.cliente_telefono.replace(/[^\d+]/g, '')}`} className="text-sm text-enlace underline-offset-2 hover:underline">{d.cliente_telefono}</a>}
-          {d.notas && <p className="text-sm text-suave">{d.notas}</p>}
-        </div>
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${CLASE_ESTADO[d.estado]}`}>{ETIQUETA_ESTADO_LLAVE[d.estado]}</span>
+    <li className="space-y-3 rounded-2xl border border-linea bg-superficie p-3 wrap-anywhere sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-suave">
+          {d.venta_id ? <Link href={`/dashboard/ventas/${d.venta_id}`} className="text-enlace hover:underline">Ticket #{d.ticket ?? '?'}</Link> : `Duplicado #${d.numero}`}
+        </p>
+        <span className={`rounded-full px-2.5 py-1 text-[13px] font-semibold ${CLASE_ESTADO[d.estado]}`}>{ETIQUETA_ESTADO_LLAVE[d.estado]}</span>
       </div>
+      <div className="flex items-center gap-3">
+        {d.imagen_url ? <MiniaturaProducto url={d.imagen_url} nombre={d.nombre_modelo} tam="sm" /> : (
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-enlace/10 text-enlace"><KeyRound className="size-5" aria-hidden /></span>
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="text-base leading-snug font-bold text-tinta">{d.cliente_nombre ?? 'Cliente sin nombre'}</p>
+          <p className="text-sm text-suave">
+            <Link href={`/dashboard/inventario/${d.producto_id}`} className="underline-offset-2 hover:text-enlace hover:underline">{d.nombre_modelo}</Link>
+            {d.cantidad > 1 ? ` × ${d.cantidad}` : ''}
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-fondo px-3 py-2 text-sm text-suave">
+        <p>{fechaHora(d.created_at)} · {persona(d.hecha_por)?.nombre ?? 'alguien que ya no está'}</p>
+        {d.cliente_telefono && <a href={`tel:${d.cliente_telefono.replace(/[^\d+]/g, '')}`} className="inline-flex min-h-10 items-center gap-2 font-semibold text-enlace hover:underline">
+          <Phone aria-hidden className="size-4" />{d.cliente_telefono}
+        </a>}
+      </div>
+      {d.notas && <p className="text-sm text-suave">{d.notas}</p>}
 
       {d.pasos.length > 0 && (
         <ol className="space-y-1.5 border-l-2 border-linea pl-3.5">
@@ -189,14 +197,14 @@ function Tarjeta({ d, persona, modelos, esAdmin, onPaso }: {
       )}
 
       {sigue && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           {puedeSeguir ? (
-            <Button type="button" onClick={() => onPaso(sigue)} className="h-11 bg-accion px-4 text-[15px] font-bold text-sobre-accion hover:brightness-105">
+            <Button type="button" onClick={() => onPaso(sigue)} className="col-span-2 min-h-11 flex-1 bg-accion px-3 text-[15px] font-bold text-sobre-accion hover:brightness-105">
               <Icono className="size-4.5" aria-hidden />{ACCION_PASO[sigue]}
             </Button>
-          ) : <p className="text-sm text-suave">Ya se repasó y se hizo otra: un administrador puede devolver el dinero.</p>}
+          ) : <p className="col-span-2 text-sm text-suave">Ya se repasó y se hizo otra: un administrador puede devolver el dinero.</p>}
           {otros.map(t => (
-            <button key={t} type="button" onClick={() => onPaso(t)} className="min-h-11 px-2 text-[15px] font-semibold text-enlace hover:underline">{ACCION_PASO[t]}</button>
+            <button key={t} type="button" onClick={() => onPaso(t)} className={`min-h-11 rounded-xl border border-linea px-2 text-sm leading-tight font-semibold hover:bg-superficie-2 sm:px-4 ${t === 'devolucion' ? 'text-sale' : 'text-enlace'}`}>{ACCION_PASO[t]}</button>
           ))}
         </div>
       )}

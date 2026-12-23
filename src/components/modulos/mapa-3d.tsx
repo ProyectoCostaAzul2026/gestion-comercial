@@ -701,7 +701,7 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
   return (
     <div
       ref={contenedor}
-      className={`relative overflow-hidden ${className ?? ''}`}
+      className={`relative isolate overflow-hidden ${className ?? ''}`}
       role="img"
       aria-label={vista === '3d' ? 'Mapa 3D del local' : 'Plano del local desde arriba'}
     />

@@ -39,7 +39,7 @@ export function EnlaceAcceso({ enlace, nombre, telefono, nuevo = false, dias = 7
   }
 
   return (
-    <section className="space-y-3 rounded-2xl bg-superficie p-4">
+    <section className="space-y-3 rounded-2xl border border-linea bg-superficie p-4 wrap-anywhere">
       <div className="flex items-start gap-3">
         <KeyRound className="mt-0.5 size-[22px] shrink-0 text-enlace" strokeWidth={1.75} aria-hidden />
         <div>
@@ -87,9 +87,9 @@ export function GenerarEnlaceContrasena({ empleadoId, nombre, telefono }: { empl
   if (enlace) return <EnlaceAcceso enlace={enlace.enlace} dias={enlace.dias} nombre={nombre} telefono={telefono} />
   return (
     <button type="button" onClick={generar} disabled={generando}
-      className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-linea bg-superficie text-[15px] font-semibold text-tinta hover:bg-superficie-2 disabled:opacity-60">
+      className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-linea bg-superficie px-3 py-2 text-[15px] font-semibold text-tinta hover:bg-superficie-2 disabled:opacity-60">
       <KeyRound className="size-5 text-enlace" strokeWidth={1.75} aria-hidden />
-      {generando ? 'Generando…' : 'Generar enlace para crear o cambiar la contraseña'}
+      {generando ? 'Generando…' : 'Generar enlace de contraseña'}
     </button>
   )
 }

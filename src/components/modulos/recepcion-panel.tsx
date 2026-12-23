@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw, ReceiptText, Tags, ClipboardList, ClipboardCheck } from 'lucide-react'
 import { ETIQUETA_ESTADO_RECEPCION } from '@/lib/recepcion'
 import { RecepcionRenglones } from './recepcion-renglones'
 import { RecepcionConteo } from './recepcion-conteo'
@@ -34,11 +34,11 @@ export function RecepcionPanel({ recepcion, renglones, productosProveedor, esAdm
   const [pestana, setPestana] = useState<Pestana>(inicial)
   const [actualizando, setActualizando] = useState(false)
 
-  const pestanas: { id: Pestana; etiqueta: string }[] = [
-    { id: 'factura', etiqueta: `Factura (${renglones.length})` },
-    ...(esAdmin && datosAdmin ? [{ id: 'precios' as const, etiqueta: faltaPrecio ? 'Precios •' : 'Precios' }] : []),
-    { id: 'conteo', etiqueta: `Conteo (${contados}/${renglones.length})` },
-    ...(esAdmin && datosAdmin ? [{ id: 'cierre' as const, etiqueta: 'Cierre' }] : []),
+  const pestanas: { id: Pestana; etiqueta: string; Icono: typeof Tags }[] = [
+    { id: 'factura', etiqueta: 'Factura', Icono: ReceiptText },
+    ...(esAdmin && datosAdmin ? [{ id: 'precios' as const, etiqueta: 'Precios', Icono: Tags }] : []),
+    { id: 'conteo', etiqueta: 'Conteo', Icono: ClipboardList },
+    ...(esAdmin && datosAdmin ? [{ id: 'cierre' as const, etiqueta: 'Cierre', Icono: ClipboardCheck }] : []),
   ]
 
   const actualizar = () => {
@@ -48,16 +48,16 @@ export function RecepcionPanel({ recepcion, renglones, productosProveedor, esAdm
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-bold text-tinta"><Link href={`/dashboard/proveedores/${recepcion.proveedor_id}`} className="underline-offset-2 hover:text-enlace hover:underline">{recepcion.proveedor_nombre}</Link></h1>
+            <h1 className="text-xl font-bold wrap-anywhere text-tinta"><Link href={`/dashboard/proveedores/${recepcion.proveedor_id}`} className="underline-offset-2 hover:text-enlace hover:underline">{recepcion.proveedor_nombre}</Link></h1>
             <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${CLASE_ESTADO_RECEPCION[recepcion.estado]}`}>
               {ETIQUETA_ESTADO_RECEPCION[recepcion.estado]}
             </span>
           </div>
-          <p className="text-sm text-suave">
+          <p className="text-sm wrap-anywhere text-suave">
             {recepcion.numero_factura ? `Factura ${recepcion.numero_factura}` : 'Factura sin número'}, {recepcion.fecha_factura}, costos {recepcion.costos_con_iva ? 'con IVA' : 'sin IVA'}
           </p>
         </div>
@@ -70,14 +70,23 @@ export function RecepcionPanel({ recepcion, renglones, productosProveedor, esAdm
       <RecepcionAdjuntos recepcionId={recepcion.id} abierta={recepcion.estado === 'abierta'} esAdmin={esAdmin}
         usuarioId={usuarioId} iniciales={recepcion.adjuntos} />
 
-      <div className="flex gap-1 overflow-x-auto rounded-xl border border-linea bg-superficie p-1" role="tablist">
-        {pestanas.map(p => (
-          <button key={p.id} type="button" role="tab" aria-selected={pestana === p.id} onClick={() => setPestana(p.id)}
-            className={`min-h-10 flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-[15px] font-semibold transition-colors ${pestana === p.id ? 'bg-tinta text-fondo' : 'text-suave hover:bg-velo/5 hover:text-tinta'}`}>
-            {p.etiqueta}
+      <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl border border-linea bg-superficie p-1" role="tablist" aria-label="Recepción">
+        {pestanas.map(({ id, etiqueta, Icono }) => (
+          <button key={id} type="button" role="tab" aria-selected={pestana === id} onClick={() => setPestana(id)}
+            className={`relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg py-2 text-[13px] leading-tight font-semibold transition-colors min-[360px]:text-sm sm:flex-row sm:gap-2 sm:text-[15px] ${pestana === id ? 'bg-tinta text-fondo' : 'text-suave hover:bg-velo/5 hover:text-tinta'}`}>
+            <Icono className="size-[18px]" aria-hidden />{etiqueta}
+            {id === 'precios' && faltaPrecio && <span className="absolute top-1.5 right-2 size-2 rounded-full bg-aviso"><span className="sr-only">Pendientes</span></span>}
           </button>
         ))}
       </div>
+      {renglones.length > 0 && (
+        <div className="flex items-center gap-3 text-sm font-semibold text-suave">
+          <span>{contados} de {renglones.length} renglones contados</span>
+          <div className="h-1.5 flex-1 rounded-full bg-realce" aria-hidden>
+            <div className="h-full rounded-full bg-entra" style={{ width: `${100 * contados / renglones.length}%` }} />
+          </div>
+        </div>
+      )}
 
       {pestana === 'factura' && (
         <RecepcionRenglones recepcion={recepcion} renglones={renglones} productosProveedor={productosProveedor}
