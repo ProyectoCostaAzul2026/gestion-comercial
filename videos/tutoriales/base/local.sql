@@ -1,0 +1,13 @@
+create extension if not exists pg_trgm with schema public;
+create schema net;
+create table net.peticiones(id bigserial primary key, url text, body jsonb, en timestamptz default now());
+create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds integer default 5000) returns bigint language sql as $$ insert into net.peticiones(url,body) values ($1,$2) returning id $$;
+create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(coalesce(current_setting('request.jwt.claim.sub', true), nullif(current_setting('request.jwt.claims', true),'')::jsonb->>'sub'),'')::uuid $$;
+alter table auth.users add column clave text, add column creado timestamptz default now(), add column meta jsonb default '{}', add column app jsonb default '{}';
+create or replace function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(regexp_replace(name,'/[^/]*$',''),'/') $$;
+alter role authenticator with login password 'local';
+drop policy if exists imagenes_publicas on storage.objects;
+alter table storage.objects add column if not exists owner_id text, add column if not exists metadata jsonb, add column if not exists created_at timestamptz default now();
+alter table auth.users add column if not exists factores jsonb default '[]', add column if not exists ultimo_ingreso timestamptz, add column if not exists bloqueado boolean default false;
+create unique index if not exists users_email on auth.users(email);
+grant usage on schema auth to service_role; grant all on auth.users to service_role;

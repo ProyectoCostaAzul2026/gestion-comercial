@@ -48,10 +48,11 @@ export function Dialogo({
     >
       <DialogPrimitive.Portal>
         <DialogPrimitive.Backdrop className="fixed inset-0 z-[60] bg-black/55 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-[2px]" />
-        <DialogPrimitive.Viewport className="fixed inset-0 z-[60] flex items-end justify-center overflow-y-auto overscroll-contain p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:items-center sm:p-6">
+        <DialogPrimitive.Viewport className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto overscroll-contain p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-6">
           <DialogPrimitive.Popup
             className={cn(
-              'relative w-full max-w-md rounded-2xl border border-linea bg-superficie text-tinta shadow-2xl outline-none transition duration-200 ease-out data-ending-style:translate-y-4 data-ending-style:opacity-0 data-starting-style:translate-y-4 data-starting-style:opacity-0 sm:data-ending-style:translate-y-0 sm:data-ending-style:scale-95 sm:data-starting-style:translate-y-0 sm:data-starting-style:scale-95',
+              // Márgenes automáticos y no items-end: así una ventana más alta que la pantalla se puede desplazar hasta arriba
+              'relative mt-auto w-full max-w-md rounded-2xl border border-linea bg-superficie text-tinta shadow-2xl outline-none transition duration-200 sm:mb-auto ease-out data-ending-style:translate-y-4 data-ending-style:opacity-0 data-starting-style:translate-y-4 data-starting-style:opacity-0 sm:data-ending-style:translate-y-0 sm:data-ending-style:scale-95 sm:data-starting-style:translate-y-0 sm:data-starting-style:scale-95',
               className,
             )}
           >
