@@ -2,13 +2,13 @@
 
 // Mapa del local: visor 3D o por plantas, buscador de productos y ubicaciones, y un panel con lo que hay en cada mueble,
 // dónde está un producto y el camino hasta él, desde el almacén o desde la ubicación que se elija. Al tocar un mueble se abre
-// solo, de frente (mueble-abierto.tsx); el camino sale al buscar un producto o con «Cómo llegar». El estado va en la dirección
+// solo, en 3D (mueble-abierto.tsx); el camino sale al buscar un producto o con «Cómo llegar». El estado va en la dirección
 // (?producto=&u=&ruta=&desde=&planta=&vista=) sin volver a pedir la página: los datos del mapa llegan una sola vez.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Box, Flag, Footprints, Layers, LayoutGrid, MapPin, Pencil, Search, X } from 'lucide-react'
+import { Box, Flag, Footprints, Layers, MapPin, Pencil, Search, X } from 'lucide-react'
 import { MapaVisor } from './mapa-visor'
 import type { VistaMapa } from './mapa-3d'
 import { createClient } from '@/lib/supabase/client'
@@ -73,7 +73,7 @@ export function MapaLocal({ mapa, esAdmin, productoInicial }: { mapa: MapaCompac
     const nuevos = await cargarConteos(createClient())
     if (nuevos) setRecontado({ de: datos, conteos: nuevos })
   }, [datos])
-  /** Un mueble, un nivel o una casilla se abre de frente; una zona solo se muestra en el panel */
+  /** Un mueble, un nivel o una casilla se abre en 3D; una zona solo se muestra en el panel */
   const elegirUbicacion = (u: Ubicacion | null) => {
     setEditando(false)
     setProducto(null)
@@ -290,7 +290,7 @@ export function MapaLocal({ mapa, esAdmin, productoInicial }: { mapa: MapaCompac
             {muebleElegido && (
               <div className="grid grid-cols-2 gap-2 text-[15px] font-semibold">
                 <button type="button" onClick={() => setAbierto(true)} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accion px-2 text-sobre-accion">
-                  <LayoutGrid className="size-4" aria-hidden />Abrir el mueble
+                  <Box className="size-4" aria-hidden />{hijos.get(muebleElegido.id)?.some(h => h.tipo === 'nivel') ? 'Abrir en 3D' : 'Abrir el mueble'}
                 </button>
                 <button type="button" aria-pressed={conRuta} onClick={() => cambiar({ ruta: conRuta ? null : '1' })} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-superficie-2 px-2 text-tinta">
                   <Footprints className="size-4" aria-hidden />{conRuta ? 'Quitar el camino' : 'Cómo llegar'}
@@ -299,7 +299,7 @@ export function MapaLocal({ mapa, esAdmin, productoInicial }: { mapa: MapaCompac
             )}
             {destino && <Recorrido mapa={datos} porId={porId} destino={destino} camino={camino} origen={origen} onOrigen={elegirOrigen} />}
             {muebles.map(m => <FrenteMueble key={m.id} mueble={m} hijos={hijos} resaltadas={resaltadas} cuantos={id => totales.get(id)?.total ?? 0} onElegir={elegirUbicacion} />)}
-            {muebleElegido && <FotoMueble key={muebleElegido.id} mueble={muebleElegido} />}
+            {muebleElegido && <FotoMueble key={`foto-${muebleElegido.id}`} mueble={muebleElegido} />}
             {seleccion.tipo === 'zona' && (hijos.get(seleccion.id) ?? []).length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {(hijos.get(seleccion.id) ?? []).map(h => (
@@ -325,7 +325,7 @@ export function MapaLocal({ mapa, esAdmin, productoInicial }: { mapa: MapaCompac
               <ProductosUbicacion key={seleccion.id} ubicacion={seleccion} porId={porId} ubicaciones={ubicaciones} plantas={plantas} onCambio={refrescar} />
             )}
             {muebleElegido && (
-              <MuebleAbierto mueble={muebleElegido} elegida={seleccion} abierto={abierto} alCambiar={setAbierto} porId={porId} hijos={hijos} ubicaciones={ubicaciones} plantas={plantas}
+              <MuebleAbierto key={`visor-${muebleElegido.id}`} mueble={muebleElegido} elegida={seleccion} abierto={abierto} alCambiar={setAbierto} porId={porId} hijos={hijos} ubicaciones={ubicaciones} plantas={plantas}
                 onElegir={u => cambiar({ u: u.codigo })} onComoLlegar={() => { setAbierto(false); cambiar({ ruta: '1' }) }} onCambio={refrescar} />
             )}
             {editando && <EditarUbicacion key={`${seleccion.id}-editar`} ubicacion={seleccion} abierto={editando} alCambiar={setEditando} onGuardado={() => router.refresh()} />}
