@@ -603,3 +603,7 @@ export function pasosDelCamino(camino: Tramo[], estructura: Estructura[]): strin
 export function codigosDeFoto(archivo: string): string[] {
   return [...new Set(archivo.toUpperCase().replace(/\.[A-Z0-9]+$/, '').split(/[_\s]+/).filter(p => p.includes('-') && codigoValido(p)))]
 }
+
+/** Filtros de PostgREST para buscar productos palabra por palabra: «candado 40» encuentra el Candado de 40 mm. Cada uno va en su propio .or() */
+export const filtrosPorPalabra = (texto: string) =>
+  texto.split(/[\s"\\]+/).filter(Boolean).map(p => `nombre.ilike.%${p}%,codigo.ilike.%${p}%,unidad_medida.ilike.%${p}%,marca.ilike.%${p}%`)

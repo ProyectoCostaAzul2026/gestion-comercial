@@ -1,7 +1,4 @@
-const linea = (p, texto) => p.locator('div.rounded-2xl, li, article').filter({ hasText: texto }).filter({ has: p.getByLabel('Agregar uno') }).last()
-const buscar = p => p.getByLabel('Buscar producto')
-const resultado = (p, texto) => p.locator('button').filter({ hasText: texto }).first()
-const cobrar = p => p.getByRole('button', { name: 'Cobrar', exact: true }).last()
+const { buscar, resultado, cobrar, boton } = require('./comun')
 
 module.exports = {
   id: '02-registrar-una-venta', numero: 2, titulo: 'Registrar una venta', serie: 'Para todo el equipo', rol: 'todos', usuario: 'jhon', inicio: '/dashboard',
@@ -17,11 +14,11 @@ module.exports = {
         await h.palabra('Arriba buscas'); await h.senalar(buscar(p), 1.5, { fijo: true }); await h.palabra('y abajo'); await h.senalar(p.locator('div.fixed.bottom-0').filter({ has: cobrar(p) }).locator('> div'), 1.9, { fijo: true, margen: 2 }) } },
     ] },
     { titulo: 'Buscar y agregar', pasos: [
-      { voz: 'Escribe el nombre, la medida o el código. No hace falta escribirlo completo.', hacer: async (p, h) => { await h.en(.12); await h.escribir(buscar(p), 'bombillo', { fijo: true, ritmo: 130 }) } },
-      { voz: 'Cada resultado trae la foto, la medida, el precio, cuántos hay en almacén y en qué estante está.', hacer: async (p, h) => {
-        const r = p.locator('button').filter({ hasText: /BOM-/ }).first(); await h.palabra('la foto'); await h.senalar(r, 3.4, { fijo: true, margen: 0 }) } },
-      { voz: 'Si salen varios parecidos, desliza la lista hasta encontrar la medida que te piden. Aquí busco el de nueve vatios.', hacer: async (p, h) => {
-        const r = resultado(p, 'BOM-0002'); await h.palabra('desliza la lista', 0); await h.acercar(r, 130, 235); await h.palabra('el de nueve', .1); await h.senalar(r.getByText('9 W', { exact: true }), 1.3, { fijo: true }) } },
+      { voz: 'Escribe el nombre y la medida, o el código. No hace falta escribirlo completo.', hacer: async (p, h) => { await h.en(.1); await h.escribir(buscar(p), 'bombillo 9', { fijo: true, ritmo: 130 }) } },
+      { voz: 'Sale primero la medida que pediste. Cada resultado trae la foto, el precio, y cuántos hay en almacén.', hacer: async (p, h) => {
+        const r = resultado(p, 'BOM-0002'); await h.senalar(r.getByText('9 W', { exact: true }), 1.5, { fijo: true }); await h.palabra('la foto'); await h.senalar(r, 2.6, { fijo: true, margen: 0 }) } },
+      { voz: 'Si no sabes dónde está, toca: Ver ubicación. Te dice el estante, el nivel y la casilla. Vuelve a tocarlo, y se cierra.', hacer: async (p, h) => {
+        const u = p.getByText('Ver ubicación').first(); await h.palabra('toca', .1); await h.tocar(u, { fijo: true }); await h.senalar(p.locator('details[open] ul').first(), 2.2, { fijo: true, margen: 2 }); await h.palabra('Vuelve a', 0); await h.tocar(u, { fijo: true }) } },
       { voz: 'Lo toco, y queda en la venta. Fíjate siempre en la medida, porque cada una es un producto distinto.', hacer: async (p, h) => { await h.tocar(resultado(p, 'BOM-0002'), { fijo: true, fy: .3 }) } },
     ] },
     { titulo: 'Cantidades y precio por cantidad', pasos: [
@@ -31,15 +28,15 @@ module.exports = {
       { voz: 'Escribo seis, y el sistema baja el precio solo. No tienes que calcular nada.', hacer: async (p, h) => {
         const c = p.getByLabel(/^Cantidad de/).first(); await h.palabra('seis', .5); await h.tocar(c, { fijo: true, despues: .2 }); await c.fill(''); await p.keyboard.type('6'); await p.keyboard.press('Tab'); await h.palabra('baja el precio', 0); await h.senalar(p.getByText(/\$5\.000 c\/u/).first(), 1.8, { fijo: true }) } },
       { voz: 'Si te equivocas de producto, lo quitas con la caneca.', hacer: async (p, h) => { await h.palabra('la caneca', .5); await h.senalar(p.locator('button[aria-label^="Quitar"]').filter({ has: p.locator('svg.lucide-trash-2, svg.lucide-trash') }).first(), 1.3, { fijo: true }) } },
-      { voz: 'Y si no sabes dónde está en el local, toca: ¿Dónde está? El mapa del local te muestra el estante, y el camino para llegar.', hacer: async (p, h) => {
-        await h.palabra('¿Dónde está?', .6); await h.tocar(p.getByText('¿Dónde está?').first(), { fijo: true }); await h.en(1); await h.esperar(1.2) }, pausa: .3 },
+      { voz: 'También puedes verlo en el mapa del local: abre Ver ubicación, y toca Ver en el mapa. Te muestra el estante, y el camino para llegar.', hacer: async (p, h) => {
+        await h.palabra('abre Ver', .3); await h.tocar(p.getByText('Ver ubicación').first(), { fijo: true }); await h.palabra('Ver en el', .1); await h.tocar(boton(p, 'Ver en el mapa'), { fijo: true }); await h.en(1); await h.esperar(1.2) }, pausa: .3 },
       { voz: 'Más abajo está el código del lugar, y la casilla exacta, marcada en amarillo.', hacer: async (p, h) => { await h.bajar(445, 2.4) }, pausa: 1 },
       { voz: 'Cierras el mapa, y sigues en la misma venta.', hacer: async (p, h) => {
         await h.tocar(p.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).first()) } },
     ] },
     { titulo: 'Si no hay en almacén', pasos: [
       { voz: 'Solo se vende lo que está en almacén. Este pegante dice, en rojo: solo en bodega.', hacer: async (p, h) => {
-        await h.escribir(buscar(p), 'pegante', { fijo: true, ritmo: 95 }); await h.palabra('Este pegante', 0); await h.senalar(p.getByText(/Solo en bodega/).first(), 2.2, { fijo: true }) } },
+        await h.escribir(buscar(p), 'pegante 500', { fijo: true, ritmo: 85 }); await h.palabra('Este pegante', 0); await h.senalar(p.getByText(/Solo en bodega/).first(), 2.2, { fijo: true }) } },
       { voz: 'Al tocarlo, el sistema te deja pasarlo de bodega a almacén ahí mismo. Primero tráelo, y luego toca Pasar a almacén.', hacer: async (p, h) => {
         await h.tocar(resultado(p, 'PEG-0002'), { fijo: true, fy: .3 }); await h.palabra('pasarlo de bodega', 0); await h.senalar(p.getByLabel('Unidades a pasar de bodega'), 1.7, { fijo: true }); await h.palabra('toca Pasar', -.2); await h.tocar(p.getByRole('button', { name: 'Pasar a almacén' }), { fijo: true }) }, pausa: .8 },
       { voz: 'Lo vuelves a buscar, y ahora sí entra a la venta.', hacer: async (p, h) => {

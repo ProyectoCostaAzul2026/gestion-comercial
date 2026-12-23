@@ -605,8 +605,10 @@ export function FamiliaMedidasPanel({ empleadoId, productoActualId, nombreBase, 
           <div key={m.id} className={`grid grid-cols-[1fr_1fr_1fr_auto] items-center gap-2 border-b border-linea px-4 py-3 last:border-0 ${m.id === productoActualId ? 'bg-brand-yellow/5' : ''}`}>
             <span className="flex min-w-0 items-center gap-2 text-sm text-tinta">
               <MiniaturaProducto url={m.imagen_url} nombre={m.nombre} tam="xs" />
-              <Link href={`/dashboard/inventario/${m.id}`} className="min-w-0 hover:underline">{m.caracteristica || '—'}</Link>
-              {m.id === productoActualId && <span className="ml-2 text-xs font-bold text-brand-yellow">Actual</span>}
+              <Link href={`/dashboard/inventario/${m.id}`} className="min-w-0 hover:underline">
+                {m.caracteristica || '—'}
+                {m.id === productoActualId && <span className="block text-xs font-bold text-brand-yellow">Actual</span>}
+              </Link>
               {!m.activo && <span className="ml-2 rounded-full bg-steel-700 px-2 py-0.5 text-sm font-semibold text-suave">Inactivo</span>}
             </span>
             <span className="text-sm text-steel-300">{m.unidad_medida || '—'}</span>

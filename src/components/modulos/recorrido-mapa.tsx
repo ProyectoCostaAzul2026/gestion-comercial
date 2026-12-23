@@ -57,7 +57,7 @@ export function Recorrido({ mapa, porId, destino, camino, origen, onOrigen }: {
       <p className="flex items-start gap-2 text-[15px] text-tinta">
         <Footprints className="mt-0.5 size-4 shrink-0 text-suave" aria-hidden />
         {camino
-          ? <span>{largo < 1 ? 'Está ahí mismo.' : `Unos ${largo} metros.`}{pasos.length > 0 && <span className="text-suave"> Pasa por: {pasos.join(', ')}.</span>}</span>
+          ? <span>{largo < 1 ? 'Está ahí mismo.' : largo === 1 ? 'A un metro.' : `Unos ${largo} metros.`}{pasos.length > 0 && <span className="text-suave"> Pasa por: {pasos.join(', ')}.</span>}</span>
           : <span className="text-suave">No hay un paso libre marcado en el mapa hasta ahí.</span>}
       </p>
       {caja && <p className="text-[15px] text-suave">{capital(alturaEnPalabras(Number(caja.z), Number(caja.alto)))}.</p>}

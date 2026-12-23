@@ -14,4 +14,4 @@ if faltan:
         fuerte = np.where(np.abs(a) > .012)[0]; a = a[max(0, fuerte[0] - int(.03 * sr)):fuerte[-1] + int(.12 * sr)]
         sf.write(salida / f"{f['id']}.wav", a, sr)
 dur = {f['id']: round(sf.info(salida / f"{f['id']}.wav").duration, 3) for f in frases}
-json.dump(dur, open(salida / 'duraciones.json', 'w')); print(len(faltan), 'frases nuevas,', round(sum(dur.values())), 's de voz')
+json.dump(dur, open(pathlib.Path(sys.argv[2]).with_name('duraciones.json'), 'w')); print(len(faltan), 'frases nuevas,', round(sum(dur.values())), 's de voz')

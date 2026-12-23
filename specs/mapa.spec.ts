@@ -2,7 +2,7 @@
 
 import {
   alturaEnPalabras, anchoFrente, buscarUbicaciones, cajaCasilla, cajaUbicacion, caminoHasta, codigosDeFoto, codigoValido, cuelga, entradas,
-  extremosEscalera, huella, indexar, largoCamino, lugarCorto, mueblesDelTexto, pasosDelCamino, puntoFrente, puntoPartida, rutaUbicacion,
+  extremosEscalera, filtrosPorPalabra, huella, indexar, largoCamino, lugarCorto, mueblesDelTexto, pasosDelCamino, puntoFrente, puntoPartida, rutaUbicacion,
   textoUbicaciones, type Estructura, type Planta, type Ubicacion,
 } from '../src/lib/mapa.ts'
 
@@ -208,5 +208,12 @@ describe('Mapa: camino a pie', () => {
   it('sin escalera hacia esa planta no inventa camino', () => {
     const sinEscalera = estructura.filter(e => e.tipo !== 'escalera')
     expect(caminoHasta(porId.get('r1')!, plantas, sinEscalera, ubicaciones, porId)).toBeNull()
+  })
+
+  it('busca productos palabra por palabra, también en la medida', () => {
+    const f = filtrosPorPalabra('candado  40')
+    expect(f.length).toBe(2)
+    expect(f[1]).toContain('unidad_medida.ilike.%40%')
+    expect(filtrosPorPalabra(' "\\ ')).toEqual([])
   })
 })

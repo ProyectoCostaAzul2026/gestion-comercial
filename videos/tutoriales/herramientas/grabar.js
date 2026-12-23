@@ -36,6 +36,8 @@ async function abrir(browser, usuario, vista, tema) {
   const ctx = await browser.newContext({ ...VISTAS[vista], locale: 'es-CO', timezoneId: 'America/Bogota', permissions: ['clipboard-read', 'clipboard-write'] })
   await ctx.addCookies([{ name: 'tema', value: tema || 'claro', domain: 'localhost', path: '/' }])
   await ctx.addInitScript(SEÑAS)
+  // La imagen del QR fijo del negocio se sirve desde los archivos de prueba; nada más sale a internet
+  await ctx.route('https://tutoriales.supabase.co/**', r => r.fulfill({ path: path.join(process.env.ARCHIVOS_QR || '', path.basename(r.request().url())) }))
   const page = await ctx.newPage(); if (ENSAYO) page.setDefaultTimeout(5000)
   ctx.on('page', n => { if (n !== page) n.close().catch(() => {}) })
   page.on('pageerror', e => console.log('  error de página:', e.message.slice(0, 160)))
@@ -53,7 +55,7 @@ async function abrir(browser, usuario, vista, tema) {
   const frases = [...new Set([guion.presentacion, guion.cierre, ...guion.capitulos.flatMap(c => c.pasos.map(p => p.voz))].filter(Boolean))].map(t => ({ id: idFrase(t), texto: hablado(t) }))
   fs.writeFileSync(path.join(dir, 'frases.json'), JSON.stringify(frases))
   if (!ENSAYO) console.log(execFileSync(VOZ, [path.join(__dirname, 'voz.py'), MODELO, path.join(dir, 'frases.json'), dirVoz], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim())
-  const DUR = ENSAYO ? {} : JSON.parse(fs.readFileSync(path.join(dirVoz, 'duraciones.json')))
+  const DUR = ENSAYO ? {} : JSON.parse(fs.readFileSync(path.join(dir, 'duraciones.json')))
 
   // Tomas: capítulos seguidos con la misma persona y la misma vista
   const tomas = []
@@ -62,7 +64,7 @@ async function abrir(browser, usuario, vista, tema) {
     if (ult && ult.usuario === u && ult.vista === v && !c.inicio) ult.capitulos.push(c)
     else tomas.push({ usuario: u, vista: v, inicio: c.inicio || guion.inicio, capitulos: [c] })
   }
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+  const browser = await chromium.launch({ env: { ...process.env, LANGUAGE: 'es_CO', LANG: 'es_CO.UTF-8' }, args: ['--lang=es', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
   const linea = []; let nFoto = 0
   if (ENSAYO) for (const f of fs.readdirSync(dir)) if (/^(ensayo|falla)-/.test(f)) fs.rmSync(path.join(dir, f))
   for (const [n, toma] of tomas.entries()) {

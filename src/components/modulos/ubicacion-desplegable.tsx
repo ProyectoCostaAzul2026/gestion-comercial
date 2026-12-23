@@ -18,7 +18,7 @@ export function UbicacionDesplegable({ ubicacion, onMapa, className = '' }: { ub
       </ul>
       {onMapa && (
         <button type="button" onClick={onMapa} className="mb-1 inline-flex min-h-9 items-center rounded-lg border border-linea px-3 font-semibold text-enlace hover:bg-velo/5">
-          ¿Dónde está? Ver en el mapa
+          Ver en el mapa
         </button>
       )}
     </details>

@@ -259,6 +259,62 @@ q("insert into facturacion_resoluciones (ambiente, tipo, prefijo, desde, hasta, 
 for t in ['pagos_config', 'correo_config', 'whatsapp_conexion', 'asistente_config']: q(f'insert into {t} (id) values (true) on conflict (id) do nothing')
 q("update asistente_config set atencion_desde='08:00', atencion_hasta='19:00'")
 
+# ── Recepciones: una cerrada, una para poner precios, una para contar y una para transcribir ──
+def recibir(prov, num, dias, renglones, h=9, **k):
+    """renglones: (foto, medida, cantidad, costo) o (texto, None, cantidad, costo) si no está en el sistema"""
+    f = HOY - dt.timedelta(days=dias); hora(f, h, 10); como('admin'); total = k.get('total') or cien(sum(c * v for _, _, c, v in renglones), 10)
+    r = uno('select crear_recepcion(%s,%s,%s,false,%s,%s,null)', PROV[prov], f, total, num, f + dt.timedelta(days=30))
+    r = r if not isinstance(r, dict) else r.get('recepcion_id') or r.get('id')
+    como('jhon')
+    for foto, med, cant, costo in renglones:
+        x = POR.get((foto, med)); q('select guardar_renglon_recepcion(%s,%s)', r, Jsonb({'producto_id': str(x['id']) if x else None, 'descripcion': f"{x['nombre']} {med}" if x else foto, 'referencia': f'{foto[:3].upper()}{cant}{int(costo) % 97}', 'cantidad_facturada': cant, 'costo_unitario': costo}))
+    return r
+def aprobar(r):
+    como('admin'); q('select aprobar_precios_recepcion(%s,%s)', r, Jsonb([{'renglon_id': str(i), 'precio_venta': float(v)} for i, v in q('select i.id, p.precio_venta from recepcion_items i join productos p on p.id=i.producto_id where i.recepcion_id=%s', r)]))
+r = recibir(P, 'FV-4920', 6, [('codo-pvc', '1/2 Pulgada', 50, 420), ('tee-pvc', '1/2 Pulgada', 30, 560), ('limpiador-pvc', '1/32 Galón', 6, 5400)])
+aprobar(r); como('marcela')
+for i, c in q('select id, cantidad_facturada from recepcion_items where recepcion_id=%s', r): q('select contar_renglon_recepcion(%s,%s,0,%s)', i, c, c // 2)
+como('admin'); q('select cerrar_recepcion(%s,null)', r)
+recibir(E, 'FV-5031', 1, [('interruptor', '15 A', 20, 3500), ('toma', '15 A', 24, 3900), ('panel-led', '12 W', 6, 11400), ('Sensor de movimiento para techo', None, 4, 18500)], 15)
+aprobar(recibir(A, 'FV-5044', 1, [('alicate', '8 Pulgada', 6, 14300), ('flexometro', '5 Metro', 12, 7600), ('candado', '40 mm', 10, 14200)], 16))
+recibir(T, 'FV-5052', 0, [('tornillo', '6x1 Pulgada', 1000, 34)], 7, total=297000)
+
+# ── Página web: cupones, pedidos y búsquedas ──
+hora(HOY - dt.timedelta(days=3), 9); como('admin')
+q("select guardar_cupon(null,%s,'codigo',null,%s,5,30000,null,null,now(),now() + interval '40 days',100,null,%s,true)", 'Cierre de año', 'ANUEVO5', '5 % en compras desde $30.000')
+q("select guardar_cupon(null,%s,'automatico','primera_compra',null,5,20000,null,30,null,null,null,null,%s,true)", 'Gracias por la primera compra', 'Un regalo para la segunda visita')
+def pedido(cod, minutos, estado, nombre, items, tipo='pedido', entrega='recoger', domicilio=0, **v):
+    li = []
+    for foto, med, n in items:
+        x = POR[(foto, med)]; pr = tramo(x['id'], n, float(x['precio'])); c = uno('select codigo from productos where id=%s', x['id'])
+        li.append({'producto_id': str(x['id']), 'codigo': c, 'nombre': x['nombre'], 'medida': med, 'modo': 'unidad', 'unidad': None, 'cantidad': n, 'precio': pr, 'total': pr * n})
+    sub = sum(i['total'] for i in li); tel = next((c[2] for c in CLIENTES if c[0] == nombre), '3005550299'); en = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=minutos)
+    pasos = ['recibido', 'aceptado', 'alistamiento', 'listo', 'entregado']; hist = [{'estado': e, 'por': None if e == 'recibido' else str(ID['admin']), 'en': (en + dt.timedelta(minutes=3 * i)).isoformat()} for i, e in enumerate(pasos[:pasos.index(estado) + 1])]
+    return inserta('pedidos_web', codigo=cod, tipo=tipo, estado=estado, entrega=entrega, nombre=nombre, telefono=tel, items=li, subtotal=sub, costo_domicilio=domicilio, total=sub + domicilio, total_cliente=sub + domicilio, historial=hist, creado_en=en, autoriza_datos=True, texto_autorizacion='Autorizo el uso de mis datos para este pedido.', **v)
+hora()
+pedido('W-7K3PM', 14, 'recibido', 'Luz Ángela Moreno', [('bombillo', '9 W', 6), ('toma', '15 A', 2)], entrega='domicilio', domicilio=6000, direccion='Calle 22 # 14-09', barrio='Centro', notas='Timbre del segundo piso')
+pedido('W-4RT8N', 38, 'aceptado', 'Pedro Salazar', [('candado', '40 mm', 1), ('cinta', '3/4x10 Metro', 2)], pago_estado='aprobado', pago_metodo='NEQUI', pago_referencia='W-4RT8N-1', pago_ambiente='pruebas', notas='Paso a recogerlo al mediodía')
+pedido('W-9HXQ2', 65, 'listo', 'Jorge Patiño', [('silicona', '280 mL', 1), ('espatula', '3 Pulgada', 1)])
+pedido('W-C5D6E', 25, 'recibido', 'Obras Rivera SAS', [('toma', '15 A', 40), ('interruptor', '15 A', 30)], tipo='cotizacion', empresa='Obras Rivera SAS', correo='compras@obrasrivera.example', notas='Para un apartamento modelo')
+for t, n in [('manguera para jardin', 7), ('bombillo recargable', 5), ('cable duplex', 4), ('teflon', 3)]: q('insert into busquedas_sin_resultado (texto, ejemplo, veces, primera, ultima) values (%s,%s,%s,now() - interval \'9 days\', now() - interval \'3 hours\')', t, t.capitalize(), n)
+
+# ── WhatsApp y cobros con QR, con credenciales inventadas ──
+for n, v in [('whatsapp_token', 'tutorial-token-0000000000'), ('whatsapp_secreto_app', 'tutorial-secreto-00000000'), ('whatsapp_token_verificacion', 'tutorial-verificacion-000'), ('wompi_integridad', 'test_integrity_tutorial00'), ('wompi_eventos', 'test_events_tutorial00'), ('pagos_enlaces', 'enlaces-tutorial-00000000000000000'), ('wompi_privada', 'prv_test_tutorial00')]:
+    q('select vault.create_secret(%s,%s)', v, n)
+q("update whatsapp_conexion set conectado=true, telefono_id='100000000000001'"); q('update asistente_config set activo=true')
+q("update pagos_config set activo=true, llave_publica='pub_test_tutorial', qr_fijos=%s", Jsonb([{'medio': 'nequi', 'nombre': 'Nequi del negocio', 'imagen_url': 'https://tutoriales.supabase.co/storage/v1/object/public/imagenes/qr/nequi.png'}]))
+MENU = {'texto': '¿En qué te ayudo?', 'botones': [{'titulo': 'Buscar un producto'}, {'titulo': 'Mi pedido'}, {'titulo': 'Hablar con un asesor'}]}
+def chat(nombre, minutos, lineas, atiende=None, pide=False):
+    tel = '57' + next(c[2] for c in CLIENTES if c[0] == nombre); fin = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=minutos); ini = fin - dt.timedelta(minutes=len(lineas))
+    q("""insert into asistente_conversaciones (telefono, nombre, estado, consentimiento, consentimiento_en, ultimo_mensaje_en, ultimo_entrante_en, creada_en, atendida_por, atendida_desde, pide_asesor_en, humano_hasta)
+         values (%s,%s,%s,true,%s,%s,%s,%s,%s,%s,%s,%s)""", tel, nombre, Jsonb({'paso': 'humano' if atiende or pide else 'menu'}), ini, fin, fin, ini, ID[atiende] if atiende else None, fin if atiende else None, fin if pide else None, fin + dt.timedelta(hours=12) if atiende or pide else None)
+    for i, (quien, t) in enumerate(lineas):
+        en = ini + dt.timedelta(minutes=i + 1)
+        q('insert into asistente_mensajes (telefono, direccion, contenido, creado_en, enviado_por, envio) values (%s,%s,%s,%s,%s,%s)', tel, 'entra' if quien == 'c' else 'sale', Jsonb({'tipo': 'texto', 'texto': t} if quien == 'c' else [t if isinstance(t, dict) else {'tipo': 'texto', 'texto': t}]), en, ID[quien] if quien in ID else None, 'enviado' if quien in ID else None)
+chat('Nubia Castaño', 6, [('c', 'Buenos días'), ('a', '¡Hola! Bienvenida a Ferreléctricos Costa Azul.'), ('a', MENU), ('c', 'asesor'), ('a', 'Listo, ya le aviso a una persona del equipo.'), ('c', '¿Tienen candados de 40 milímetros? Necesito tres')], pide=True)
+chat('Carlos Rodríguez', 50, [('c', 'Hola'), ('a', MENU), ('c', 'bombillo 9'), ('a', 'Encontré Bombillo LED - Luz Blanca, 9 W, a $5.400. Míralo aquí: tienda.costaazul.example/producto/bombillo'), ('c', 'Gracias')])
+chat('Electricista Iván Rojas', 95, [('c', 'asesor'), ('a', 'Listo, ya le aviso a una persona del equipo.'), ('c', '¿Me apartan un rollo de cable 12 rojo?'), ('marcela', 'Claro que sí, queda apartado a tu nombre hasta las seis.')], atiende='marcela')
+
 # ── Ventas de hoy ──
 hora()
 ahora = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=5)
