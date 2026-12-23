@@ -15,7 +15,7 @@ import { esAdmin } from '@/lib/permissions'
 export default function MapaPage({ searchParams }: { searchParams: Promise<{ producto?: string }> }) {
   return (
     <div className="space-y-4">
-      <EncabezadoPagina titulo="Mapa del local" subtitulo="Dónde está cada cosa, en 3D y por plantas" />
+      <EncabezadoPagina titulo="Mapa del local" subtitulo="Busca un producto o explora cada planta." />
       <PrecargarVisor />
       <Suspense fallback={<div className="grid h-[56vh] min-h-[320px] place-items-center rounded-2xl bg-superficie text-sm text-suave lg:h-[70vh]">Cargando el mapa…</div>}>
         <Contenido searchParams={searchParams} />

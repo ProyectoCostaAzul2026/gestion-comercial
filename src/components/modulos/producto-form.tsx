@@ -1156,7 +1156,7 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
       </section>
 
       <div className="space-y-4 rounded-2xl bg-superficie p-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-lg font-bold text-tinta">Venta por fracción</h3>
           <div className="flex items-center gap-2">
             <Switch
@@ -1194,7 +1194,7 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
                 value={form.cantidad_total_unidad || ''}
                 onFocus={e => e.target.select()}
                 onChange={(e) => handleChange('cantidad_total_unidad', parseFloat(e.target.value) || 0)}
-                placeholder="Ej: 6 (para un tubo de 6 metros)"
+                placeholder="Ej. 6 para un tubo de 6 m"
               />
             </div>
             <div className="space-y-2">
@@ -1211,7 +1211,7 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="precio_por_unidad_medida" className={LABEL_CLS}>Precio por unidad de medida</Label>
+              <Label htmlFor="precio_por_unidad_medida" className={LABEL_CLS}>Precio por {form.medida_venta || 'unidad de medida'}</Label>
               <Input
                 id="precio_por_unidad_medida"
                 type="number"
@@ -1221,7 +1221,7 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
                 value={form.precio_por_unidad_medida || ''}
                 onFocus={e => e.target.select()}
                 onChange={(e) => handleChange('precio_por_unidad_medida', parseFloat(e.target.value) || 0)}
-                placeholder="Ej: 4500 (por metro)"
+                placeholder="Ej. 4500"
               />
             </div>
           </div>

@@ -34,7 +34,7 @@ export interface ProductoMapa {
 }
 
 const CHIP = (activo: boolean) =>
-  `h-9 shrink-0 rounded-full px-3.5 text-sm font-semibold transition-colors ${activo ? 'bg-tinta text-fondo' : 'bg-superficie text-suave hover:text-tinta'}`
+  `min-h-11 shrink-0 grow rounded-xl px-3 text-sm font-semibold transition-colors ${activo ? 'bg-tinta text-fondo' : 'bg-superficie text-suave hover:text-tinta'}`
 
 const NINGUNA: string[] = []
 
@@ -152,49 +152,13 @@ export function MapaLocal({ mapa, esAdmin, productoInicial }: { mapa: MapaCompac
   const elegirOrigen = (u: Ubicacion | null) => cambiar({ desde: u?.codigo ?? null })
 
   return (
-    <div className="space-y-3 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-4 lg:space-y-0">
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-full bg-superficie p-1" role="group" aria-label="Vista">
-            <button type="button" aria-pressed={vista === '3d'} onClick={() => cambiar({ vista: null })} className={CHIP(vista === '3d')}>
-              <Box className="mr-1.5 inline size-4" aria-hidden />3D
-            </button>
-            <button type="button" aria-pressed={vista === 'planta'} onClick={() => cambiar({ vista: 'planta', planta: planta === 'todas' ? plantas[0].id : planta })} className={CHIP(vista === 'planta')}>
-              <Layers className="mr-1.5 inline size-4" aria-hidden />Por plantas
-            </button>
-          </div>
-          <div className="flex gap-1.5 overflow-x-auto" role="group" aria-label="Planta">
-            {vista === '3d' && <button type="button" aria-pressed={planta === 'todas'} onClick={() => cambiar({ planta: null })} className={CHIP(planta === 'todas')}>Todo</button>}
-            {plantas.map(p => (
-              <button key={p.id} type="button" aria-pressed={planta === p.id} onClick={() => cambiar({ planta: p.id })} className={CHIP(planta === p.id)}>{p.nombre}</button>
-            ))}
-          </div>
-        </div>
-
-        <div className="relative h-[56vh] min-h-[320px] overflow-hidden rounded-2xl bg-superficie lg:h-[70vh]">
-          <MapaVisor
-            className="h-full w-full"
-            plantas={plantas}
-            estructura={estructura}
-            ubicaciones={ubicaciones}
-            vista={vista}
-            planta={planta}
-            resaltadas={resaltadas}
-            camino={camino}
-            onSeleccionar={id => elegirUbicacion(id ? porId.get(id) ?? null : null)}
-          />
-        </div>
-        <p className="px-1 text-xs text-suave">
-          {vista === '3d' ? 'Gira con un dedo, acerca con dos. Toca un mueble para abrirlo.' : 'Mueve con un dedo, acerca con dos. Toca un mueble para abrirlo.'}
-        </p>
-      </div>
-
-      <div className="space-y-3">
+    <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-4">
+      <div className="min-w-0 space-y-2 lg:col-start-2 lg:row-start-1">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-tenue" aria-hidden />
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-enlace" aria-hidden />
           <input value={texto} onChange={e => setTexto(e.target.value)} placeholder="Producto o ubicación"
             aria-label="Buscar un producto o una ubicación"
-            className="h-12 w-full rounded-xl border border-linea bg-superficie-2 pr-10 pl-9 text-[16px] text-tinta placeholder:text-tenue" />
+            className="h-12 w-full rounded-xl border border-linea bg-superficie pr-10 pl-10 text-[16px] text-tinta placeholder:text-tenue" />
           {texto && (
             <button type="button" onClick={() => setTexto('')} aria-label="Limpiar búsqueda" className="absolute inset-y-0 right-0 grid w-11 place-items-center text-suave">
               <X className="size-4" />
@@ -203,13 +167,13 @@ export function MapaLocal({ mapa, esAdmin, productoInicial }: { mapa: MapaCompac
         </div>
 
         {texto.trim().length >= 2 && (
-          <ul className="max-h-80 divide-y divide-linea overflow-y-auto rounded-2xl bg-superficie">
+          <ul className="max-h-[40svh] divide-y divide-linea overflow-y-auto rounded-2xl bg-superficie">
             {productosBuscados.map(p => (
               <li key={p.id}>
                 <button type="button" onClick={() => { elegirProducto(p); setTexto('') }} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-superficie-2">
                   <MiniaturaProducto url={p.imagen_url} nombre={p.nombre} tam="sm" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-semibold text-tinta">{p.nombre}</span>
+                    <span className="block wrap-anywhere text-[15px] font-semibold text-tinta">{p.nombre}</span>
                     <span className="block truncate text-sm text-suave">
                       {[p.unidad_medida, p.marca].filter(Boolean).join(', ')} · {p.ubicaciones.length ? `${p.ubicaciones.length} ubicación${p.ubicaciones.length === 1 ? '' : 'es'}` : 'sin ubicación'}
                     </span>
@@ -222,7 +186,7 @@ export function MapaLocal({ mapa, esAdmin, productoInicial }: { mapa: MapaCompac
                 <button type="button" onClick={() => { elegirUbicacion(u); setTexto('') }} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-superficie-2">
                   <MapPin className="size-5 shrink-0 text-enlace" aria-hidden />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-semibold text-tinta">{rutaUbicacion(u, porId)}</span>
+                    <span className="block wrap-anywhere text-[15px] font-semibold text-tinta">{rutaUbicacion(u, porId)}</span>
                     <span className="block text-sm text-suave">{u.codigo} · {plantaNombre(u.planta_id)}</span>
                   </span>
                 </button>
@@ -231,7 +195,44 @@ export function MapaLocal({ mapa, esAdmin, productoInicial }: { mapa: MapaCompac
             {productosBuscados.length === 0 && ubicacionesBuscadas.length === 0 && <li className="p-4 text-center text-sm text-suave">Sin resultados.</li>}
           </ul>
         )}
+      </div>
+      <div className="min-w-0 space-y-2 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+        <div className="grid min-w-0 gap-2 sm:flex sm:items-center">
+          <div className="flex shrink-0 rounded-2xl border border-linea bg-superficie p-1" role="group" aria-label="Vista">
+            <button type="button" aria-pressed={vista === '3d'} onClick={() => cambiar({ vista: null })} className={CHIP(vista === '3d')}>
+              <Box className="mr-1.5 inline size-4" aria-hidden />3D
+            </button>
+            <button type="button" aria-pressed={vista === 'planta'} onClick={() => cambiar({ vista: 'planta', planta: planta === 'todas' ? plantas[0].id : planta })} className={CHIP(vista === 'planta')}>
+              <Layers className="mr-1.5 inline size-4" aria-hidden />Por plantas
+            </button>
+          </div>
+          <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto" role="group" aria-label="Planta">
+            {vista === '3d' && <button type="button" aria-pressed={planta === 'todas'} onClick={() => cambiar({ planta: null })} className={CHIP(planta === 'todas')}>Todo</button>}
+            {plantas.map(p => (
+              <button key={p.id} type="button" aria-pressed={planta === p.id} onClick={() => cambiar({ planta: p.id })} className={CHIP(planta === p.id)}>{p.nombre}</button>
+            ))}
+          </div>
+        </div>
 
+        <div className="relative h-[48svh] min-h-[300px] overflow-hidden rounded-2xl border border-linea bg-superficie lg:h-[67vh]">
+          <MapaVisor
+            className="h-full w-full"
+            plantas={plantas}
+            estructura={estructura}
+            ubicaciones={ubicaciones}
+            vista={vista}
+            planta={planta}
+            resaltadas={resaltadas}
+            camino={camino}
+            onSeleccionar={id => elegirUbicacion(id ? porId.get(id) ?? null : null)}
+          />
+        </div>
+        <p className="px-1 text-sm leading-snug text-suave">
+          {vista === '3d' ? 'Gira con un dedo, acerca con dos. Toca un mueble para abrirlo.' : 'Mueve con un dedo, acerca con dos. Toca un mueble para abrirlo.'}
+        </p>
+      </div>
+
+      <div className="min-w-0 space-y-3 lg:col-start-2 lg:row-start-2">
         {producto && (
           <section className="space-y-3 rounded-2xl bg-superficie p-4">
             <div className="flex items-start gap-3">
@@ -342,7 +343,7 @@ export function MapaLocal({ mapa, esAdmin, productoInicial }: { mapa: MapaCompac
             )}
             {plantas.map(p => (
               <div key={p.id} className="overflow-hidden rounded-2xl bg-superficie">
-                <h2 className="border-b border-linea px-4 py-3 text-[15px] font-bold text-tinta">{p.nombre}</h2>
+                <h2 className="flex items-center gap-2 border-b border-linea px-4 py-3 text-lg font-bold text-tinta"><Layers className="size-4 text-enlace" aria-hidden />{p.nombre}</h2>
                 <ul className="divide-y divide-linea">
                   {(hijos.get(null) ?? []).filter(z => z.planta_id === p.id).map(z => {
                     const t = totales.get(z.id) ?? { total: 0, porConfirmar: 0 }

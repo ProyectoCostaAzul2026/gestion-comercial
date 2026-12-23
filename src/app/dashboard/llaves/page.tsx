@@ -1,3 +1,4 @@
+import { KeyRound } from 'lucide-react'
 import { redirect } from 'next/navigation'
 import { LlavesPanel } from '@/components/modulos/llaves-panel'
 import { bogotaEnDias } from '@/lib/fechas'
@@ -51,10 +52,13 @@ export default async function LlavesPage({ searchParams }: { searchParams: Promi
   const falla = error ?? errorModelos
   return (
     <div className="max-w-3xl space-y-4">
-      <div>
-        <h1 className="text-[28px] leading-tight font-bold text-tinta">Duplicados de llaves</h1>
-        <p className="text-[15px] text-suave">Garantía del 100 %: si no abre se repasa, si sigue igual se hace otra y, si tampoco, se devuelve el dinero.</p>
-      </div>
+      <header className="flex items-start gap-3 rounded-2xl bg-linear-to-br from-[#10598d] to-[#092541] p-4 text-blue-50">
+        <KeyRound className="mt-1 size-6 shrink-0 text-letrero" aria-hidden />
+        <div>
+          <h1 className="text-2xl leading-tight font-bold text-white">Duplicados de llaves</h1>
+          <p className="mt-1.5 text-sm leading-snug"><strong className="text-letrero">Garantía del 100 %.</strong> Si la llave no abre, se repasa. Si sigue igual, se hace otra. Si tampoco funciona, se devuelve el dinero.</p>
+        </div>
+      </header>
       {falla ? (
         <p className="rounded-2xl border border-brand-yellow/30 bg-brand-yellow/10 p-4 text-sm text-tinta">
           La garantía de llaves todavía no está activada en la base de datos (migración garantia_llaves).

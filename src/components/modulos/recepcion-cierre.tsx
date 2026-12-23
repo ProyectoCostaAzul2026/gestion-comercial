@@ -93,23 +93,23 @@ export function RecepcionCierre({ recepcion, renglones, totalFactura, estadoPago
   return (
     <div className="space-y-4">
       <div className="space-y-2 rounded-2xl bg-superficie p-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-lg font-bold text-tinta">Factura</h3>
-          <Link href={`/dashboard/proveedores/${recepcion.proveedor_id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-enlace hover:underline">
+          <Link href={`/dashboard/proveedores/${recepcion.proveedor_id}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-enlace hover:underline">
             {ESTADO_PAGO[estadoPago] ?? estadoPago}: ver pagos <ExternalLink className="h-3 w-3" />
           </Link>
         </div>
-        <dl className="grid grid-cols-2 gap-2 text-sm">
-          <div><dt className={LABEL_CLS}>Total de la factura</dt><dd className="text-tinta">{pesos(totalFactura)}</dd></div>
+        <dl className="grid grid-cols-2 gap-3 rounded-xl bg-superficie-2 p-3 text-sm">
+          <div><dt className={LABEL_CLS}>Total de la factura</dt><dd className="cifra text-xl font-bold wrap-anywhere text-tinta">{pesos(totalFactura)}</dd></div>
           <div>
             <dt className={LABEL_CLS}>Suma de renglones{recepcion.costos_con_iva ? '' : ' con IVA'}</dt>
-            <dd className="text-tinta">{pesos(suma.conIva)}</dd>
+            <dd className="cifra text-xl font-bold wrap-anywhere text-tinta">{pesos(suma.conIva)}</dd>
           </div>
         </dl>
         {!recepcion.costos_con_iva && (
           <p className="text-xs text-steel-500">Los costos vienen sin IVA ({pesos(suma.valor)}); el IVA se estima con el de cada producto (19 % en los pendientes).</p>
         )}
-        <p className={`flex items-center gap-1.5 text-sm ${cuadra ? 'text-emerald-400' : 'text-brand-yellow'}`}>
+        <p className={`flex items-center gap-1.5 text-sm ${cuadra ? 'text-entra' : 'text-brand-yellow'}`}>
           {cuadra ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
           {cuadra ? 'La suma cuadra con el total' : `No cuadra: diferencia de ${pesos(Math.abs(suma.conIva - totalFactura))}. Revisa la transcripción.`}
         </p>
@@ -145,7 +145,7 @@ export function RecepcionCierre({ recepcion, renglones, totalFactura, estadoPago
               ))}
             </ul>
           ) : (
-            <p className="flex items-center gap-1.5 text-sm text-emerald-400"><CheckCircle2 className="h-4 w-4" />Todo contado y con precio aprobado</p>
+            <p className="flex items-center gap-1.5 text-sm text-entra"><CheckCircle2 className="h-4 w-4" />Todo contado y con precio aprobado</p>
           )}
           <div className="space-y-1">
             <Label htmlFor="recepcion-nota" className={LABEL_CLS}>
@@ -179,7 +179,7 @@ export function RecepcionCierre({ recepcion, renglones, totalFactura, estadoPago
 
       {recepcion.estado === 'cerrada' && (
         <div className="space-y-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 text-sm">
-          <p className="flex items-center gap-1.5 font-semibold text-emerald-400"><CheckCircle2 className="h-4 w-4" />Recepción cerrada</p>
+          <p className="flex items-center gap-1.5 font-semibold text-entra"><CheckCircle2 className="h-4 w-4" />Recepción cerrada</p>
           {recepcion.nota_cierre && <p className="whitespace-pre-line text-tinta"><span className="text-steel-300">Nota: </span>{recepcion.nota_cierre}</p>}
           {recepcion.nota_resolucion && <p className="whitespace-pre-line text-tinta"><span className="text-steel-300">Resolución: </span>{recepcion.nota_resolucion}</p>}
         </div>

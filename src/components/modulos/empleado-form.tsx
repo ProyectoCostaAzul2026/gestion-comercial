@@ -148,8 +148,8 @@ export function EmpleadoForm({ empleado }: EmpleadoFormProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {!esEdicion && (
-        <div className="space-y-2">
-          <Label htmlFor="email" className={labelCls}>Email *</Label>
+        <div className="space-y-2 rounded-2xl border border-linea bg-superficie-2 p-4">
+          <Label htmlFor="email" className="text-[15px] font-semibold text-tinta">Correo de acceso *</Label>
           <Input
             id="email"
             type="email"
@@ -158,8 +158,8 @@ export function EmpleadoForm({ empleado }: EmpleadoFormProps) {
             onChange={e => handleChange('email', e.target.value)}
             placeholder="correo@ejemplo.com"
           />
-          <p className="text-xs text-steel-500">
-            Se enviará una invitación a este correo para que el empleado establezca su contraseña.
+          <p className="text-sm text-suave">
+            Al crear la cuenta recibirás un enlace para compartir con el empleado. Allí podrá definir su contraseña.
           </p>
         </div>
       )}
@@ -203,16 +203,18 @@ export function EmpleadoForm({ empleado }: EmpleadoFormProps) {
         </div>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="email_emp" className={labelCls}>Email</Label>
-        <Input
-          id="email_emp"
-          type="email"
-          className={inputCls}
-          value={form.email ?? ''}
-          onChange={e => handleChange('email', e.target.value)}
-        />
-      </div>
+      {esEdicion && (
+        <div className="space-y-2">
+          <Label htmlFor="email_emp" className={labelCls}>Correo electrónico</Label>
+          <Input
+            id="email_emp"
+            type="email"
+            className={inputCls}
+            value={form.email ?? ''}
+            onChange={e => handleChange('email', e.target.value)}
+          />
+        </div>
+      )}
 
       <CampoImagen etiqueta="Foto" carpeta="empleados" forma="redonda" valor={foto} onCambio={setFoto}
         placeholderEnlace="https://ejemplo.com/foto.jpg" claseCampo={inputCls} claseEtiqueta={labelCls} />
@@ -231,7 +233,7 @@ export function EmpleadoForm({ empleado }: EmpleadoFormProps) {
 
       <div className="sticky bottom-[var(--abajo-nav,0px)] z-10 -mx-4 bg-gradient-to-t from-fondo via-fondo/95 to-transparent px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-5 md:-mx-6 md:px-6 lg:static lg:mx-0 lg:bg-none lg:p-0">
 <Button type="submit" disabled={saving} className="h-14 w-full rounded-xl bg-accion text-lg font-bold text-sobre-accion hover:bg-accion hover:brightness-105">
-        {saving ? 'Guardando…' : esEdicion ? 'Guardar cambios' : 'Enviar invitación'}
+        {saving ? 'Guardando…' : esEdicion ? 'Guardar cambios' : 'Crear cuenta y generar enlace'}
       </Button>
 </div>
 

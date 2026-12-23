@@ -73,26 +73,24 @@ export function RecepcionAdjuntos({ recepcionId, abierta, esAdmin, usuarioId, in
   const puedeQuitar = (a: AdjuntoRecepcion) => esAdmin || (abierta && a.por === usuarioId)
 
   return (
-    <section className="rounded-2xl border border-linea bg-superficie p-3" aria-label="Factura del proveedor">
+    <section className="rounded-xl border border-linea bg-superficie px-3 py-1" aria-label="Factura del proveedor">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold text-tinta">
-          Factura del proveedor{adjuntos.length > 0 ? ` (${adjuntos.length})` : ''}
+          Factura{adjuntos.length > 0 ? ` (${adjuntos.length})` : ''}
         </p>
         {puedeAgregar && (
           <>
             <input ref={entrada} type="file" accept="image/*,application/pdf" multiple className="hidden"
               onChange={e => alElegir(e.target.files)} aria-label="Elegir fotos o PDF de la factura" />
             <button type="button" disabled={!!subiendo} onClick={() => entrada.current?.click()}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-linea px-3 text-sm font-semibold text-tinta hover:border-linea-fuerte disabled:opacity-60">
+              className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-enlace hover:underline disabled:opacity-60">
               <Paperclip className="h-4 w-4" aria-hidden />{subiendo ?? 'Adjuntar foto o PDF'}
             </button>
           </>
         )}
       </div>
       {adjuntos.length === 0 ? (
-        <p className="mt-1 text-sm text-suave">
-          {puedeAgregar ? 'Toma una foto de cada página o sube el PDF para tenerla a mano al contar y al pagar.' : 'Sin archivos.'}
-        </p>
+        !puedeAgregar && <p className="pb-2 text-sm text-suave">Sin archivos.</p>
       ) : (
         <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {adjuntos.map(a => {
