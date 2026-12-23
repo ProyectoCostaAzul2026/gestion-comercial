@@ -2,8 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect, notFound } from 'next/navigation'
 import { ProductoForm } from '@/components/modulos/producto-form'
 import { BotonAtras } from '@/components/ui/boton-atras'
-import { traerTodo } from '@/lib/supabase/traer-todo'
-import type { Ubicacion } from '@/lib/mapa'
+import { leerUbicaciones } from '@/lib/mapa-servidor'
 
 export default async function EditarProductoPage({
   params,
@@ -51,17 +50,13 @@ producto_proveedores ( id, proveedor_id, precio_costo, referencia_proveedor, not
     supabase.from('proveedores').select('id, nombre').eq('activo', true).order('nombre'),
     supabase.from('unidades_medida').select('nombre').eq('activo', true).order('orden'),
     supabase.from('precios_cantidad').select('cantidad_minima, precio_unitario').eq('producto_id', id).order('cantidad_minima'),
-    traerTodo((desde, hasta) => supabase.from('ubicaciones').select('*').eq('activo', true).order('id').range(desde, hasta)),
+    leerUbicaciones(supabase),
     supabase.from('mapa_plantas').select('id, nombre').order('nivel'),
     supabase.from('producto_ubicaciones').select('ubicacion_id, estado').eq('producto_id', id),
   ])
   const mapa = !mapaUbicaciones.error && !mapaPlantas.error && !asignadas.error && (mapaPlantas.data ?? []).length > 0
     ? {
-        ubicaciones: (mapaUbicaciones.data ?? []).map(u => ({
-          ...u, tipo: u.tipo as Ubicacion['tipo'], area: u.area as Ubicacion['area'], x: u.x == null ? null : Number(u.x), y: u.y == null ? null : Number(u.y),
-          z: Number(u.z), ancho: u.ancho == null ? null : Number(u.ancho), fondo: u.fondo == null ? null : Number(u.fondo),
-          alto: u.alto == null ? null : Number(u.alto), rotacion: Number(u.rotacion),
-        })),
+        ubicaciones: mapaUbicaciones.data,
         plantas: mapaPlantas.data ?? [],
         asignadas: asignadas.data ?? [],
       }

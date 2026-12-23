@@ -180,10 +180,13 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
       {
         pasos: [
           'En el menú, "Mapa del local" muestra la ferretería en 3D (se gira con un dedo y se acerca con dos) o "Por plantas", desde arriba, piso por piso.',
-          'Busca un producto o una ubicación arriba del panel. Al elegir un producto se resaltan en amarillo el mueble y el entrepaño donde está, y una línea verde marca el camino desde la entrada (si está en el piso 2, sube por la escalera).',
-          'Toca un mueble para ver qué productos tiene. Sus niveles salen como botones para ver cada entrepaño.',
+          'Busca un producto o una ubicación arriba del panel. Al elegir un producto se resaltan en amarillo el mueble y el entrepaño donde está, y una línea verde marca el recorrido desde el centro del almacén (si está en el piso 2, sube por la escalera).',
+          'Para salir de otro lugar, toca "Cambiar" en "Desde" y elige la ubicación; el recorrido se marca desde ahí. También puedes tocar un mueble y usar "Salir desde aquí a buscar algo".',
+          '"Ver de frente" te para delante del mueble y muestra la casilla exacta. En los códigos, N1 es el entrepaño de abajo y C1 la primera casilla de la izquierda.',
+          'Toca un mueble para ver qué productos tiene y su dibujo de frente; toca una casilla para ver solo lo de ella. Con "Organizar" confirmas, mueves o quitas varios productos a la vez, y con "Agregar un producto aquí" sumas los que falten.',
+          'El administrador puede editar el mueble con el lápiz (nombre, medidas, posición y si los recorridos salen de ahí) y subir fotos de los muebles.',
           'En el detalle de un producto, "¿Dónde está?" lista sus ubicaciones y abre el mapa. En una venta, cada producto tiene "¿Dónde está?" y el mapa se abre en una ventana sin salir de la venta.',
-          'La ubicación se elige en Editar o Revisar producto, con "Agregar ubicación": se busca por código (por ejemplo ALM-A-E03-N2) o se entra por zona, mueble y nivel. Un producto puede estar en el almacén y en la bodega.',
+          'La ubicación se elige en Editar o Revisar producto, con "Agregar ubicación": se busca por código (por ejemplo ALM-A-E03-N2-C1) o se entra por zona, mueble, nivel y casilla. Un producto puede estar en el almacén y en la bodega.',
           'Las ubicaciones marcadas "Por confirmar" se pusieron por lo que se vio en el video o por inferencia. Al terminar la revisión del producto quedan confirmadas.',
         ],
       },

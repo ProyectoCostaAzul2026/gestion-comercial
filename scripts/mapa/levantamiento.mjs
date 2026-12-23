@@ -1,17 +1,31 @@
-// Conversión del levantamiento del local (mapa.json, formato de las instrucciones a Cowork) a filas del mapa: plantas,
-// estructura y ubicaciones, con los entrepaños (N1 abajo) y los cajones (F1C1 arriba a la izquierda) generados, y la
-// validación (códigos, padres, tipos, límites y cruces). La usan levantamiento-a-sql.mjs y el servidor de demostración.
+// Conversión del levantamiento del local (mapa.json) a filas del mapa: plantas, estructura y ubicaciones, con los niveles
+// y las casillas generados a partir del «armazón» de cada mueble, y la validación (códigos, padres, tipos, límites y
+// cruces). La usan levantamiento-a-sql.mjs y el servidor de demostración.
+//
+// Convenciones: N1 es el nivel de abajo; C1, la primera casilla de la izquierda parado de frente al mueble. El frente dice
+// hacia dónde mira: fachada (a la calle), fondo, derecha (x mayor) o izquierda.
 
 const CODIGO = /^[A-Z0-9]{1,4}(-[A-Z0-9]{1,4}){0,4}$/
 const TIPOS_ESTRUCTURA = ['muro', 'puerta', 'escalera', 'columna', 'ventana', 'baranda']
 const TIPOS_UBICACION = ['zona', 'estante', 'gondola', 'vitrina', 'mostrador', 'rack', 'cajonera', 'exhibidor', 'pared', 'piso', 'canasta']
-export const MUEBLES = TIPOS_UBICACION.filter(t => t !== 'zona' && t !== 'piso')
+const FRENTES = ['fachada', 'fondo', 'izquierda', 'derecha']
+const CUERPOS = ['abierto', 'cerrado', 'vitrina', 'cajonera', 'gondola', 'mesa', 'panel', 'repisa', 'tubos', 'carretes', 'canasta', 'colgado', 'piso']
+const FORMAS = ['entrepano', 'casillas', 'gavetas', 'bandeja', 'cajones', 'vidrio', 'ganchos', 'tubos', 'carretes', 'canasta']
+export const MUEBLES = TIPOS_UBICACION.filter(t => t !== 'zona')
 const GIRO = { fondo: 0, fachada: 180, izquierda: 90, derecha: 270 } // hacia dónde sube la escalera
+const CADA_UNA = { gavetas: 'Gaveta', cajones: 'Cajón' }
+
+/** Nombre corto (máximo 60): sin lo que va entre paréntesis y, si aún no cabe, cortado en una palabra */
+function recortar(nombre) {
+  if (nombre == null || nombre.length <= 60) return nombre ?? null
+  const corto = nombre.replace(/\s*\([^)]*\)/g, '').trim()
+  return corto.length <= 60 ? corto : corto.slice(0, 60).replace(/\s+\S*$/, '')
+}
 
 export function convertirLevantamiento(mapa) {
   const errores = [], avisos = []
-  const num = (v, que) => { const n = Number(v); if (!Number.isFinite(n)) errores.push(`${que}: no es un número (${v})`); return Math.round(n * 100) / 100 }
-  const q = v => (v == null ? 'null' : `'${String(v).replace(/'/g, "''")}'`)
+  const r2 = n => Math.round(n * 100) / 100
+  const num = (v, que) => { const n = Number(v); if (!Number.isFinite(n)) errores.push(`${que}: no es un número (${v})`); return r2(n) }
 
   // Plantas
   const plantas = new Map()
@@ -44,14 +58,17 @@ export function convertirLevantamiento(mapa) {
       if (rotacion === 90 || rotacion === 270) {
         const cx = x + ancho / 2, cy = y + fondo / 2;
         [ancho, fondo] = [fondo, ancho]
-        x = Math.round((cx - ancho / 2) * 100) / 100
-        y = Math.round((cy - fondo / 2) * 100) / 100
+        x = r2(cx - ancho / 2)
+        y = r2(cy - fondo / 2)
       }
     }
-    estructura.push({ ...e, x, y, ancho, fondo, rotacion, alto: num(e.alto ?? (e.tipo === 'muro' ? 3 : 0.1), que) })
+    estructura.push({
+      planta_id: e.planta_id, tipo: e.tipo, nombre: recortar(e.nombre), x, y, ancho, fondo, rotacion,
+      alto: num(e.alto ?? (e.tipo === 'muro' ? 3 : 0.1), que), destino_planta_id: e.destino_planta_id ?? null,
+    })
   }
 
-  // Ubicaciones (más los entrepaños y cajones que se generan)
+  // Ubicaciones y, de cada mueble, sus niveles y casillas
   const porCodigo = new Map()
   const lista = []
   const poner = u => {
@@ -64,28 +81,29 @@ export function convertirLevantamiento(mapa) {
     const que = `ubicación ${u.codigo}`
     if (!TIPOS_UBICACION.includes(u.tipo)) errores.push(`${que}: tipo ${u.tipo}`)
     if (!['almacen', 'bodega'].includes(u.area)) errores.push(`${que}: área ${u.area}`)
-    const v = { ...u, x: num(u.x, que), y: num(u.y, que), ancho: num(u.ancho, que), fondo: num(u.fondo, que), alto: num(u.alto ?? 0, que), z: 0 }
+    if ((u.nombre ?? '').length > 60) avisos.push(`${que}: el nombre pasa de 60 letras y se recorta`)
+    const cuerpo = u.armazon?.cuerpo ?? null
+    if (u.tipo !== 'zona' && !FRENTES.includes(u.frente)) errores.push(`${que}: le falta el frente (${FRENTES.join(', ')})`)
+    if (cuerpo && !CUERPOS.includes(cuerpo)) errores.push(`${que}: cuerpo ${cuerpo}`)
+    const v = {
+      codigo: u.codigo, nombre: recortar(u.nombre), tipo: u.tipo, area: u.area, planta_id: u.planta_id, padre: u.padre ?? null,
+      x: num(u.x, que), y: num(u.y, que), ancho: num(u.ancho, que), fondo: num(u.fondo, que), alto: num(u.alto ?? 0, que), z: 0,
+      frente: u.tipo === 'zona' ? null : u.frente, cuerpo, color: u.armazon?.color ?? null, descripcion: u.descripcion ?? null,
+    }
     dentro(u.planta_id, v.x, v.y, v.ancho, v.fondo, que)
     poner(v)
-    if (MUEBLES.includes(u.tipo) && u.niveles) {
-      const n = Number(u.niveles)
-      const alturas = u.alturas_niveles?.length === n ? u.alturas_niveles.map(Number) : Array.from({ length: n }, (_, k) => Math.round((0.1 + k * Math.max(v.alto - 0.4, 0.3) / Math.max(n - 1, 1)) * 100) / 100)
-      alturas.forEach((z, k) => poner({
-        codigo: `${u.codigo}-N${k + 1}`, nombre: `Nivel ${k + 1}`, tipo: 'nivel', area: u.area, planta_id: u.planta_id, padre: u.codigo,
-        z, alto: Math.round(((alturas[k + 1] ?? v.alto) - z) * 100) / 100, orden: k + 1, generado: true,
-      }))
-    }
-    if (u.tipo === 'cajonera' && u.filas && u.columnas) {
-      const filas = Number(u.filas), columnas = Number(u.columnas)
-      const aLoLargo = v.ancho >= v.fondo
-      for (let f = 1; f <= filas; f++) for (let c = 1; c <= columnas; c++) {
-        const paso = (aLoLargo ? v.ancho : v.fondo) / columnas
-        poner({
-          codigo: `${u.codigo}-F${f}C${c}`, nombre: `Cajón fila ${f}, columna ${c}`, tipo: 'cajon', area: u.area, planta_id: u.planta_id, padre: u.codigo,
-          x: Math.round((aLoLargo ? v.x + (c - 1) * paso : v.x) * 100) / 100, y: Math.round((aLoLargo ? v.y : v.y + (c - 1) * paso) * 100) / 100,
-          ancho: Math.round((aLoLargo ? paso : v.ancho) * 100) / 100, fondo: Math.round((aLoLargo ? v.fondo : paso) * 100) / 100,
-          z: Math.round((v.alto - (f * v.alto) / filas) * 100) / 100, alto: Math.round((v.alto / filas) * 100) / 100, orden: (f - 1) * columnas + c, generado: true,
-        })
+    const comun = { area: u.area, planta_id: u.planta_id, generado: true }
+    let anterior = -1
+    for (const n of u.armazon?.niveles ?? []) {
+      const codigo = `${u.codigo}-N${n.nivel}`, columnas = Number(n.casillas ?? 1)
+      if (!FORMAS.includes(n.tipo)) errores.push(`${codigo}: tipo ${n.tipo}`)
+      if (!(columnas >= 1 && columnas <= 40)) errores.push(`${codigo}: ${n.casillas} casillas`)
+      if (Number(n.base) <= anterior) errores.push(`${codigo}: no está por encima del anterior`)
+      if (Number(n.base) + Number(n.alto) > v.alto + 0.06) avisos.push(`${codigo}: pasa del alto del mueble`)
+      anterior = Number(n.base)
+      poner({ ...comun, codigo, nombre: `Nivel ${n.nivel}`, tipo: 'nivel', padre: u.codigo, z: num(n.base, codigo), alto: num(n.alto, codigo), forma: n.tipo, columnas, orden: Number(n.nivel) })
+      if (columnas > 1) for (let c = 1; c <= columnas; c++) {
+        poner({ ...comun, codigo: `${codigo}-C${c}`, nombre: `${CADA_UNA[n.tipo] ?? 'Casilla'} ${c}`, tipo: 'casilla', padre: codigo, orden: c })
       }
     }
   }
@@ -95,13 +113,16 @@ export function convertirLevantamiento(mapa) {
     if (padre && padre.planta_id !== u.planta_id) errores.push(`${u.codigo}: está en otra planta que su padre`)
   }
 
-  // Muebles que se cruzan (aviso, no error: puede ser un mueble pegado a otro)
+  if (mapa.partida && !porCodigo.has(mapa.partida)) errores.push(`La partida ${mapa.partida} no existe`)
+
+  // Muebles que se cruzan (aviso, no error: puede ser un panel encima de otro mueble)
   const muebles = lista.filter(u => MUEBLES.includes(u.tipo))
+  const desde = u => Math.min(...lista.filter(x => x.padre === u.codigo).map(x => x.z), u.alto)
   for (let i = 0; i < muebles.length; i++) for (let j = i + 1; j < muebles.length; j++) {
     const a = muebles[i], b = muebles[j]
     if (a.planta_id !== b.planta_id) continue
     const cruce = Math.min(a.x + a.ancho, b.x + b.ancho) - Math.max(a.x, b.x) > 0.05 && Math.min(a.y + a.fondo, b.y + b.fondo) - Math.max(a.y, b.y) > 0.05
-    if (cruce) avisos.push(`Se cruzan ${a.codigo} y ${b.codigo}`)
+    if (cruce && Math.min(a.alto, b.alto) - Math.max(desde(a), desde(b)) > 0.05) avisos.push(`Se cruzan ${a.codigo} y ${b.codigo}`)
   }
-  return { plantas: [...plantas.values()], estructura, ubicaciones: lista, porCodigo, errores, avisos }
+  return { plantas: [...plantas.values()], estructura, ubicaciones: lista, partida: mapa.partida ?? null, porCodigo, errores, avisos }
 }

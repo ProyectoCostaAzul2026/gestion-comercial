@@ -1,22 +1,26 @@
 'use client'
 
 // Mapa del local: visor 3D o por plantas, buscador de productos y ubicaciones, y un panel con lo que hay en cada mueble,
-// dónde está un producto y el camino desde la entrada. El estado va en la dirección (?producto=&u=&planta=&vista=).
+// dónde está un producto y el camino hasta él, desde el almacén o desde la ubicación que se elija. El estado va en la
+// dirección (?producto=&u=&desde=&planta=&vista=).
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Box, Footprints, Layers, MapPin, Pencil, Search, X } from 'lucide-react'
+import { Box, Flag, Layers, MapPin, Pencil, Search, X } from 'lucide-react'
 import { MapaVisor } from './mapa-visor'
 import type { VistaMapa } from './mapa-3d'
 import { createClient } from '@/lib/supabase/client'
-import { toast } from '@/lib/avisos'
 import { MiniaturaProducto } from '@/components/ui/producto-miniatura'
 import {
-  NOMBRE_AREA, NOMBRE_TIPO, buscarUbicaciones, caminoHasta, esMueble, hijosPorPadre, indexar, largoCamino, rutaUbicacion,
+  NOMBRE_AREA, NOMBRE_TIPO, buscarUbicaciones, esMueble, hijosPorPadre, indexar, lugarCorto, muebleDe, rutaUbicacion,
   type Ubicacion,
 } from '@/lib/mapa'
 import type { DatosMapa } from '@/lib/mapa-servidor'
+import { FrenteMueble, mueblesDe } from './frente-mueble'
+import { Recorrido, useRecorrido } from './recorrido-mapa'
+import { ProductosUbicacion } from './productos-ubicacion'
+import { EditarUbicacion, FotoMueble, SubirFotosMapa } from './editar-ubicacion'
 
 export interface ProductoMapa {
   id: string
@@ -26,8 +30,6 @@ export interface ProductoMapa {
   imagen_url: string | null
   ubicaciones: { ubicacion_id: string; estado: string }[]
 }
-
-type ProductoEnUbicacion = { ubicacion_id: string; estado: string; producto: Omit<ProductoMapa, 'ubicaciones'> & { codigo: string | null } }
 
 const CHIP = (activo: boolean) =>
   `h-9 shrink-0 rounded-full px-3.5 text-sm font-semibold transition-colors ${activo ? 'bg-tinta text-fondo' : 'bg-superficie text-suave hover:text-tinta'}`
@@ -45,7 +47,9 @@ export function MapaLocal({ datos, esAdmin, productoInicial }: { datos: DatosMap
   const planta = params.get('planta') ?? 'todas'
   const seleccion = porCodigo.get(params.get('u') ?? '') ?? null
   const [producto, setProducto] = useState<ProductoMapa | null>(productoInicial)
-  const [conCamino, setConCamino] = useState(true)
+  const origen = porCodigo.get(params.get('desde') ?? '') ?? null
+  const [deFrente, setDeFrente] = useState(false)
+  const [editando, setEditando] = useState(false)
 
   const cambiar = (cambios: Record<string, string | null>) => {
     const nuevos = new URLSearchParams(params.toString())
@@ -55,7 +59,9 @@ export function MapaLocal({ datos, esAdmin, productoInicial }: { datos: DatosMap
     }
     router.replace(`${ruta}${nuevos.size ? `?${nuevos}` : ''}`, { scroll: false })
   }
+  const refrescar = useCallback(() => router.refresh(), [router])
   const elegirUbicacion = (u: Ubicacion | null) => {
+    setEditando(false)
     setProducto(null)
     const cambios: Record<string, string | null> = { u: u?.codigo ?? null, producto: null }
     // Si la ubicación está en otro piso que el que se ve, se cambia de piso
@@ -75,15 +81,7 @@ export function MapaLocal({ datos, esAdmin, productoInicial }: { datos: DatosMap
     () => (producto ? producto.ubicaciones.map(x => x.ubicacion_id).filter(id => porId.has(id)) : seleccion ? [seleccion.id] : []),
     [producto, seleccion, porId],
   )
-  // Camino a la primera (el almacén va primero)
-  const destino = useMemo(() => {
-    const lista = resaltadas.map(id => porId.get(id)).filter((u): u is Ubicacion => !!u && u.tipo !== 'zona')
-    return lista.sort((a, b) => a.area.localeCompare(b.area))[0] ?? null
-  }, [resaltadas, porId])
-  const camino = useMemo(
-    () => (conCamino && destino ? caminoHasta(destino, plantas, estructura, ubicaciones, porId) : null),
-    [conCamino, destino, plantas, estructura, ubicaciones, porId],
-  )
+  const { destino, camino } = useRecorrido(datos, porId, resaltadas, origen)
 
   // Productos por ubicación sumando lo que cuelga de ella (para las zonas y los muebles)
   const totales = useMemo(() => {
@@ -122,41 +120,6 @@ export function MapaLocal({ datos, esAdmin, productoInicial }: { datos: DatosMap
     return () => { vigente = false; clearTimeout(espera) }
   }, [textoBusqueda])
 
-  // Lo que hay en la ubicación elegida y en lo que cuelga de ella
-  const [cargados, setCargados] = useState<{ id: string; lista: ProductoEnUbicacion[] } | null>(null)
-  const enUbicacion = seleccion && cargados?.id === seleccion.id ? cargados.lista : null
-  useEffect(() => {
-    if (!seleccion) return
-    const ids: string[] = []
-    const juntar = (u: Ubicacion) => { ids.push(u.id); for (const h of hijos.get(u.id) ?? []) juntar(h) }
-    juntar(seleccion)
-    let vigente = true
-    createClient()
-      .from('producto_ubicaciones')
-      .select('ubicacion_id, estado, producto:productos(id, nombre, codigo, unidad_medida, marca, imagen_url)')
-      .in('ubicacion_id', ids.slice(0, 300))
-      .limit(200)
-      .then(({ data, error }) => {
-        if (!vigente) return
-        if (error) toast.error('No se pudieron cargar los productos', { description: error.message })
-        setCargados({ id: seleccion.id, lista: ((data ?? []) as unknown as ProductoEnUbicacion[]).filter(x => x.producto) })
-      })
-    return () => { vigente = false }
-  }, [seleccion, hijos])
-
-  // Nombre de la ubicación (administrador)
-  const [editando, setEditando] = useState<string | null>(null)
-  const guardarNombre = async () => {
-    if (!seleccion || editando === null) return
-    const nombre = editando.trim()
-    if (nombre.length < 1 || nombre.length > 60) { toast.error('El nombre debe tener entre 1 y 60 letras'); return }
-    const { error } = await createClient().from('ubicaciones').update({ nombre }).eq('id', seleccion.id)
-    if (error) { toast.error('No se pudo cambiar el nombre', { description: error.message }); return }
-    toast.success('Nombre guardado', { description: 'Los productos de esta ubicación ya muestran el nombre nuevo.' })
-    setEditando(null)
-    router.refresh()
-  }
-
   if (datos.error || plantas.length === 0) {
     return (
       <p className="rounded-2xl bg-superficie p-6 text-[15px] text-suave">
@@ -167,9 +130,10 @@ export function MapaLocal({ datos, esAdmin, productoInicial }: { datos: DatosMap
     )
   }
 
+  const contarMuebles = (z: Ubicacion): number => (hijos.get(z.id) ?? []).reduce((n, h) => n + (esMueble(h) ? 1 : h.tipo === 'zona' ? contarMuebles(h) : 0), 0)
   const plantaNombre = (id: string) => plantas.find(p => p.id === id)?.nombre ?? id
-  const largo = camino ? camino.reduce((s, t) => s + largoCamino(t.puntos), 0) : 0
-  const cambiaDePiso = camino && camino.length > 1
+  const muebles = mueblesDe(destino ? [destino.id] : [], porId)
+  const elegirOrigen = (u: Ubicacion | null) => cambiar({ desde: u?.codigo ?? null })
 
   return (
     <div className="space-y-3 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-4 lg:space-y-0">
@@ -201,12 +165,19 @@ export function MapaLocal({ datos, esAdmin, productoInicial }: { datos: DatosMap
             planta={planta}
             resaltadas={resaltadas}
             camino={camino}
+            deFrente={deFrente}
             onSeleccionar={id => elegirUbicacion(id ? porId.get(id) ?? null : null)}
           />
-          <p className="pointer-events-none absolute bottom-2 left-3 text-xs text-suave">
-            {vista === '3d' ? 'Gira con un dedo, acerca con dos. Toca un mueble para ver qué tiene.' : 'Mueve con un dedo, acerca con dos. Toca un mueble para ver qué tiene.'}
-          </p>
+          {destino && vista === '3d' && (
+            <button type="button" onClick={() => setDeFrente(v => !v)} aria-pressed={deFrente}
+              className="absolute top-3 right-3 min-h-10 rounded-full bg-accion px-4 text-sm font-semibold text-sobre-accion">
+              {deFrente ? 'Ver el recorrido' : 'Ver de frente'}
+            </button>
+          )}
         </div>
+        <p className="px-1 text-xs text-suave">
+          {vista === '3d' ? 'Gira con un dedo, acerca con dos. Toca un mueble para ver qué tiene.' : 'Mueve con un dedo, acerca con dos. Toca un mueble para ver qué tiene.'}
+        </p>
       </div>
 
       <div className="space-y-3">
@@ -285,12 +256,8 @@ export function MapaLocal({ datos, esAdmin, productoInicial }: { datos: DatosMap
                 })}
               </ul>
             )}
-            {destino && (
-              <button type="button" onClick={() => setConCamino(v => !v)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-superficie-2 text-[15px] font-semibold text-tinta">
-                <Footprints className="size-4" aria-hidden />
-                {conCamino ? `Camino desde la entrada: unos ${Math.max(1, Math.round(largo))} m${cambiaDePiso ? ', subiendo la escalera' : ''}` : 'Ver el camino desde la entrada'}
-              </button>
-            )}
+            {destino && <Recorrido mapa={datos} porId={porId} destino={destino} camino={camino} origen={origen} onOrigen={elegirOrigen} />}
+            {muebles.map(m => <FrenteMueble key={m.id} mueble={m} hijos={hijos} resaltadas={resaltadas} onElegir={elegirUbicacion} />)}
           </section>
         )}
 
@@ -299,29 +266,24 @@ export function MapaLocal({ datos, esAdmin, productoInicial }: { datos: DatosMap
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-enlace">{NOMBRE_TIPO[seleccion.tipo]} · {seleccion.codigo}</p>
-                {editando === null ? (
-                  <h2 className="text-lg font-bold leading-tight text-tinta wrap-anywhere">{rutaUbicacion(seleccion, porId)}</h2>
-                ) : (
-                  <div className="mt-1 flex gap-2">
-                    <input value={editando} onChange={e => setEditando(e.target.value)} aria-label="Nombre de la ubicación" maxLength={60}
-                      className="h-10 min-w-0 flex-1 rounded-lg border border-linea bg-superficie-2 px-3 text-[16px] text-tinta" />
-                    <button type="button" onClick={guardarNombre} className="h-10 rounded-lg bg-accion px-3 text-sm font-semibold text-sobre-accion">Guardar</button>
-                  </div>
-                )}
+                <h2 className="text-lg font-bold leading-tight text-tinta wrap-anywhere">{lugarCorto(seleccion, porId)}</h2>
                 <p className="text-sm text-suave">{plantaNombre(seleccion.planta_id)} · {NOMBRE_AREA[seleccion.area]}</p>
               </div>
               <div className="flex shrink-0 gap-1">
-                {esAdmin && editando === null && (
-                  <button type="button" onClick={() => setEditando(seleccion.nombre)} aria-label="Cambiar el nombre" className="grid size-9 place-items-center rounded-full text-suave hover:bg-superficie-2"><Pencil className="size-4" /></button>
+                {esAdmin && seleccion.tipo !== 'nivel' && seleccion.tipo !== 'casilla' && (
+                  <button type="button" onClick={() => setEditando(true)} aria-label="Editar la ubicación" className="grid size-9 place-items-center rounded-full text-suave hover:bg-superficie-2"><Pencil className="size-4" /></button>
                 )}
                 <button type="button" onClick={() => elegirUbicacion(null)} aria-label="Cerrar" className="grid size-9 place-items-center rounded-full text-suave hover:bg-superficie-2"><X className="size-4" /></button>
               </div>
             </div>
             {seleccion.descripcion && <p className="text-[15px] text-suave">{seleccion.descripcion}</p>}
-            {(hijos.get(seleccion.id) ?? []).length > 0 && (
+            {destino && <Recorrido mapa={datos} porId={porId} destino={destino} camino={camino} origen={origen} onOrigen={elegirOrigen} />}
+            {muebles.map(m => <FrenteMueble key={m.id} mueble={m} hijos={hijos} resaltadas={resaltadas} cuantos={id => totales.get(id)?.total ?? 0} onElegir={elegirUbicacion} />)}
+            {muebleDe(seleccion, porId) && <FotoMueble key={muebleDe(seleccion, porId)!.id} mueble={muebleDe(seleccion, porId)!} />}
+            {seleccion.tipo === 'zona' && (hijos.get(seleccion.id) ?? []).length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {(hijos.get(seleccion.id) ?? []).map(h => (
-                  <button key={h.id} type="button" onClick={() => elegirUbicacion(h)} className="h-9 rounded-full bg-superficie-2 px-3 text-sm font-semibold text-tinta">
+                  <button key={h.id} type="button" onClick={() => elegirUbicacion(h)} className="min-h-9 rounded-2xl bg-superficie-2 px-3 py-1.5 text-left text-sm font-semibold text-tinta">
                     {h.nombre} <span className="text-suave">({totales.get(h.id)?.total ?? 0})</span>
                   </button>
                 ))}
@@ -332,51 +294,43 @@ export function MapaLocal({ datos, esAdmin, productoInicial }: { datos: DatosMap
                 Subir a {porId.get(seleccion.padre_id)!.nombre}
               </button>
             )}
-            <div>
-              <h3 className="text-[15px] font-bold text-tinta">Productos aquí {enUbicacion ? `(${enUbicacion.length})` : ''}</h3>
-              {enUbicacion === null ? (
-                <p className="py-2 text-sm text-suave">Cargando…</p>
-              ) : enUbicacion.length === 0 ? (
-                <p className="py-2 text-sm text-suave">Todavía no hay productos asignados aquí.</p>
-              ) : (
-                <ul className="max-h-[45vh] divide-y divide-linea overflow-y-auto">
-                  {enUbicacion.map(x => (
-                    <li key={`${x.producto.id}-${x.ubicacion_id}`}>
-                      <Link href={`/dashboard/inventario/${x.producto.id}`} className="flex items-center gap-3 py-2">
-                        <MiniaturaProducto url={x.producto.imagen_url} nombre={x.producto.nombre} tam="sm" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[15px] font-semibold text-tinta">{x.producto.nombre}</span>
-                          <span className="block truncate text-sm text-suave">
-                            {[x.producto.unidad_medida, x.producto.marca].filter(Boolean).join(', ')}
-                            {x.ubicacion_id !== seleccion.id && porId.get(x.ubicacion_id) ? ` · ${porId.get(x.ubicacion_id)!.nombre}` : ''}
-                          </span>
-                        </span>
-                        {x.estado === 'por_confirmar' && <span className="shrink-0 rounded-full bg-[color-mix(in_oklab,var(--aviso)_14%,transparent)] px-2 py-0.5 text-xs font-semibold text-aviso">Por confirmar</span>}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+            {seleccion.id !== origen?.id && seleccion.tipo !== 'zona' && (
+              <button type="button" onClick={() => { elegirOrigen(muebleDe(seleccion, porId) ?? seleccion) }}
+                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-superficie-2 text-[15px] font-semibold text-tinta">
+                <Flag className="size-4" aria-hidden />Salir desde aquí a buscar algo
+              </button>
+            )}
+            {esAdmin && esMueble(seleccion) && <SubirFotosMapa mueble={seleccion} ubicaciones={ubicaciones} onGuardado={() => router.refresh()} />}
+            {!(hijos.get(seleccion.id) ?? []).some(h => h.tipo === 'zona') && (
+              <ProductosUbicacion key={seleccion.id} ubicacion={seleccion} porId={porId} ubicaciones={ubicaciones} plantas={plantas} onCambio={refrescar} />
+            )}
+            {editando && <EditarUbicacion key={`${seleccion.id}-editar`} ubicacion={seleccion} abierto={editando} alCambiar={setEditando} onGuardado={() => router.refresh()} />}
           </section>
         )}
 
         {!producto && !seleccion && (
           <section className="space-y-3">
+            {origen && (
+              <div className="flex items-center gap-2 rounded-2xl bg-superficie p-3 text-[15px]">
+                <Flag className="size-4 shrink-0 text-entra" aria-hidden />
+                <p className="min-w-0 flex-1 text-tinta">Sales desde <span className="font-semibold">{lugarCorto(origen, porId)}</span>. Busca a dónde vas.</p>
+                <button type="button" onClick={() => elegirOrigen(null)} aria-label="Quitar el punto de salida" className="grid size-9 shrink-0 place-items-center rounded-full text-suave hover:bg-superficie-2"><X className="size-4" /></button>
+              </div>
+            )}
             {plantas.map(p => (
               <div key={p.id} className="overflow-hidden rounded-2xl bg-superficie">
                 <h2 className="border-b border-linea px-4 py-3 text-[15px] font-bold text-tinta">{p.nombre}</h2>
                 <ul className="divide-y divide-linea">
                   {(hijos.get(null) ?? []).filter(z => z.planta_id === p.id).map(z => {
                     const t = totales.get(z.id) ?? { total: 0, porConfirmar: 0 }
-                    const muebles = (hijos.get(z.id) ?? []).filter(esMueble).length
+                    const nMuebles = contarMuebles(z)
                     return (
                       <li key={z.id}>
                         <button type="button" onClick={() => elegirUbicacion(z)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-superficie-2">
                           <span className={`size-3 shrink-0 rounded-full ${z.area === 'almacen' ? 'bg-[#2f7fd0]' : 'bg-[#d98a2b]'}`} aria-hidden />
                           <span className="min-w-0 flex-1">
                             <span className="block text-[15px] font-semibold text-tinta">{z.nombre}</span>
-                            <span className="block text-sm text-suave">{z.codigo} · {muebles} mueble{muebles === 1 ? '' : 's'} · {t.total} producto{t.total === 1 ? '' : 's'}{t.porConfirmar ? ` (${t.porConfirmar} por confirmar)` : ''}</span>
+                            <span className="block text-sm text-suave">{z.codigo} · {nMuebles} mueble{nMuebles === 1 ? '' : 's'} · {t.total} producto{t.total === 1 ? '' : 's'}{t.porConfirmar ? ` (${t.porConfirmar} por confirmar)` : ''}</span>
                           </span>
                         </button>
                       </li>
@@ -385,6 +339,7 @@ export function MapaLocal({ datos, esAdmin, productoInicial }: { datos: DatosMap
                 </ul>
               </div>
             ))}
+            {esAdmin && <SubirFotosMapa ubicaciones={ubicaciones} onGuardado={refrescar} />}
           </section>
         )}
       </div>

@@ -6,7 +6,14 @@
 export type AreaUbicacion = 'almacen' | 'bodega'
 export type TipoUbicacion =
   | 'zona' | 'estante' | 'gondola' | 'vitrina' | 'mostrador' | 'rack' | 'cajonera' | 'exhibidor'
-  | 'pared' | 'piso' | 'nivel' | 'cajon' | 'canasta'
+  | 'pared' | 'piso' | 'canasta' | 'nivel' | 'casilla'
+/** Hacia dónde mira el mueble: fachada (a la calle), fondo, derecha (hacia x mayor) o izquierda */
+export type Frente = 'fachada' | 'fondo' | 'izquierda' | 'derecha'
+export type Cuerpo =
+  | 'abierto' | 'cerrado' | 'vitrina' | 'cajonera' | 'gondola' | 'mesa' | 'panel' | 'repisa' | 'tubos' | 'carretes'
+  | 'canasta' | 'colgado' | 'piso'
+export type FormaNivel =
+  | 'entrepano' | 'casillas' | 'gavetas' | 'bandeja' | 'cajones' | 'vidrio' | 'ganchos' | 'tubos' | 'carretes' | 'canasta'
 export type TipoEstructura = 'muro' | 'puerta' | 'escalera' | 'columna' | 'ventana' | 'baranda'
 
 export interface Planta {
@@ -59,8 +66,19 @@ export interface Ubicacion {
   fondo: number | null
   alto: number | null
   rotacion: number
+  /** Nivel: su número; casilla: su columna, de izquierda a derecha visto de frente */
   orden: number
+  /** Mueble: hacia dónde mira, cómo está armado y su color */
+  frente: Frente | null
+  cuerpo: Cuerpo | null
+  color: string | null
+  /** Nivel: qué hay sobre el entrepaño y en cuántas casillas se divide */
+  forma: FormaNivel | null
+  columnas: number
   descripcion: string | null
+  foto: string | null
+  /** De aquí sale el recorrido cuando no se elige otro punto (uno solo en todo el mapa) */
+  es_partida: boolean
   activo: boolean
 }
 
@@ -78,13 +96,11 @@ export const NOMBRE_AREA: Record<AreaUbicacion, string> = { almacen: 'Almacén',
 
 export const NOMBRE_TIPO: Record<TipoUbicacion, string> = {
   zona: 'Zona', estante: 'Estante', gondola: 'Góndola', vitrina: 'Vitrina', mostrador: 'Mostrador', rack: 'Rack',
-  cajonera: 'Cajonera', exhibidor: 'Exhibidor', pared: 'Pared', piso: 'Piso', nivel: 'Nivel', cajon: 'Cajón', canasta: 'Canasta',
+  cajonera: 'Cajonera', exhibidor: 'Exhibidor', pared: 'Panel', piso: 'Piso', nivel: 'Nivel', casilla: 'Casilla', canasta: 'Canasta',
 }
 
-/** Muebles: lo que ocupa espacio en el piso (no las zonas, que son áreas, ni los niveles o cajones, que van dentro) */
-export const TIPOS_MUEBLE: TipoUbicacion[] = ['estante', 'gondola', 'vitrina', 'mostrador', 'rack', 'cajonera', 'exhibidor', 'pared', 'canasta']
-
-export const esMueble = (u: Pick<Ubicacion, 'tipo'>) => TIPOS_MUEBLE.includes(u.tipo)
+/** Lo que guarda mercancía: muebles, paneles y arrumes en el piso (no las zonas, ni los niveles o casillas, que van dentro) */
+export const esMueble = (u: Pick<Ubicacion, 'tipo'>) => u.tipo !== 'zona' && u.tipo !== 'nivel' && u.tipo !== 'casilla'
 
 /** Mismo formato que la base: bloques de 1 a 4 letras mayúsculas o números separados por guion (ALM-A-E03-N2) */
 export function codigoValido(codigo: string): boolean {
@@ -93,7 +109,7 @@ export function codigoValido(codigo: string): boolean {
 
 export const indexar = <T extends { id: string }>(lista: T[]) => new Map(lista.map(x => [x.id, x]))
 
-/** Cadena de la zona al nivel: [zona, mueble, nivel] */
+/** Cadena de la zona a la casilla: [zona, subzona, mueble, nivel, casilla] */
 export function ancestros(u: Ubicacion, porId: Map<string, Ubicacion>): Ubicacion[] {
   const cadena: Ubicacion[] = [u]
   let actual = u
@@ -106,36 +122,90 @@ export function ancestros(u: Ubicacion, porId: Map<string, Ubicacion>): Ubicacio
   return cadena
 }
 
-/** «Almacén pasillo A › Estante 3 › Nivel 2», igual que ruta_ubicacion de la base */
+/** El mueble de una ubicación (ella misma, si es un mueble) */
+export function muebleDe(u: Ubicacion, porId: Map<string, Ubicacion>): Ubicacion | null {
+  return ancestros(u, porId).reverse().find(esMueble) ?? null
+}
+
+/** «Almacén › Pasillo A › Estante 3 › Nivel 2», igual que ruta_ubicacion de la base */
 export function rutaUbicacion(u: Ubicacion, porId: Map<string, Ubicacion>): string {
   return ancestros(u, porId).map(a => a.nombre).join(' › ')
 }
 
-/** Texto de productos.ubicacion: las rutas, primero el almacén y luego por código (igual que texto_ubicaciones_producto) */
+/** «Estante 3, nivel 2, casilla 4»: el lugar sin las zonas, para títulos y listas */
+export function lugarCorto(u: Ubicacion, porId: Map<string, Ubicacion>): string {
+  const cadena = ancestros(u, porId)
+  return cadena
+    .filter((a, i) => a.tipo !== 'zona' || i === cadena.length - 1)
+    .map(a => (a.tipo === 'nivel' || a.tipo === 'casilla' ? a.nombre.toLowerCase() : a.nombre))
+    .join(', ')
+}
+
+/** Texto de productos.ubicacion: código y lugar, primero el almacén (igual que texto_ubicaciones_producto) */
 export function textoUbicaciones(ids: string[], porId: Map<string, Ubicacion>): string | null {
   const lista = ids.map(id => porId.get(id)).filter((u): u is Ubicacion => !!u)
   if (lista.length === 0) return null
   return lista
     .sort((a, b) => a.area.localeCompare(b.area) || (a.codigo < b.codigo ? -1 : a.codigo > b.codigo ? 1 : 0))
-    .map(u => rutaUbicacion(u, porId))
+    .map(u => `${u.codigo} ${lugarCorto(u, porId)}`)
     .join(' / ')
 }
 
+/** De ese texto, los muebles («ALM-A-E03 Estante 3»), para filtrar por mueble y no por cada casilla */
+export function mueblesDelTexto(texto: string | null | undefined): string[] {
+  if (!texto?.trim()) return []
+  return texto.trim().split(' / ').map(parte => {
+    const m = /^([A-Z0-9]{1,4}(?:-[A-Z0-9]{1,4})*?)(?:-N\d+)?(?:-C\d+)? (.+?)(?:, (?:nivel|casilla|gaveta|cajón) .*)?$/.exec(parte)
+    return m ? `${m[1]} ${m[2]}` : parte
+  })
+}
+
+/** A qué altura queda, en palabras, para quien lo va a buscar */
+export function alturaEnPalabras(z: number, alto = 0): string {
+  const h = z + Math.min(alto, 0.4) / 2
+  const donde = h < 0.35 ? 'abajo, junto al piso' : h < 0.8 ? 'a la altura de la rodilla' : h < 1.15 ? 'a la altura de la cintura'
+    : h < 1.5 ? 'a la altura del pecho' : h < 1.85 ? 'a la altura de los ojos' : 'arriba, hay que alcanzarlo con escalera'
+  return donde
+}
+
+const FRENTE_ANCHO = (f: Frente) => f === 'fachada' || f === 'fondo'
+
+/** Ancho del mueble visto de frente */
+export function anchoFrente(m: Pick<Ubicacion, 'ancho' | 'fondo' | 'frente'>): number {
+  return Number(FRENTE_ANCHO(m.frente ?? 'fachada') ? m.ancho : m.fondo) || 0
+}
+
+/** Franja de una casilla (de la 1 a la N, de izquierda a derecha visto de frente) sobre el plano */
+export function cajaCasilla(m: { x: number; y: number; ancho: number; fondo: number; frente: Frente | null }, columna: number, columnas: number) {
+  const n = Math.max(1, columnas), k = Math.min(n, Math.max(1, columna))
+  const paso = (FRENTE_ANCHO(m.frente ?? 'fachada') ? m.ancho : m.fondo) / n
+  switch (m.frente ?? 'fachada') {
+    // De frente a un mueble que mira a la calle, la izquierda es la x menor; si mira al fondo, la mayor
+    case 'fachada': return { x: m.x + (k - 1) * paso, y: m.y, ancho: paso, fondo: m.fondo }
+    case 'fondo': return { x: m.x + m.ancho - k * paso, y: m.y, ancho: paso, fondo: m.fondo }
+    case 'derecha': return { x: m.x, y: m.y + (k - 1) * paso, ancho: m.ancho, fondo: paso }
+    case 'izquierda': return { x: m.x, y: m.y + m.fondo - k * paso, ancho: m.ancho, fondo: paso }
+  }
+}
+
 /**
- * Caja de una ubicación en el modelo. Un nivel o un cajón sin posición propia toma el rectángulo del mueble que lo
- * contiene; su z es la altura del entrepaño y su alto, el espacio hasta el siguiente.
+ * Caja de una ubicación en el modelo. Un nivel toma el rectángulo del mueble que lo contiene y su propia altura; una
+ * casilla, la parte del nivel que le toca según el frente del mueble y el número de casillas.
  */
 export function cajaUbicacion(u: Ubicacion, porId: Map<string, Ubicacion>): Caja | null {
   const cadena = ancestros(u, porId).reverse()
-  const conPosicion = cadena.find(a => a.x != null && a.y != null && a.ancho != null && a.fondo != null)
-  if (!conPosicion) return null
-  return {
-    x: Number(conPosicion.x), y: Number(conPosicion.y),
-    ancho: Number(conPosicion.ancho), fondo: Number(conPosicion.fondo),
-    rotacion: Number(conPosicion.rotacion ?? 0),
-    z: conPosicion === u ? Number(u.z ?? 0) : Number(u.z ?? 0),
-    alto: Number(u.alto ?? conPosicion.alto ?? 0),
+  const base = cadena.find(a => a.x != null && a.y != null && a.ancho != null && a.fondo != null)
+  if (!base) return null
+  const rect = { x: Number(base.x), y: Number(base.y), ancho: Number(base.ancho), fondo: Number(base.fondo) }
+  const rotacion = Number(base.rotacion ?? 0)
+  if (u.tipo === 'casilla' && base !== u) {
+    const nivel = u.padre_id ? porId.get(u.padre_id) : null
+    return {
+      ...cajaCasilla({ ...rect, frente: base.frente }, u.orden, nivel?.columnas ?? 1), rotacion,
+      z: Number(nivel?.z ?? 0), alto: Number(nivel?.alto ?? base.alto ?? 0),
+    }
   }
+  return { ...rect, rotacion, z: Number(u.z ?? 0), alto: Number(u.alto ?? base.alto ?? 0) }
 }
 
 /** Huella en el piso de una caja girada en múltiplos de 90° (sobre su centro): rectángulo alineado a los ejes */
@@ -166,112 +236,220 @@ const normalizar = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g,
 export function buscarUbicaciones(texto: string, ubicaciones: Ubicacion[], porId: Map<string, Ubicacion>): Ubicacion[] {
   const palabras = normalizar(texto).split(/\s+/).filter(Boolean)
   if (palabras.length === 0) return []
-  return ubicaciones.filter(u => {
-    const donde = normalizar(`${u.codigo} ${rutaUbicacion(u, porId)} ${NOMBRE_AREA[u.area]}`)
-    return palabras.every(p => donde.includes(p))
-  })
+  const exacto = texto.trim().toUpperCase()
+  const profundidad = (u: Ubicacion) => u.codigo.split('-').length
+  return ubicaciones
+    .filter(u => {
+      const donde = normalizar(`${u.codigo} ${rutaUbicacion(u, porId)} ${NOMBRE_AREA[u.area]}`)
+      return palabras.every(p => donde.includes(p))
+    })
+    // Primero el código exacto y luego lo más general: el estante antes que sus niveles y casillas
+    .sort((a, b) => Number(b.codigo === exacto) - Number(a.codigo === exacto) || profundidad(a) - profundidad(b)
+      || a.codigo.localeCompare(b.codigo, 'es', { numeric: true }))
 }
 
 // ── Camino a pie ──────────────────────────────────────────────────────────────────────────────────────────────────
-// Rejilla de 25 cm por planta: los muebles, muros y columnas son obstáculos. Se busca el camino más corto (A*) hasta la
-// celda libre más cercana al mueble. Si el mueble está en otra planta, el camino pasa por la escalera.
+// Rejilla de 10 cm por planta. Muros, columnas, barandas, escaleras y muebles son obstáculos; las puertas abren el muro y
+// lo que cuelga por encima de la cabeza no estorba. Caminar pegado a los muebles cuesta un poco más, para que el camino
+// vaya por la mitad del pasillo. Se prueban todas las entradas y todas las escaleras y queda el camino más corto.
 
 export interface Punto { x: number; y: number }
-export interface Tramo { planta_id: string; puntos: Punto[] }
+/** Lo que se camina en una planta; `escalera` es la que se toma al terminar el tramo, y `sube`, hacia dónde */
+export interface Tramo { planta_id: string; puntos: Punto[]; escalera?: string | null; sube?: boolean }
 
-const CELDA = 0.25
+const CELDA = 0.1
+const HOLGURA = 0.08 // lo que se separa el cuerpo de un mueble
+const ALTURA_LIBRE = 1.2 // un mueble que empieza más arriba cuelga: se pasa por debajo
+const ALCANCE = 1.3 // hasta dónde se estira el brazo desde el último paso
+const AREA_MINIMA = 3 // m² que debe abrir una entrada: una reja con vitrinas detrás no lleva a ninguna parte
 
-interface Rejilla { columnas: number; filas: number; bloqueada: Uint8Array }
+interface Rejilla { columnas: number; filas: number; bloqueada: Uint8Array; costo: Float32Array }
 
-function rejillaPlanta(planta: Planta, estructura: Estructura[], ubicaciones: Ubicacion[], porId: Map<string, Ubicacion>): Rejilla {
+/** ¿El mueble cuelga (panel alto, canasta del techo, repisa sobre el paso)? */
+export function cuelga(mueble: Ubicacion, niveles: Ubicacion[]): boolean {
+  return niveles.length > 0 && Math.min(...niveles.map(n => Number(n.z))) > ALTURA_LIBRE
+}
+
+function crearRejilla(planta: Planta, estructura: Estructura[], ubicaciones: Ubicacion[], hijos: Map<string | null, Ubicacion[]>): Rejilla {
   const columnas = Math.max(1, Math.round(planta.ancho_m / CELDA))
   const filas = Math.max(1, Math.round(planta.fondo_m / CELDA))
   const bloqueada = new Uint8Array(columnas * filas)
-  const bloquear = (h: ReturnType<typeof huella>) => {
-    for (let c = Math.max(0, Math.floor(h.x1 / CELDA)); c < Math.min(columnas, Math.ceil(h.x2 / CELDA)); c++) {
-      for (let f = Math.max(0, Math.floor(h.y1 / CELDA)); f < Math.min(filas, Math.ceil(h.y2 / CELDA)); f++) bloqueada[f * columnas + c] = 1
-    }
-  }
-  for (const e of estructura) if (e.planta_id === planta.id && (e.tipo === 'muro' || e.tipo === 'columna' || e.tipo === 'baranda')) bloquear(huella(e))
-  for (const u of ubicaciones) {
-    if (u.planta_id !== planta.id || !u.activo || !esMueble(u)) continue
-    const caja = cajaUbicacion(u, porId)
-    if (caja) bloquear(huella(caja))
-  }
-  return { columnas, filas, bloqueada }
-}
-
-const celdaDe = (p: Punto, r: Rejilla) => ({
-  c: Math.min(r.columnas - 1, Math.max(0, Math.floor(p.x / CELDA))),
-  f: Math.min(r.filas - 1, Math.max(0, Math.floor(p.y / CELDA))),
-})
-const centro = (c: number, f: number): Punto => ({ x: (c + 0.5) * CELDA, y: (f + 0.5) * CELDA })
-
-/** La celda libre más cercana a un punto (búsqueda en anillos) */
-function libreCercana(p: Punto, r: Rejilla): { c: number; f: number } | null {
-  const { c, f } = celdaDe(p, r)
-  for (let radio = 0; radio < Math.max(r.columnas, r.filas); radio++) {
-    let mejor: { c: number; f: number; d: number } | null = null
-    for (let dc = -radio; dc <= radio; dc++) {
-      for (let df = -radio; df <= radio; df++) {
-        if (Math.max(Math.abs(dc), Math.abs(df)) !== radio) continue
-        const cc = c + dc, ff = f + df
-        if (cc < 0 || ff < 0 || cc >= r.columnas || ff >= r.filas || r.bloqueada[ff * r.columnas + cc]) continue
-        const d = Math.hypot(centro(cc, ff).x - p.x, centro(cc, ff).y - p.y)
-        if (!mejor || d < mejor.d) mejor = { c: cc, f: ff, d }
+  const marcar = (h: ReturnType<typeof huella>, margen: number, valor: 0 | 1) => {
+    for (let c = Math.max(0, Math.floor((h.x1 - margen) / CELDA)); c < Math.min(columnas, Math.ceil((h.x2 + margen) / CELDA)); c++) {
+      for (let f = Math.max(0, Math.floor((h.y1 - margen) / CELDA)); f < Math.min(filas, Math.ceil((h.y2 + margen) / CELDA)); f++) {
+        const x = (c + 0.5) * CELDA, y = (f + 0.5) * CELDA
+        if (x > h.x1 - margen && x < h.x2 + margen && y > h.y1 - margen && y < h.y2 + margen) bloqueada[f * columnas + c] = valor
       }
     }
-    if (mejor) return { c: mejor.c, f: mejor.f }
   }
-  return null
+  const aqui = estructura.filter(e => e.planta_id === planta.id)
+  for (const e of aqui) if (e.tipo === 'muro') marcar(huella(e), HOLGURA, 1)
+  // La puerta abre el muro a lo grueso (con la holgura del muro) y a lo ancho queda el vano menos el cuerpo
+  for (const e of aqui) {
+    if (e.tipo !== 'puerta') continue
+    const h = huella(e)
+    const aLoAncho = h.x2 - h.x1 >= h.y2 - h.y1
+    marcar(aLoAncho ? { x1: h.x1 + HOLGURA, x2: h.x2 - HOLGURA, y1: h.y1 - 0.12, y2: h.y2 + 0.12 } : { x1: h.x1 - 0.12, x2: h.x2 + 0.12, y1: h.y1 + HOLGURA, y2: h.y2 - HOLGURA }, 0, 0)
+  }
+  for (const e of aqui) if (e.tipo === 'columna' || e.tipo === 'baranda') marcar(huella(e), 0.02, 1)
+  // La escalera no se cruza caminando: abajo es el macizo y arriba, el hueco
+  for (const e of estructura) if (e.tipo === 'escalera' && (e.planta_id === planta.id || e.destino_planta_id === planta.id)) marcar(huella(e), 0, 1)
+  for (const u of ubicaciones) {
+    if (u.planta_id !== planta.id || !u.activo || !esMueble(u) || u.x == null || u.y == null) continue
+    if (cuelga(u, hijos.get(u.id) ?? [])) continue
+    marcar(huella({ x: Number(u.x), y: Number(u.y), ancho: Number(u.ancho), fondo: Number(u.fondo), rotacion: Number(u.rotacion ?? 0) }), HOLGURA, 1)
+  }
+  // Fuera del piso de la planta no hay por dónde caminar
+  const piso = pisoDe(planta)
+  for (let c = 0; c < columnas; c++) for (let f = 0; f < filas; f++) {
+    const x = (c + 0.5) * CELDA, y = (f + 0.5) * CELDA
+    if (x < piso.x || x > piso.x + piso.ancho || y < piso.y || y > piso.y + piso.fondo) bloqueada[f * columnas + c] = 1
+  }
+  // Costo por cercanía: 1,8 pegado a algo, 1 a partir de 40 cm
+  const costo = new Float32Array(columnas * filas).fill(1)
+  let borde: number[] = []
+  const vista = new Uint8Array(bloqueada)
+  for (let i = 0; i < bloqueada.length; i++) if (bloqueada[i]) borde.push(i)
+  for (let d = 1; d <= 4; d++) {
+    const siguiente: number[] = []
+    for (const i of borde) {
+      const c = i % columnas, f = (i - c) / columnas
+      for (const [dc, df] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const cc = c + dc, ff = f + df
+        if (cc < 0 || ff < 0 || cc >= columnas || ff >= filas) continue
+        const j = ff * columnas + cc
+        if (vista[j]) continue
+        vista[j] = 1
+        costo[j] = 1 + (5 - d) * 0.2
+        siguiente.push(j)
+      }
+    }
+    borde = siguiente
+  }
+  return { columnas, filas, bloqueada, costo }
 }
 
-/** A* en 8 direcciones (sin cortar esquinas); devuelve los puntos de giro */
-function caminoEnRejilla(r: Rejilla, desde: { c: number; f: number }, hasta: { c: number; f: number }): Punto[] | null {
-  const idx = (c: number, f: number) => f * r.columnas + c
+const centro = (i: number, r: Rejilla): Punto => ({ x: (i % r.columnas + 0.5) * CELDA, y: (Math.floor(i / r.columnas) + 0.5) * CELDA })
+
+/** Celda libre más cercana a un punto, sin pasar de `alcance` metros */
+function libreCercana(p: Punto, r: Rejilla, alcance: number): number | null {
+  let mejor: number | null = null, menor = alcance
+  const radio = Math.ceil(alcance / CELDA), c0 = Math.floor(p.x / CELDA), f0 = Math.floor(p.y / CELDA)
+  for (let c = Math.max(0, c0 - radio); c <= Math.min(r.columnas - 1, c0 + radio); c++) {
+    for (let f = Math.max(0, f0 - radio); f <= Math.min(r.filas - 1, f0 + radio); f++) {
+      const i = f * r.columnas + c
+      if (r.bloqueada[i]) continue
+      const q = centro(i, r), d = Math.hypot(q.x - p.x, q.y - p.y)
+      if (d < menor) { menor = d; mejor = i }
+    }
+  }
+  return mejor
+}
+
+interface Alcanzado { distancia: Float64Array; previo: Int32Array }
+
+/** Dijkstra desde una celda a todo lo que se puede alcanzar a pie (8 direcciones, sin cortar esquinas) */
+function alcanzar(r: Rejilla, inicio: number): Alcanzado {
   const total = r.columnas * r.filas
-  const g = new Float64Array(total).fill(Infinity)
+  const distancia = new Float64Array(total).fill(Infinity)
   const previo = new Int32Array(total).fill(-1)
-  const cerrada = new Uint8Array(total)
-  const abiertos: { i: number; puntaje: number }[] = []
-  const h = (c: number, f: number) => Math.hypot(c - hasta.c, f - hasta.f)
-  const inicio = idx(desde.c, desde.f)
-  g[inicio] = 0
-  abiertos.push({ i: inicio, puntaje: h(desde.c, desde.f) })
-  const meta = idx(hasta.c, hasta.f)
-  while (abiertos.length) {
-    let k = 0
-    for (let j = 1; j < abiertos.length; j++) if (abiertos[j].puntaje < abiertos[k].puntaje) k = j
-    const { i } = abiertos.splice(k, 1)[0]
-    if (i === meta) break
-    if (cerrada[i]) continue
-    cerrada[i] = 1
-    const c = i % r.columnas, f = Math.floor(i / r.columnas)
-    for (const [dc, df] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+  const lista = new Uint8Array(total)
+  // Montículo binario de [distancia, celda]
+  const m: [number, number][] = [[0, inicio]]
+  const meter = (e: [number, number]) => {
+    let i = m.push(e) - 1
+    while (i > 0) { const p = (i - 1) >> 1; if (m[p][0] <= m[i][0]) break; [m[p], m[i]] = [m[i], m[p]]; i = p }
+  }
+  const sacar = () => {
+    const primero = m[0], ultimo = m.pop()!
+    if (m.length) {
+      m[0] = ultimo
+      for (let i = 0; ;) {
+        const a = 2 * i + 1, b = a + 1
+        let k = i
+        if (a < m.length && m[a][0] < m[k][0]) k = a
+        if (b < m.length && m[b][0] < m[k][0]) k = b
+        if (k === i) break
+        ;[m[k], m[i]] = [m[i], m[k]]
+        i = k
+      }
+    }
+    return primero
+  }
+  distancia[inicio] = 0
+  while (m.length) {
+    const [d, i] = sacar()
+    if (lista[i]) continue
+    lista[i] = 1
+    const c = i % r.columnas, f = (i - c) / r.columnas
+    for (let dc = -1; dc <= 1; dc++) for (let df = -1; df <= 1; df++) {
+      if (!dc && !df) continue
       const cc = c + dc, ff = f + df
       if (cc < 0 || ff < 0 || cc >= r.columnas || ff >= r.filas) continue
-      const j = idx(cc, ff)
-      if (r.bloqueada[j] || cerrada[j]) continue
-      if (dc && df && (r.bloqueada[idx(c + dc, f)] || r.bloqueada[idx(c, f + df)])) continue
-      const costo = g[i] + (dc && df ? Math.SQRT2 : 1)
-      if (costo < g[j]) {
-        g[j] = costo
-        previo[j] = i
-        abiertos.push({ i: j, puntaje: costo + h(cc, ff) })
-      }
+      const j = ff * r.columnas + cc
+      if (r.bloqueada[j] || lista[j]) continue
+      if (dc && df && (r.bloqueada[f * r.columnas + cc] || r.bloqueada[ff * r.columnas + c])) continue
+      const nueva = d + (dc && df ? Math.SQRT2 : 1) * r.costo[j]
+      if (nueva < distancia[j]) { distancia[j] = nueva; previo[j] = i; meter([nueva, j]) }
     }
   }
-  if (g[meta] === Infinity) return null
-  const celdas: number[] = []
-  for (let i = meta; i !== -1; i = previo[i]) celdas.unshift(i)
-  // Solo los puntos donde cambia la dirección
-  const puntos: Punto[] = []
-  for (let n = 0; n < celdas.length; n++) {
-    const a = celdas[n - 1], b = celdas[n], d = celdas[n + 1]
-    const giro = a === undefined || d === undefined || (b - a) !== (d - b)
-    if (giro) puntos.push(centro(b % r.columnas, Math.floor(b / r.columnas)))
+  return { distancia, previo }
+}
+
+/**
+ * Dónde se para quien sale de un punto: la celda libre más cercana desde la que se puede caminar de verdad (no el hueco
+ * entre una reja y la vitrina que tiene detrás)
+ */
+function celdaDeSalida(p: Punto, r: Rejilla, alcance: number): { celda: number; a: Alcanzado } | null {
+  const libre = { ...r, bloqueada: new Uint8Array(r.bloqueada) }
+  for (;;) {
+    const celda = libreCercana(p, libre, alcance)
+    if (celda == null) return null
+    const a = alcanzar(r, celda)
+    let n = 0
+    for (let i = 0; i < a.distancia.length; i++) if (a.distancia[i] < Infinity) { n++; libre.bloqueada[i] = 1 }
+    if (n * CELDA * CELDA >= AREA_MINIMA) return { celda, a }
   }
-  return puntos
+}
+
+/** Celda alcanzada más cercana a un punto, sin pasar del alcance */
+function alcanzadaCercana(p: Punto, r: Rejilla, a: Alcanzado, alcance: number): number | null {
+  let mejor: number | null = null, menor = alcance
+  for (let i = 0; i < a.distancia.length; i++) {
+    if (a.distancia[i] === Infinity) continue
+    const q = centro(i, r), d = Math.hypot(q.x - p.x, q.y - p.y)
+    if (d < menor) { menor = d; mejor = i }
+  }
+  return mejor
+}
+
+/** Los puntos de giro hasta una celda, quitando los quiebres que se pueden atajar en línea recta */
+function puntosHasta(r: Rejilla, a: Alcanzado, meta: number): Punto[] {
+  const celdas: number[] = []
+  for (let i = meta; i !== -1; i = a.previo[i]) celdas.unshift(i)
+  const libre = (p: Punto, q: Punto) => {
+    const pasos = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / (CELDA / 2)))
+    for (let k = 0; k <= pasos; k++) {
+      const c = Math.floor((p.x + ((q.x - p.x) * k) / pasos) / CELDA), f = Math.floor((p.y + ((q.y - p.y) * k) / pasos) / CELDA)
+      // Un atajo no puede pegarse a un mueble más de lo necesario
+      if (r.bloqueada[f * r.columnas + c]) return false
+    }
+    return true
+  }
+  const todos = celdas.map(i => centro(i, r))
+  const puntos = [todos[0]]
+  for (let i = 0; i < todos.length - 1;) {
+    let j = Math.min(todos.length - 1, i + 12)
+    while (j > i + 1 && !libre(todos[i], todos[j])) j--
+    puntos.push(todos[j])
+    i = j
+  }
+  // Une los tramos que siguen en la misma dirección
+  return puntos.filter((p, i) => {
+    const antes = puntos[i - 1], despues = puntos[i + 1]
+    if (!antes || !despues) return true
+    return Math.abs((p.x - antes.x) * (despues.y - p.y) - (p.y - antes.y) * (despues.x - p.x)) > 1e-6
+  })
 }
 
 /** Largo de un camino en metros */
@@ -281,20 +459,56 @@ export function largoCamino(puntos: Punto[]): number {
   return total
 }
 
-/** Punto de partida: la puerta de entrada del primer piso (o el centro de la fachada) */
-export function puntoEntrada(plantas: Planta[], estructura: Estructura[]): { planta_id: string; punto: Punto } | null {
+/** Puntos de partida: las puertas a la calle del primer piso (o el centro de la fachada, si no hay) */
+export function entradas(plantas: Planta[], estructura: Estructura[]): { planta_id: string; punto: Punto; nombre: string | null }[] {
   const primera = [...plantas].sort((a, b) => a.nivel - b.nivel)[0]
-  if (!primera) return null
-  const puertas = estructura.filter(e => e.planta_id === primera.id && e.tipo === 'puerta')
-  const puerta = puertas.find(e => /entrada/i.test(e.nombre ?? '')) ?? puertas[0]
-  if (!puerta) return { planta_id: primera.id, punto: { x: primera.ancho_m / 2, y: 0.4 } }
-  const h = huella(puerta)
-  return { planta_id: primera.id, punto: { x: (h.x1 + h.x2) / 2, y: (h.y1 + h.y2) / 2 } }
+  if (!primera) return []
+  const lista = estructura
+    .filter(e => e.planta_id === primera.id && e.tipo === 'puerta' && huella(e).y1 < 0.3)
+    .map(e => { const h = huella(e); return { planta_id: primera.id, punto: { x: (h.x1 + h.x2) / 2, y: (h.y1 + h.y2) / 2 }, nombre: e.nombre } })
+  return lista.length ? lista : [{ planta_id: primera.id, punto: { x: primera.ancho_m / 2, y: 0.4 }, nombre: null }]
+}
+
+const DIRECCION_ESCALERA: Record<number, Punto> = { 0: { x: 0, y: 1 }, 90: { x: -1, y: 0 }, 180: { x: 0, y: -1 }, 270: { x: 1, y: 0 } }
+
+/** Dónde empieza y dónde termina una escalera, a un paso de su primer y su último escalón */
+export function extremosEscalera(e: Estructura): { pie: Punto; cima: Punto } {
+  const h = huella(e), giro = ((Math.round(Number(e.rotacion) / 90) * 90) % 360 + 360) % 360
+  const d = DIRECCION_ESCALERA[giro] ?? DIRECCION_ESCALERA[0]
+  const cx = (h.x1 + h.x2) / 2, cy = (h.y1 + h.y2) / 2
+  const mitad = (d.x ? h.x2 - h.x1 : h.y2 - h.y1) / 2 + 0.25
+  return { pie: { x: cx - d.x * mitad, y: cy - d.y * mitad }, cima: { x: cx + d.x * mitad, y: cy + d.y * mitad } }
+}
+
+/** Punto frente a una ubicación, a medio metro: ahí se para la persona */
+export function puntoFrente(u: Ubicacion, porId: Map<string, Ubicacion>): Punto | null {
+  const caja = cajaUbicacion(u, porId)
+  if (!caja) return null
+  const h = huella(caja), cx = (h.x1 + h.x2) / 2, cy = (h.y1 + h.y2) / 2
+  switch (muebleDe(u, porId)?.frente) {
+    case 'fachada': return { x: cx, y: h.y1 - 0.45 }
+    case 'fondo': return { x: cx, y: h.y2 + 0.45 }
+    case 'derecha': return { x: h.x2 + 0.45, y: cy }
+    case 'izquierda': return { x: h.x1 - 0.45, y: cy }
+    default: return { x: cx, y: cy }
+  }
+}
+
+/** Hasta dónde se estira el brazo para una ubicación: a un arrume grande se llega a su borde, no a su centro */
+function alcanceDe(u: Ubicacion, porId: Map<string, Ubicacion>): number {
+  const caja = cajaUbicacion(u, porId)
+  return ALCANCE + (caja && !muebleDe(u, porId)?.frente ? Math.max(caja.ancho, caja.fondo) / 2 : 0)
+}
+
+/** El punto de partida del mapa: el que marca la base; si no hay, null (se sale de las puertas a la calle) */
+export function puntoPartida(ubicaciones: Ubicacion[]): Ubicacion | null {
+  return ubicaciones.find(u => u.es_partida && u.activo) ?? null
 }
 
 /**
- * Camino a pie desde la entrada hasta una ubicación: un tramo por planta. Si la ubicación está en otra planta, el
- * primer tramo llega a la escalera que lleva a esa planta y el segundo sale de la misma escalera.
+ * Camino a pie hasta una ubicación: un tramo por planta. Sale de `origen` si se elige una ubicación; si no, del punto de
+ * partida del mapa, y si no hay, de las puertas a la calle. Puede subir y bajar escaleras (también para llegar a otro lado
+ * del mismo piso). Null si no hay por dónde llegar.
  */
 export function caminoHasta(
   destino: Ubicacion,
@@ -302,34 +516,90 @@ export function caminoHasta(
   estructura: Estructura[],
   ubicaciones: Ubicacion[],
   porId: Map<string, Ubicacion>,
-  desde?: { planta_id: string; punto: Punto },
+  origen?: Ubicacion | null,
 ): Tramo[] | null {
-  const inicio = desde ?? puntoEntrada(plantas, estructura)
-  const caja = cajaUbicacion(destino, porId)
-  if (!inicio || !caja) return null
-  const h = huella(caja)
-  const objetivo = { x: (h.x1 + h.x2) / 2, y: (h.y1 + h.y2) / 2 }
+  const objetivo = puntoFrente(destino, porId)
+  if (!objetivo) return null
+  const alcance = alcanceDe(destino, porId)
+  const salida = origen ?? puntoPartida(ubicaciones)
+  const puntoSalida = salida && puntoFrente(salida, porId)
+  const inicios = salida && puntoSalida
+    ? [{ planta_id: salida.planta_id, punto: puntoSalida, alcance: alcanceDe(salida, porId) }]
+    : entradas(plantas, estructura).map(e => ({ ...e, alcance: 0.35 }))
+
+  const hijos = hijosPorPadre(ubicaciones)
   const plantaPorId = indexar(plantas)
-
-  const tramo = (planta_id: string, a: Punto, b: Punto): Tramo | null => {
-    const planta = plantaPorId.get(planta_id)
-    if (!planta) return null
-    const r = rejillaPlanta(planta, estructura, ubicaciones, porId)
-    const ca = libreCercana(a, r), cb = libreCercana(b, r)
-    if (!ca || !cb) return null
-    const puntos = caminoEnRejilla(r, ca, cb)
-    return puntos ? { planta_id, puntos } : null
+  const rejillas = new Map<string, Rejilla | null>()
+  const rejilla = (id: string) => {
+    if (!rejillas.has(id)) { const p = plantaPorId.get(id); rejillas.set(id, p ? crearRejilla(p, estructura, ubicaciones, hijos) : null) }
+    return rejillas.get(id) ?? null
+  }
+  const calculados = new Map<string, Alcanzado>()
+  const desdeCelda = (planta: string, r: Rejilla, celda: number) => {
+    const clave = `${planta}:${celda}`
+    if (!calculados.has(clave)) calculados.set(clave, alcanzar(r, celda))
+    return calculados.get(clave)!
   }
 
-  if (inicio.planta_id === destino.planta_id) {
-    const t = tramo(destino.planta_id, inicio.punto, objetivo)
-    return t ? [t] : null
+  let mejor: { largo: number; tramos: Tramo[] } | null = null
+  const menorQue = (largo: number) => !mejor || largo < mejor.largo
+  // Desde una celda: llegar al destino si está en esta planta, o tomar cada escalera que quede por usar
+  const explorar = (planta: string, celda: number, largo: number, tramos: Tramo[], usadas: Set<string>, llegada: Punto | null) => {
+    const r = rejilla(planta)
+    if (!r || !menorQue(largo)) return
+    const a = desdeCelda(planta, r, celda)
+    const puntos = (meta: number) => [...(llegada ? [llegada] : []), ...puntosHasta(r, a, meta)]
+    if (planta === destino.planta_id) {
+      const meta = alcanzadaCercana(objetivo, r, a, alcance)
+      if (meta != null && menorQue(largo + a.distancia[meta])) mejor = { largo: largo + a.distancia[meta], tramos: [...tramos, { planta_id: planta, puntos: puntos(meta) }] }
+    }
+    for (const e of estructura) {
+      if (e.tipo !== 'escalera' || !e.destino_planta_id || usadas.has(e.id)) continue
+      const sube = e.planta_id === planta
+      if (!sube && e.destino_planta_id !== planta) continue
+      const { pie, cima } = extremosEscalera(e)
+      const [sale, llega, otra] = sube ? [pie, cima, e.destino_planta_id] : [cima, pie, e.planta_id]
+      const meta = alcanzadaCercana(sale, r, a, 0.6)
+      const r2 = rejilla(otra)
+      const celda2 = r2 && libreCercana(llega, r2, 0.6)
+      if (meta == null || celda2 == null) continue
+      // Una escalera cansa más que caminar lo mismo en plano
+      const escalones = Math.hypot(cima.x - pie.x, cima.y - pie.y) * 1.5
+      explorar(otra, celda2, largo + a.distancia[meta] + escalones,
+        [...tramos, { planta_id: planta, puntos: [...puntos(meta), sale], escalera: e.nombre ?? 'Escalera', sube }], new Set(usadas).add(e.id), llega)
+    }
   }
-  const escalera = estructura.find(e => e.tipo === 'escalera' && e.planta_id === inicio.planta_id && e.destino_planta_id === destino.planta_id)
-  if (!escalera) return null
-  const he = huella(escalera)
-  const pie = { x: (he.x1 + he.x2) / 2, y: (he.y1 + he.y2) / 2 }
-  const t1 = tramo(inicio.planta_id, inicio.punto, pie)
-  const t2 = tramo(destino.planta_id, pie, objetivo)
-  return t1 && t2 ? [t1, t2] : null
+  for (const inicio of inicios) {
+    const r = rejilla(inicio.planta_id)
+    const salida = r && celdaDeSalida(inicio.punto, r, inicio.alcance)
+    if (!salida) continue
+    calculados.set(`${inicio.planta_id}:${salida.celda}`, salida.a)
+    explorar(inicio.planta_id, salida.celda, 0, [], new Set(), null)
+  }
+  return (mejor as { tramos: Tramo[] } | null)?.tramos ?? null
+}
+
+/** El camino en palabras: las puertas que cruza y las escaleras que sube o baja, en orden */
+export function pasosDelCamino(camino: Tramo[], estructura: Estructura[]): string[] {
+  const pasos: string[] = []
+  for (const t of camino) {
+    const puertas = estructura.filter(e => e.planta_id === t.planta_id && e.tipo === 'puerta' && e.nombre)
+    for (let i = 1; i < t.puntos.length; i++) {
+      const a = t.puntos[i - 1], b = t.puntos[i], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.05))
+      for (let k = 0; k <= n; k++) {
+        const x = a.x + ((b.x - a.x) * k) / n, y = a.y + ((b.y - a.y) * k) / n
+        for (const e of puertas) {
+          const h = huella(e)
+          if (x >= h.x1 && x <= h.x2 && y >= h.y1 && y <= h.y2 && !pasos.includes(e.nombre!)) pasos.push(e.nombre!)
+        }
+      }
+    }
+    if (t.escalera) pasos.push(`${t.sube === false ? 'baja' : 'sube'} por ${t.escalera.charAt(0).toLowerCase()}${t.escalera.slice(1)}`)
+  }
+  return pasos
+}
+
+/** Los códigos de mueble que trae el nombre de una foto: «0157_ALM-B-E01_ALM-B-E02.jpg» */
+export function codigosDeFoto(archivo: string): string[] {
+  return [...new Set(archivo.toUpperCase().replace(/\.[A-Z0-9]+$/, '').split(/[_\s]+/).filter(p => p.includes('-') && codigoValido(p)))]
 }

@@ -7,8 +7,8 @@ import { cargarMapa } from '@/lib/mapa-servidor'
 import { esAdmin } from '@/lib/permissions'
 
 /**
- * Mapa del local: el modelo 3D de la ferretería por plantas, con las ubicaciones (zona › mueble › nivel) y los
- * productos de cada una. Con ?producto=<id> responde «¿Dónde está?» y marca el camino desde la entrada.
+ * Mapa del local: el modelo 3D de la ferretería por plantas, con las ubicaciones (zona › mueble › nivel › casilla) y los
+ * productos de cada una. Con ?producto=<id> responde «¿Dónde está?» y marca el camino; con &desde=<código>, sale de esa ubicación.
  */
 export default async function MapaPage({ searchParams }: { searchParams: Promise<{ producto?: string }> }) {
   const { producto: productoId } = await searchParams

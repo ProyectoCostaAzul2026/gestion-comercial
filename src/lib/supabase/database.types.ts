@@ -2598,9 +2598,16 @@ export type Database = {
           ancho: number | null
           area: string
           codigo: string
+          color: string | null
+          columnas: number
           creado_en: string
+          cuerpo: string | null
           descripcion: string | null
+          es_partida: boolean
           fondo: number | null
+          forma: string | null
+          foto: string | null
+          frente: string | null
           id: string
           nombre: string
           orden: number
@@ -2619,9 +2626,16 @@ export type Database = {
           ancho?: number | null
           area: string
           codigo: string
+          color?: string | null
+          columnas?: number
           creado_en?: string
+          cuerpo?: string | null
           descripcion?: string | null
+          es_partida?: boolean
           fondo?: number | null
+          forma?: string | null
+          foto?: string | null
+          frente?: string | null
           id?: string
           nombre: string
           orden?: number
@@ -2640,9 +2654,16 @@ export type Database = {
           ancho?: number | null
           area?: string
           codigo?: string
+          color?: string | null
+          columnas?: number
           creado_en?: string
+          cuerpo?: string | null
           descripcion?: string | null
+          es_partida?: boolean
           fondo?: number | null
+          forma?: string | null
+          foto?: string | null
+          frente?: string | null
           id?: string
           nombre?: string
           orden?: number
@@ -4626,6 +4647,10 @@ export type Database = {
       }
       asignar_ubicaciones_producto: {
         Args: { p_confirmar?: boolean; p_producto_id: string; p_ubicaciones: string[] }
+        Returns: number
+      }
+      gestionar_productos_ubicacion: {
+        Args: { p_accion: string; p_destino?: string; p_productos?: string[]; p_ubicacion_id: string }
         Returns: number
       }
       ruta_ubicacion: { Args: { p_id: string }; Returns: string }
