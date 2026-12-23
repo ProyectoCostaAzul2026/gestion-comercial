@@ -1,5 +1,5 @@
 -- Buscador de productos: la medida exacta sale primero.
--- Estado: por aplicar en la base real (espera el sí de Luis).
+-- Estado: aplicada en la base real el 2026-12-23 (migración buscador_prioriza_medida).
 --
 -- Antes, «bombillo 9» ordenaba solo por parecido con el nombre, y todas las medidas de un grupo se llaman igual: el de 9 W
 -- podía salir después del de 15 W. Ahora manda cuántas palabras cumple el producto, contando la medida; luego, el parecido
