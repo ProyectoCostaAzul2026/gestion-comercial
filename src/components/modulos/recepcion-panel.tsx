@@ -9,6 +9,7 @@ import { RecepcionRenglones } from './recepcion-renglones'
 import { RecepcionConteo } from './recepcion-conteo'
 import { RecepcionPrecios } from './recepcion-precios'
 import { RecepcionCierre } from './recepcion-cierre'
+import { BorrarRecepcion } from './borrar-recepcion'
 import { RecepcionAdjuntos } from './recepcion-adjuntos'
 import { CLASE_ESTADO_RECEPCION, type DatosAdminRecepcion, type ProductoDelProveedor, type RecepcionVista, type RenglonVista } from './recepcion-tipos'
 
@@ -88,6 +89,11 @@ export function RecepcionPanel({ recepcion, renglones, productosProveedor, esAdm
       )}
       {pestana === 'cierre' && datosAdmin && (
         <RecepcionCierre recepcion={recepcion} renglones={renglones} totalFactura={datosAdmin.totalFactura} estadoPago={datosAdmin.estadoPago} />
+      )}
+
+      {esAdmin && (
+        <BorrarRecepcion recepcionId={recepcion.id} terminada={recepcion.estado !== 'abierta'} unidades={renglones.reduce((s, r) => s + r.stock_ingresado, 0)}
+          preciosAprobados={renglones.some(r => r.precio_aprobado != null)} />
       )}
     </div>
   )

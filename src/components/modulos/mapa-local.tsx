@@ -1,13 +1,14 @@
 'use client'
 
 // Mapa del local: visor 3D o por plantas, buscador de productos y ubicaciones, y un panel con lo que hay en cada mueble,
-// dónde está un producto y el camino hasta él, desde el almacén o desde la ubicación que se elija. El estado va en la
-// dirección (?producto=&u=&desde=&planta=&vista=).
+// dónde está un producto y el camino hasta él, desde el almacén o desde la ubicación que se elija. Al tocar un mueble se abre
+// solo, de frente (mueble-abierto.tsx); el camino sale al buscar un producto o con «Cómo llegar». El estado va en la dirección
+// (?producto=&u=&ruta=&desde=&planta=&vista=) sin volver a pedir la página: los datos del mapa llegan una sola vez.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Box, Flag, Layers, MapPin, Pencil, Search, X } from 'lucide-react'
+import { Box, Flag, Footprints, Layers, LayoutGrid, MapPin, Pencil, Search, X } from 'lucide-react'
 import { MapaVisor } from './mapa-visor'
 import type { VistaMapa } from './mapa-3d'
 import { createClient } from '@/lib/supabase/client'
@@ -16,7 +17,8 @@ import {
   NOMBRE_AREA, NOMBRE_TIPO, buscarUbicaciones, esMueble, hijosPorPadre, indexar, lugarCorto, muebleDe, rutaUbicacion,
   type Ubicacion,
 } from '@/lib/mapa'
-import type { DatosMapa } from '@/lib/mapa-servidor'
+import { cargarConteos, expandirMapa, recordarMapa, type DatosMapa, type MapaCompacto } from '@/lib/mapa-servidor'
+import { MuebleAbierto } from './mueble-abierto'
 import { FrenteMueble, mueblesDe } from './frente-mueble'
 import { Recorrido, useRecorrido } from './recorrido-mapa'
 import { ProductosUbicacion } from './productos-ubicacion'
@@ -34,11 +36,18 @@ export interface ProductoMapa {
 const CHIP = (activo: boolean) =>
   `h-9 shrink-0 rounded-full px-3.5 text-sm font-semibold transition-colors ${activo ? 'bg-tinta text-fondo' : 'bg-superficie text-suave hover:text-tinta'}`
 
-export function MapaLocal({ datos, esAdmin, productoInicial }: { datos: DatosMapa; esAdmin: boolean; productoInicial: ProductoMapa | null }) {
+const NINGUNA: string[] = []
+
+export function MapaLocal({ mapa, esAdmin, productoInicial }: { mapa: MapaCompacto; esAdmin: boolean; productoInicial: ProductoMapa | null }) {
   const router = useRouter()
   const ruta = usePathname()
   const params = useSearchParams()
-  const { plantas, estructura, ubicaciones, conteos } = datos
+  const datos: DatosMapa = useMemo(() => expandirMapa(mapa), [mapa])
+  useEffect(() => { recordarMapa(datos) }, [datos])
+  const { plantas, estructura, ubicaciones } = datos
+  // Después de asignar o quitar productos solo se vuelve a contar
+  const [recontado, setRecontado] = useState<{ de: DatosMapa; conteos: DatosMapa['conteos'] } | null>(null)
+  const conteos = recontado?.de === datos ? recontado.conteos : datos.conteos
   const porId = useMemo(() => indexar(ubicaciones), [ubicaciones])
   const porCodigo = useMemo(() => new Map(ubicaciones.map(u => [u.codigo, u])), [ubicaciones])
   const hijos = useMemo(() => hijosPorPadre(ubicaciones), [ubicaciones])
@@ -48,22 +57,28 @@ export function MapaLocal({ datos, esAdmin, productoInicial }: { datos: DatosMap
   const seleccion = porCodigo.get(params.get('u') ?? '') ?? null
   const [producto, setProducto] = useState<ProductoMapa | null>(productoInicial)
   const origen = porCodigo.get(params.get('desde') ?? '') ?? null
-  const [deFrente, setDeFrente] = useState(false)
+  const conRuta = !!producto || params.get('ruta') === '1'
+  const [abierto, setAbierto] = useState(!!seleccion && !conRuta)
   const [editando, setEditando] = useState(false)
 
   const cambiar = (cambios: Record<string, string | null>) => {
-    const nuevos = new URLSearchParams(params.toString())
+    const nuevos = new URLSearchParams(window.location.search)
     for (const [k, v] of Object.entries(cambios)) {
       if (v) nuevos.set(k, v)
       else nuevos.delete(k)
     }
-    router.replace(`${ruta}${nuevos.size ? `?${nuevos}` : ''}`, { scroll: false })
+    window.history.replaceState(null, '', `${ruta}${nuevos.size ? `?${nuevos}` : ''}`)
   }
-  const refrescar = useCallback(() => router.refresh(), [router])
+  const refrescar = useCallback(async () => {
+    const nuevos = await cargarConteos(createClient())
+    if (nuevos) setRecontado({ de: datos, conteos: nuevos })
+  }, [datos])
+  /** Un mueble, un nivel o una casilla se abre de frente; una zona solo se muestra en el panel */
   const elegirUbicacion = (u: Ubicacion | null) => {
     setEditando(false)
     setProducto(null)
-    const cambios: Record<string, string | null> = { u: u?.codigo ?? null, producto: null }
+    setAbierto(!!u && u.tipo !== 'zona')
+    const cambios: Record<string, string | null> = { u: u?.codigo ?? null, producto: null, ruta: null }
     // Si la ubicación está en otro piso que el que se ve, se cambia de piso
     if (u && planta !== 'todas' && planta !== u.planta_id) cambios.planta = u.planta_id
     cambiar(cambios)
@@ -71,7 +86,7 @@ export function MapaLocal({ datos, esAdmin, productoInicial }: { datos: DatosMap
   const elegirProducto = (p: ProductoMapa) => {
     setProducto(p)
     const primera = porId.get(p.ubicaciones[0]?.ubicacion_id ?? '')
-    const cambios: Record<string, string | null> = { producto: p.id, u: null }
+    const cambios: Record<string, string | null> = { producto: p.id, u: null, ruta: null }
     if (primera && planta !== 'todas' && planta !== primera.planta_id) cambios.planta = primera.planta_id
     cambiar(cambios)
   }
@@ -81,7 +96,7 @@ export function MapaLocal({ datos, esAdmin, productoInicial }: { datos: DatosMap
     () => (producto ? producto.ubicaciones.map(x => x.ubicacion_id).filter(id => porId.has(id)) : seleccion ? [seleccion.id] : []),
     [producto, seleccion, porId],
   )
-  const { destino, camino } = useRecorrido(datos, porId, resaltadas, origen)
+  const { destino, camino } = useRecorrido(datos, porId, conRuta ? resaltadas : NINGUNA, origen)
 
   // Productos por ubicación sumando lo que cuelga de ella (para las zonas y los muebles)
   const totales = useMemo(() => {
@@ -132,7 +147,8 @@ export function MapaLocal({ datos, esAdmin, productoInicial }: { datos: DatosMap
 
   const contarMuebles = (z: Ubicacion): number => (hijos.get(z.id) ?? []).reduce((n, h) => n + (esMueble(h) ? 1 : h.tipo === 'zona' ? contarMuebles(h) : 0), 0)
   const plantaNombre = (id: string) => plantas.find(p => p.id === id)?.nombre ?? id
-  const muebles = mueblesDe(destino ? [destino.id] : [], porId)
+  const muebles = mueblesDe(destino ? [destino.id] : seleccion && seleccion.tipo !== 'zona' ? [seleccion.id] : [], porId)
+  const muebleElegido = seleccion && muebleDe(seleccion, porId)
   const elegirOrigen = (u: Ubicacion | null) => cambiar({ desde: u?.codigo ?? null })
 
   return (
@@ -165,18 +181,11 @@ export function MapaLocal({ datos, esAdmin, productoInicial }: { datos: DatosMap
             planta={planta}
             resaltadas={resaltadas}
             camino={camino}
-            deFrente={deFrente}
             onSeleccionar={id => elegirUbicacion(id ? porId.get(id) ?? null : null)}
           />
-          {destino && vista === '3d' && (
-            <button type="button" onClick={() => setDeFrente(v => !v)} aria-pressed={deFrente}
-              className="absolute top-3 right-3 min-h-10 rounded-full bg-accion px-4 text-sm font-semibold text-sobre-accion">
-              {deFrente ? 'Ver el recorrido' : 'Ver de frente'}
-            </button>
-          )}
         </div>
         <p className="px-1 text-xs text-suave">
-          {vista === '3d' ? 'Gira con un dedo, acerca con dos. Toca un mueble para ver qué tiene.' : 'Mueve con un dedo, acerca con dos. Toca un mueble para ver qué tiene.'}
+          {vista === '3d' ? 'Gira con un dedo, acerca con dos. Toca un mueble para abrirlo.' : 'Mueve con un dedo, acerca con dos. Toca un mueble para abrirlo.'}
         </p>
       </div>
 
@@ -277,9 +286,19 @@ export function MapaLocal({ datos, esAdmin, productoInicial }: { datos: DatosMap
               </div>
             </div>
             {seleccion.descripcion && <p className="text-[15px] text-suave">{seleccion.descripcion}</p>}
+            {muebleElegido && (
+              <div className="grid grid-cols-2 gap-2 text-[15px] font-semibold">
+                <button type="button" onClick={() => setAbierto(true)} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accion px-2 text-sobre-accion">
+                  <LayoutGrid className="size-4" aria-hidden />Abrir el mueble
+                </button>
+                <button type="button" aria-pressed={conRuta} onClick={() => cambiar({ ruta: conRuta ? null : '1' })} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-superficie-2 px-2 text-tinta">
+                  <Footprints className="size-4" aria-hidden />{conRuta ? 'Quitar el camino' : 'Cómo llegar'}
+                </button>
+              </div>
+            )}
             {destino && <Recorrido mapa={datos} porId={porId} destino={destino} camino={camino} origen={origen} onOrigen={elegirOrigen} />}
             {muebles.map(m => <FrenteMueble key={m.id} mueble={m} hijos={hijos} resaltadas={resaltadas} cuantos={id => totales.get(id)?.total ?? 0} onElegir={elegirUbicacion} />)}
-            {muebleDe(seleccion, porId) && <FotoMueble key={muebleDe(seleccion, porId)!.id} mueble={muebleDe(seleccion, porId)!} />}
+            {muebleElegido && <FotoMueble key={muebleElegido.id} mueble={muebleElegido} />}
             {seleccion.tipo === 'zona' && (hijos.get(seleccion.id) ?? []).length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {(hijos.get(seleccion.id) ?? []).map(h => (
@@ -301,8 +320,12 @@ export function MapaLocal({ datos, esAdmin, productoInicial }: { datos: DatosMap
               </button>
             )}
             {esAdmin && esMueble(seleccion) && <SubirFotosMapa mueble={seleccion} ubicaciones={ubicaciones} onGuardado={() => router.refresh()} />}
-            {!(hijos.get(seleccion.id) ?? []).some(h => h.tipo === 'zona') && (
+            {!abierto && !(hijos.get(seleccion.id) ?? []).some(h => h.tipo === 'zona') && (
               <ProductosUbicacion key={seleccion.id} ubicacion={seleccion} porId={porId} ubicaciones={ubicaciones} plantas={plantas} onCambio={refrescar} />
+            )}
+            {muebleElegido && (
+              <MuebleAbierto mueble={muebleElegido} elegida={seleccion} abierto={abierto} alCambiar={setAbierto} porId={porId} hijos={hijos} ubicaciones={ubicaciones} plantas={plantas}
+                onElegir={u => cambiar({ u: u.codigo })} onComoLlegar={() => { setAbierto(false); cambiar({ ruta: '1' }) }} onCambio={refrescar} />
             )}
             {editando && <EditarUbicacion key={`${seleccion.id}-editar`} ubicacion={seleccion} abierto={editando} alCambiar={setEditando} onGuardado={() => router.refresh()} />}
           </section>

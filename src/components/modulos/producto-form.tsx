@@ -11,7 +11,7 @@ import { SelectorUbicaciones, type DatosSelectorUbicaciones } from '@/components
 import { indexar, textoUbicaciones } from '@/lib/mapa'
 import { calcularPrecioVentaSugerido, calcularMargenCalculado } from '@/lib/precio-utils'
 import { margenResultante, redondearPrecio } from '@/lib/escala-precios'
-import { erroresTramos, ordenarTramos, type TramoPrecio } from '@/lib/precios-cantidad'
+import { datosFraccion, enPlural, erroresTramos, ordenarTramos, type TramoPrecio } from '@/lib/precios-cantidad'
 import { CalculadoraPesoUnitario, ContarPorPeso } from './peso-por-unidad'
 import { EditorTramos, ListaPreciosCantidad } from './precios-cantidad'
 import { esAdmin, type Rol } from '@/lib/permissions'
@@ -146,6 +146,8 @@ interface ProductoFormProps {
   forzarActivacion?: boolean
   /** Precios por cantidad que ya tiene el producto (solo un administrador los cambia) */
   preciosCantidad?: TramoPrecio[]
+  /** Precios por cantidad de la venta por fracción (desde tantos metros o kilos) */
+  preciosFraccion?: TramoPrecio[]
   /** Datos con los que empieza un producto nuevo (por ejemplo, el de un renglón de la recepción de mercancía) */
   nuevoInicial?: NuevoInicial
   /** Al crear: se llama con el id del producto nuevo; devuelve un mensaje si algo falla (el producto ya quedó creado) */
@@ -280,7 +282,7 @@ function estadoInicial(producto: ProductoExistente | undefined, margenDefault = 
 // Separa el nombre base de la familia y la característica en el nombre de cada producto ("Codo - PVC Presion").
 export const SEPARADOR_FAMILIA = ' - '
 
-export function ProductoForm({ categorias, proveedores, unidades, empleadoId, rol, producto, onSuccess, isSheet, margenDefault = 40, rutaVolver = '/dashboard/inventario', forzarActivacion = false, preciosCantidad = [], nuevoInicial, alCrear, contexto, revision = false, mapa = null }: ProductoFormProps) {
+export function ProductoForm({ categorias, proveedores, unidades, empleadoId, rol, producto, onSuccess, isSheet, margenDefault = 40, rutaVolver = '/dashboard/inventario', forzarActivacion = false, preciosCantidad = [], preciosFraccion = [], nuevoInicial, alCrear, contexto, revision = false, mapa = null }: ProductoFormProps) {
   const esEdicion = !!producto
   // Producto nuevo creado desde una categoría, familia y grupo del inventario: nombre, marca y categoría fijos
   const fijo = !esEdicion && !!contexto
@@ -291,6 +293,9 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
   const puedeEditarTramos = esAdmin(rol)
   const [usaCantidad, setUsaCantidad] = useState(preciosCantidad.length > 0)
   const [tramos, setTramos] = useState<TramoPrecio[]>(preciosCantidad)
+  // Los de la venta por fracción (desde 50 metros) van aparte de los de la unidad completa (desde 3 rollos)
+  const [usaCantidadFraccion, setUsaCantidadFraccion] = useState(preciosFraccion.length > 0)
+  const [tramosFraccion, setTramosFraccion] = useState<TramoPrecio[]>(preciosFraccion)
   const supabase = createClient()
   const router = useRouter()
   const { volver } = useNavegacion()
@@ -457,8 +462,20 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
     : form.proveedores.length > 0 ? Math.min(...form.proveedores.map(p => p.precio_costo)) : 0
   const datosTramos = {
     precioVenta: form.precio_venta, costo: costoBaseTramos, tieneIva: form.tiene_iva, ivaIncluido: form.iva_incluido,
-    porcentajeIva: form.porcentaje_iva, ventaPorFraccion: form.vender_por_fraccion,
+    porcentajeIva: form.porcentaje_iva
   }
+  const datosTramosFraccion = datosFraccion(datosTramos, form.precio_por_unidad_medida ?? 0, form.cantidad_total_unidad ?? 0, form.medida_venta)
+  const margenFraccion = margenResultante(
+    { costo: datosTramosFraccion.costo ?? 0, tieneIva: form.tiene_iva, ivaIncluido: form.iva_incluido, porcentajeIva: form.porcentaje_iva },
+    datosTramosFraccion.precioVenta) ?? margenDefault
+  const quitarErrorTramos = () => setErrors(prev => {
+    // El aviso del último intento de guardar deja de valer: el editor muestra los errores al día
+    if (!prev.tramos && !prev.tramosFraccion) return prev
+    const resto = { ...prev }
+    delete resto.tramos
+    delete resto.tramosFraccion
+    return resto
+  })
   const margenNormal = margenResultante(
     { costo: costoBaseTramos, tieneIva: form.tiene_iva, ivaIncluido: form.iva_incluido, porcentajeIva: form.porcentaje_iva },
     form.precio_venta) ?? margenDefault
@@ -476,13 +493,18 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
       if (tramos.length === 0) newErrors.tramos = 'Agrega al menos un precio por cantidad, o desactiva los precios por cantidad'
       else if (erroresCantidad.length > 0) newErrors.tramos = `Precios por cantidad: ${erroresCantidad[0]}`
     }
+    if (puedeEditarTramos && usaCantidadFraccion && form.vender_por_fraccion) {
+      const erroresFraccion = erroresTramos(tramosFraccion, datosTramosFraccion)
+      if (tramosFraccion.length === 0) newErrors.tramosFraccion = 'Agrega al menos un precio por cantidad de la fracción, o desactívalos'
+      else if (erroresFraccion.length > 0) newErrors.tramosFraccion = `Precios por cantidad de la fracción: ${erroresFraccion[0]}`
+    }
     if (form.proveedores.length === 0) newErrors.proveedores = 'Debes agregar al menos un proveedor'
     form.proveedores.forEach((p, i) => {
       if (!p.proveedor_id) newErrors[`proveedor_${i}`] = 'Selecciona un proveedor'
       if (p.precio_costo <= 0) newErrors[`precio_${i}`] = 'El precio debe ser mayor a 0'
     })
     setErrors(newErrors)
-    if (newErrors.tramos) toast.error(newErrors.tramos)
+    if (newErrors.tramos || newErrors.tramosFraccion) toast.error(newErrors.tramos ?? newErrors.tramosFraccion)
     return Object.keys(newErrors).length === 0
   }
 
@@ -490,9 +512,12 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
   // Devuelve el error, si lo hubo; no hace nada si no cambiaron o quien guarda no es administrador.
   const guardarPreciosCantidad = async (productoId: string): Promise<string | null> => {
     const nuevos = usaCantidad ? ordenarTramos(tramos) : []
-    if (!puedeEditarTramos || JSON.stringify(nuevos) === JSON.stringify(ordenarTramos(preciosCantidad))) return null
+    const nuevosFraccion = usaCantidadFraccion && form.vender_por_fraccion ? ordenarTramos(tramosFraccion) : []
+    if (!puedeEditarTramos || (JSON.stringify(nuevos) === JSON.stringify(ordenarTramos(preciosCantidad))
+      && JSON.stringify(nuevosFraccion) === JSON.stringify(ordenarTramos(preciosFraccion)))) return null
+    const limpios = (lista: TramoPrecio[]) => lista.map(t => ({ cantidad_minima: t.cantidad_minima, precio_unitario: t.precio_unitario }))
     const { error } = await supabase.rpc('guardar_precios_cantidad', {
-      p_productos: [{ producto_id: productoId, tramos: nuevos.map(t => ({ cantidad_minima: t.cantidad_minima, precio_unitario: t.precio_unitario })) }],
+      p_productos: [{ producto_id: productoId, tramos: limpios(nuevos), tramos_fraccion: limpios(nuevosFraccion) }],
       p_origen: 'producto',
     })
     return error ? error.message : null
@@ -1137,9 +1162,8 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
             <Switch
               id="vender_por_fraccion"
               checked={form.vender_por_fraccion}
-              // Activarla exige poner un precio por fracción, que solo cambia un administrador; apagarla sí se puede.
-              // Tampoco se activa si el producto tiene precios por cantidad (no se combinan).
-              disabled={!form.vender_por_fraccion && (!puedeCambiarPrecio || usaCantidad)}
+              // Activarla exige poner un precio por fracción, que solo cambia un administrador; apagarla sí se puede
+              disabled={!form.vender_por_fraccion && !puedeCambiarPrecio}
               onCheckedChange={(v) => handleChange('vender_por_fraccion', v)}
             />
             <Label htmlFor="vender_por_fraccion" className={`text-sm font-semibold ${form.vender_por_fraccion ? 'text-brand-yellow' : 'text-steel-300'}`}>
@@ -1204,14 +1228,30 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
         )}
 
         {form.vender_por_fraccion && (
-          <p className="flex items-start gap-1.5 rounded-xl bg-brand-yellow/10 p-2 text-xs text-brand-yellow">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            Al habilitar venta por fracción, este producto solo se podrá vender en fracciones. El precio de venta principal se ignora en las ventas; se usa el precio por unidad de medida.
+          <p className="text-xs text-suave">
+            Se vende de las dos formas: la unidad completa con su precio de venta, o por {form.medida_venta || 'fracción'} con este precio.
           </p>
         )}
-        {usaCantidad && !form.vender_por_fraccion && (
-          <p className="text-xs text-steel-500">No se combina con los precios por cantidad: para venderlo por fracción, desactívalos primero.</p>
-        )}
+
+        {form.vender_por_fraccion && (puedeEditarTramos ? (
+          <div className="space-y-3 border-t border-linea pt-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h4 className="font-bold text-tinta">Precio por cantidad de {enPlural(form.medida_venta || 'fracción')}</h4>
+                <p className="text-xs text-suave">Quien lleva varios {enPlural(form.medida_venta || 'fracción')} paga menos por cada uno, sin tener que llevar la unidad completa.</p>
+              </div>
+              <Switch id="usa_cantidad_fraccion" aria-label="Precios por cantidad de la fracción" checked={usaCantidadFraccion}
+                onCheckedChange={v => { setUsaCantidadFraccion(v); quitarErrorTramos() }} />
+            </div>
+            {usaCantidadFraccion && (
+              <EditorTramos id="tramos-fraccion" inicial={tramosFraccion} datos={datosTramosFraccion} margenNormal={margenFraccion}
+                onChange={t => { setTramosFraccion(t); quitarErrorTramos() }} />
+            )}
+            {errors.tramosFraccion && <p className="text-xs text-sale">{errors.tramosFraccion}</p>}
+          </div>
+        ) : preciosFraccion.length > 0 && (
+          <ListaPreciosCantidad tramos={preciosFraccion} precioVenta={form.precio_por_unidad_medida ?? 0} medida={form.medida_venta} />
+        ))}
       </div>
 
       {(puedeEditarTramos || preciosCantidad.length > 0) && (
@@ -1219,14 +1259,13 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
           <div className="flex items-center justify-between gap-3">
             <div>
               <h3 className="text-lg font-bold text-tinta">Precios por cantidad</h3>
-              <p className="text-xs text-steel-500">Desde cierta cantidad, cada unidad vale menos: un precio por paquete. Hasta 5.</p>
+              <p className="text-xs text-steel-500">{form.vender_por_fraccion ? 'Desde cierta cantidad de unidades completas, cada una vale menos.' : 'Desde cierta cantidad, cada unidad vale menos: un precio por paquete.'} Hasta 5.</p>
             </div>
             {puedeEditarTramos && (
               <div className="flex shrink-0 items-center gap-2">
                 <Switch
                   id="usa_cantidad"
                   checked={usaCantidad}
-                  disabled={!usaCantidad && form.vender_por_fraccion}
                   onCheckedChange={(v) => setUsaCantidad(v)}
                 />
                 <Label htmlFor="usa_cantidad" className={`text-sm font-semibold ${usaCantidad ? 'text-brand-yellow' : 'text-steel-300'}`}>
@@ -1238,26 +1277,17 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
 
           {puedeEditarTramos ? (
             <>
-              {!usaCantidad && form.vender_por_fraccion && (
-                <p className="text-xs text-steel-500">No se combina con la venta por fracción.</p>
+              {usaCantidad && form.vender_por_fraccion && (
+                <h4 className="text-sm font-semibold text-suave">Unidades completas</h4>
               )}
               {usaCantidad && (
                 <EditorTramos id="tramos" inicial={tramos} datos={datosTramos} margenNormal={margenNormal}
-                  onChange={t => {
-                    setTramos(t)
-                    // El aviso del último intento de guardar deja de valer: el editor muestra los errores al día
-                    setErrors(prev => {
-                      if (!prev.tramos) return prev
-                      const resto = { ...prev }
-                      delete resto.tramos
-                      return resto
-                    })
-                  }} />
+                  onChange={t => { setTramos(t); quitarErrorTramos() }} />
               )}
             </>
           ) : (
             <>
-              <ListaPreciosCantidad tramos={preciosCantidad} precioVenta={form.precio_venta} />
+              {preciosCantidad.length > 0 && <ListaPreciosCantidad tramos={preciosCantidad} precioVenta={form.precio_venta} />}
               <p className="text-xs text-steel-500">Solo un administrador cambia los precios por cantidad.</p>
             </>
           )}

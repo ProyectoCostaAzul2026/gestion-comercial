@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { BotonAtras } from '@/components/ui/boton-atras'
 import { AlertTriangle, Boxes, Check, Package, Pencil, Ruler, X } from 'lucide-react'
 import { ListaPreciosCantidad } from '@/components/modulos/precios-cantidad'
+import { enPlural } from '@/lib/precios-cantidad'
 import { BotonAccionesProducto } from '@/components/modulos/acciones-inventario'
 import { traerTodo } from '@/lib/supabase/traer-todo'
 import { esAdmin } from '@/lib/permissions'
@@ -29,6 +30,7 @@ export default async function DetalleProductoPage({
       tiene_iva, iva_incluido, porcentaje_iva,
       stock_bodega, stock_almacen, stock_actual, stock_minimo,
       prioridad, unidad_medida, imagen_url, familia_id, caracteristica, categoria_id,
+      medida_venta, precio_por_unidad_medida,
       categorias_producto(nombre)
     `)
     .eq('id', id)
@@ -39,7 +41,7 @@ export default async function DetalleProductoPage({
   // Últimos cambios de precio: la tabla solo la pueden leer los administradores (RLS), así que a un empleado le llega vacía
   // La revisión se lee aparte: si falta la migración revision_productos, el detalle sigue funcionando sin el bloque Estado
   // Las ubicaciones también van aparte: sin la migración mapa_local el detalle no muestra «¿Dónde está?»
-  const [{ data: cambiosPrecio }, { data: tramos }, { data: categorias }, { data: familias }, { data: perfil }, { data: revision, error: errorRevision }, dondeEsta] = await Promise.all([
+  const [{ data: cambiosPrecio }, { data: tramos }, { data: tramosFraccion }, { data: categorias }, { data: familias }, { data: perfil }, { data: revision, error: errorRevision }, dondeEsta] = await Promise.all([
     supabase
       .from('historial_precios')
       .select('id, campo, cantidad_minima, precio_anterior, precio_nuevo, origen, created_at, usuario:profiles(nombre_completo)')
@@ -47,6 +49,7 @@ export default async function DetalleProductoPage({
       .order('created_at', { ascending: false })
       .limit(10),
     supabase.from('precios_cantidad').select('cantidad_minima, precio_unitario').eq('producto_id', id).order('cantidad_minima'),
+    supabase.from('precios_fraccion').select('cantidad_minima, precio_unitario').eq('producto_id', id).order('cantidad_minima'),
     supabase.from('categorias_producto').select('id, nombre').order('nombre'),
     traerTodo((desde, hasta) => supabase.from('producto_familias').select('id, nombre_base').order('id').range(desde, hasta)),
     supabase.from('profiles').select('rol').eq('id', user.id).single(),
@@ -55,6 +58,7 @@ export default async function DetalleProductoPage({
   ])
   const revisor = (revision?.revisor as { nombre_completo: string } | null)?.nombre_completo ?? null
   const preciosCantidad = (tramos ?? []).map(t => ({ cantidad_minima: t.cantidad_minima, precio_unitario: Number(t.precio_unitario) }))
+  const preciosFraccion = (tramosFraccion ?? []).map(t => ({ cantidad_minima: t.cantidad_minima, precio_unitario: Number(t.precio_unitario) }))
   const ETIQUETA_CAMPO: Record<string, string> = { precio_venta: 'Precio de venta', precio_por_unidad_medida: 'Precio por fracción' }
   const ETIQUETA_ORIGEN: Record<string, string> = { escala: 'Escala de precios', grupo: 'Grupo de medidas', producto: 'Producto' }
 
@@ -183,10 +187,13 @@ export default async function DetalleProductoPage({
             </section>
           )}
 
-          {preciosCantidad.length > 0 && (
+          {(preciosCantidad.length > 0 || preciosFraccion.length > 0) && (
             <section className="space-y-2.5">
               <h2 className={TITULO}>Precios por cantidad</h2>
-              <ListaPreciosCantidad tramos={preciosCantidad} precioVenta={precio} />
+              {preciosCantidad.length > 0 && <ListaPreciosCantidad tramos={preciosCantidad} precioVenta={precio} />}
+              {preciosFraccion.length > 0 && (
+                <ListaPreciosCantidad tramos={preciosFraccion} precioVenta={Number(producto.precio_por_unidad_medida ?? 0)} medida={producto.medida_venta || 'fracción'} />
+              )}
             </section>
           )}
 
@@ -212,7 +219,9 @@ export default async function DetalleProductoPage({
                   return (
                     <li key={c.id} className="border-b border-linea px-4 py-3 last:border-0">
                       <p className="text-[15px] text-tinta">
-                        {c.campo === 'precio_cantidad' ? `Precio desde ${c.cantidad_minima ?? '?'} unidades` : ETIQUETA_CAMPO[c.campo] ?? c.campo}:{' '}
+                        {c.campo === 'precio_cantidad' ? `Precio desde ${c.cantidad_minima ?? '?'} unidades`
+                          : c.campo === 'precio_fraccion' ? `Precio desde ${c.cantidad_minima ?? '?'} ${enPlural(producto.medida_venta || 'fracción')}`
+                          : ETIQUETA_CAMPO[c.campo] ?? c.campo}:{' '}
                         <span className="cifra text-base">{c.precio_anterior != null ? pesos(Number(c.precio_anterior)) : 'sin precio'}</span> a{' '}
                         <span className="cifra text-base font-bold">{c.precio_nuevo != null ? pesos(Number(c.precio_nuevo)) : 'sin precio'}</span>
                       </p>

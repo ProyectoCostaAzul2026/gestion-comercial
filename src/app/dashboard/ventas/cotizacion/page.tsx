@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { ordenarTramos, type TramoPrecio } from '@/lib/precios-cantidad'
 import { redirect } from 'next/navigation'
 import { BotonAtras } from '@/components/ui/boton-atras'
 import { CotizacionForm, type CotizacionDesdeWeb } from '@/components/modulos/cotizacion-form'
@@ -40,7 +41,7 @@ async function cargarCotizacionWeb(supabase: Awaited<ReturnType<typeof createCli
   const ids = [...new Set(p.items.map(i => i.producto_id))]
   const [{ data: productos }, { data: promociones }] = await Promise.all([
     supabase.from('productos')
-      .select('id, nombre, codigo, precio_venta, stock_almacen, tiene_iva, iva_incluido, porcentaje_iva, imagen_url, precio_por_unidad_medida, precios_cantidad(cantidad_minima, precio_unitario)')
+      .select('id, nombre, codigo, precio_venta, stock_almacen, tiene_iva, iva_incluido, porcentaje_iva, imagen_url, vender_por_fraccion, medida_venta, cantidad_minima_venta, precio_por_unidad_medida, precios_cantidad(cantidad_minima, precio_unitario), precios_fraccion(cantidad_minima, precio_unitario)')
       .in('id', ids),
     supabase.rpc('promociones_vigentes', { p_productos: ids }),
   ])
@@ -50,8 +51,8 @@ async function cargarCotizacionWeb(supabase: Awaited<ReturnType<typeof createCli
     productos: (productos ?? []).map(pr => ({
       ...pr,
       promocion: promocionDe.get(pr.id) ?? null,
-      precios_cantidad: [...((pr as { precios_cantidad?: { cantidad_minima: number; precio_unitario: number }[] }).precios_cantidad ?? [])]
-        .sort((a, b) => a.cantidad_minima - b.cantidad_minima),
+      precios_cantidad: ordenarTramos((pr.precios_cantidad ?? []) as TramoPrecio[]),
+      precios_fraccion: ordenarTramos((pr.precios_fraccion ?? []) as TramoPrecio[]),
     })) as unknown as CotizacionDesdeWeb['productos'],
   }
 }

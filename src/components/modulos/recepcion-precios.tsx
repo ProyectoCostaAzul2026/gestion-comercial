@@ -11,7 +11,7 @@ import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { precioPropuesto, preciosDelRenglon } from '@/lib/recepcion'
+import { margenEscrito, precioPropuesto, preciosDelRenglon } from '@/lib/recepcion'
 import { INPUT_CLS, LABEL_CLS } from './producto-form'
 import { nombreConMedida, pesos, type RecepcionVista, type RenglonVista } from './recepcion-tipos'
 
@@ -48,18 +48,31 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault }: {
   const [margenAplicado, setMargenAplicado] = useState(margenDefault)
   const [reproponer, setReproponer] = useState(false)
   const [editados, setEditados] = useState<Record<string, string>>({})
+  // Margen propio de un renglón, mientras se escribe: manda sobre el general y calcula su precio
+  const [margenes, setMargenes] = useState<Record<string, string>>({})
   const [guardando, setGuardando] = useState(false)
   const propuesta = (r: RenglonVista) => (!reproponer && r.precio_aprobado != null
     ? String(r.precio_aprobado)
     : String(precioPropuesto(r.producto!.precio_venta, sugeridoDe(r, margenAplicado), r.producto!.activo)))
   const precios: Record<string, string> = Object.fromEntries(conProducto.map(r => [r.id, editados[r.id] ?? propuesta(r)]))
-  const ponerPrecio = (id: string, valor: string) => setEditados(prev => ({ ...prev, [id]: valor }))
+  // Al cambiar el precio, el margen vuelve a mostrar el que deja ese precio
+  const ponerPrecio = (id: string, valor: string) => {
+    setEditados(prev => ({ ...prev, [id]: valor }))
+    setMargenes(prev => { const { [id]: _quitado, ...resto } = prev; void _quitado; return resto })
+  }
+  const ponerMargen = (r: RenglonVista, valor: string) => {
+    setMargenes(prev => ({ ...prev, [r.id]: valor }))
+    const m = margenEscrito(valor)
+    const precio = m == null ? 0 : sugeridoDe(r, m)
+    if (precio > 0) setEditados(prev => ({ ...prev, [r.id]: String(precio) }))
+  }
 
   const proponerConMargen = () => {
     if (!margenValido) { toast.error('El margen debe estar entre 0 y 99'); return }
     setMargenAplicado(margenNum)
     setReproponer(true)
     setEditados({})
+    setMargenes({})
   }
 
   const aprobar = async () => {
@@ -83,6 +96,7 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault }: {
     toast.success(`Precios aprobados: ${data} producto${data === 1 ? '' : 's'}`, { description: 'Ya se puede contar la mercancía.' })
     setReproponer(false)
     setEditados({})
+    setMargenes({})
     router.refresh()
   }
 
@@ -105,7 +119,7 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault }: {
         </div>
         <p className="text-xs text-steel-300">
           Se propone el mayor entre el precio actual y el sugerido, para no bajar precios sin querer; en un producto nuevo,
-          el sugerido. Puedes cambiar cualquiera. Al aprobar se guardan el costo y la referencia de {recepcion.proveedor_nombre}
+          el sugerido. En cada producto puedes escribir su propio margen o su precio. Al aprobar se guardan el costo y la referencia de {recepcion.proveedor_nombre}
           {' '}y el precio de venta, y los productos nuevos quedan activos. Los empleados cuentan cada renglón cuando
           su precio está aprobado: apruébalos antes del conteo (y otra vez si se agregan renglones o cambia un costo).
         </p>
@@ -121,7 +135,9 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault }: {
         {conProducto.map(r => {
           const p = r.producto!
           const precioNum = Number(precios[r.id] ?? '')
-          const calc = preciosDelRenglon(r.costo_unitario, recepcion.costos_con_iva, ivaDe(r), margenValido ? margenNum : margenDefault, precioNum)
+          const propio = margenEscrito(margenes[r.id])
+          const calc = preciosDelRenglon(r.costo_unitario, recepcion.costos_con_iva, ivaDe(r), propio ?? (margenValido ? margenNum : margenDefault), precioNum)
+          const margenMostrado = margenes[r.id] ?? (calc.margen != null ? String(calc.margen) : '')
           const cambioCosto = r.costo_anterior && r.costo_anterior > 0 && r.costo_unitario > 0
             ? Math.round(((calc.costoNuevo - r.costo_anterior) / r.costo_anterior) * 1000) / 10 : null
           const aprobado = r.precio_aprobado != null && Number(r.precio_aprobado) === precioNum
@@ -142,7 +158,7 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault }: {
                 )}
                 {p.tiene_iva && <span>· {p.iva_incluido ? 'con IVA' : 'sin IVA'}</span>}
               </p>
-              <div className="grid grid-cols-3 items-end gap-2">
+              <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-4">
                 <div>
                   <p className={LABEL_CLS}>Actual</p>
                   <p className="text-sm text-tinta">{pesos(p.precio_venta)}</p>
@@ -155,19 +171,24 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault }: {
                   ) : <p className="text-sm text-steel-500">{calc.sugerido > 0 ? pesos(calc.sugerido) : '—'}</p>}
                 </div>
                 <div className="space-y-1">
+                  <Label htmlFor={`margen-${r.id}`} className={LABEL_CLS}>Margen %</Label>
+                  <Input id={`margen-${r.id}`} type="number" inputMode="decimal" min={0} max={99} step="0.5" value={margenMostrado} disabled={!editable || !(r.costo_unitario > 0)}
+                    onChange={e => ponerMargen(r, e.target.value)} className={`h-11 ${INPUT_CLS} ${calc.margen != null && calc.margen < 0 ? 'text-sale' : ''}`} />
+                </div>
+                <div className="space-y-1">
                   <Label htmlFor={`precio-${r.id}`} className={LABEL_CLS}>Precio nuevo</Label>
                   <Input id={`precio-${r.id}`} type="number" inputMode="decimal" min={0} step={50} value={precios[r.id] ?? ''} disabled={!editable}
-                    onChange={e => ponerPrecio(r.id, e.target.value)} className={`h-10 ${INPUT_CLS}`} />
+                    onChange={e => ponerPrecio(r.id, e.target.value)} className={`cifra h-11 text-lg font-bold ${INPUT_CLS}`} />
                 </div>
               </div>
               <p className="text-xs text-steel-300">
-                {calc.margen != null && (
-                  <span className={calc.margen < 0 ? 'font-semibold text-sale' : ''}>
-                    Margen {calc.margen.toLocaleString('es-CO')} %{calc.margen < 0 ? ': queda bajo el costo' : ''}
-                  </span>
+                {calc.margen != null && calc.margen < 0 && <span className="font-semibold text-sale">Queda bajo el costo. </span>}
+                {margenes[r.id] != null && propio == null && <span className="font-semibold text-sale">El margen va de 0 a 99. </span>}
+                {margenes[r.id] != null && propio != null && calc.margen != null && Math.abs(calc.margen - propio) >= 0.1 && (
+                  <span>Con el precio redondeado, el margen queda en {calc.margen.toLocaleString('es-CO')} %. </span>
                 )}
-                {p.vender_por_fraccion && <span> · Se vende por fracción: revisa su precio por unidad de medida en Editar producto.</span>}
-                {r.tiene_tramos && <span> · Tiene precios por cantidad: revísalos en Editar producto.</span>}
+                {p.vender_por_fraccion && <span>Se vende por fracción: revisa su precio por {p.medida_venta || 'unidad de medida'} en Editar producto. </span>}
+                {r.tiene_tramos && <span>Tiene precios por cantidad: revísalos en Editar producto.</span>}
               </p>
             </li>
           )

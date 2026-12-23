@@ -71,6 +71,180 @@ export type Database = {
         }
         Relationships: []
       }
+      duplicados_llaves: {
+        Row: {
+          cantidad: number
+          cantidad_devuelta: number
+          cliente_id: string | null
+          cliente_nombre: string | null
+          cliente_telefono: string | null
+          created_at: string
+          estado: string
+          hecha_por: string | null
+          id: string
+          nombre_modelo: string
+          notas: string | null
+          numero: number
+          producto_id: string
+          registrado_por: string | null
+          venta_id: string | null
+          venta_item_id: string | null
+        }
+        Insert: {
+          cantidad?: number
+          cantidad_devuelta?: number
+          cliente_id?: string | null
+          cliente_nombre?: string | null
+          cliente_telefono?: string | null
+          created_at?: string
+          estado?: string
+          hecha_por?: string | null
+          id?: string
+          nombre_modelo: string
+          notas?: string | null
+          numero?: number
+          producto_id: string
+          registrado_por?: string | null
+          venta_id?: string | null
+          venta_item_id?: string | null
+        }
+        Update: {
+          cantidad?: number
+          cantidad_devuelta?: number
+          cliente_id?: string | null
+          cliente_nombre?: string | null
+          cliente_telefono?: string | null
+          created_at?: string
+          estado?: string
+          hecha_por?: string | null
+          id?: string
+          nombre_modelo?: string
+          notas?: string | null
+          numero?: number
+          producto_id?: string
+          registrado_por?: string | null
+          venta_id?: string | null
+          venta_item_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "duplicados_llaves_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "duplicados_llaves_hecha_por_fkey"
+            columns: ["hecha_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "duplicados_llaves_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "productos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "duplicados_llaves_registrado_por_fkey"
+            columns: ["registrado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "duplicados_llaves_venta_id_fkey"
+            columns: ["venta_id"]
+            isOneToOne: false
+            referencedRelation: "ventas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "duplicados_llaves_venta_item_id_fkey"
+            columns: ["venta_item_id"]
+            isOneToOne: false
+            referencedRelation: "venta_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      duplicados_llaves_pasos: {
+        Row: {
+          cantidad: number
+          costo_unitario: number
+          created_at: string
+          duplicado_id: string
+          hecho_por: string | null
+          id: string
+          medio: string | null
+          monto: number
+          nota: string | null
+          producto_id: string | null
+          registrado_por: string | null
+          tipo: string
+        }
+        Insert: {
+          cantidad?: number
+          costo_unitario?: number
+          created_at?: string
+          duplicado_id: string
+          hecho_por?: string | null
+          id?: string
+          medio?: string | null
+          monto?: number
+          nota?: string | null
+          producto_id?: string | null
+          registrado_por?: string | null
+          tipo: string
+        }
+        Update: {
+          cantidad?: number
+          costo_unitario?: number
+          created_at?: string
+          duplicado_id?: string
+          hecho_por?: string | null
+          id?: string
+          medio?: string | null
+          monto?: number
+          nota?: string | null
+          producto_id?: string | null
+          registrado_por?: string | null
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "duplicados_llaves_pasos_duplicado_id_fkey"
+            columns: ["duplicado_id"]
+            isOneToOne: false
+            referencedRelation: "duplicados_llaves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "duplicados_llaves_pasos_hecho_por_fkey"
+            columns: ["hecho_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "duplicados_llaves_pasos_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "productos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "duplicados_llaves_pasos_registrado_por_fkey"
+            columns: ["registrado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_conexion: {
         Row: {
           actualizado_en: string
@@ -1522,6 +1696,7 @@ export type Database = {
       }
       facturas_proveedor: {
         Row: {
+          adjuntos: Json
           created_at: string
           estado: string
           fecha_emision: string
@@ -1535,6 +1710,7 @@ export type Database = {
           saldo_pendiente: number
         }
         Insert: {
+          adjuntos?: Json
           created_at?: string
           estado?: string
           fecha_emision: string
@@ -1548,6 +1724,7 @@ export type Database = {
           saldo_pendiente: number
         }
         Update: {
+          adjuntos?: Json
           created_at?: string
           estado?: string
           fecha_emision?: string
@@ -2363,9 +2540,42 @@ export type Database = {
           },
         ]
       }
+      precios_fraccion: {
+        Row: {
+          cantidad_minima: number
+          created_at: string
+          id: string
+          precio_unitario: number
+          producto_id: string
+        }
+        Insert: {
+          cantidad_minima: number
+          created_at?: string
+          id?: string
+          precio_unitario: number
+          producto_id: string
+        }
+        Update: {
+          cantidad_minima?: number
+          created_at?: string
+          id?: string
+          precio_unitario?: number
+          producto_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "precios_fraccion_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "productos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       producto_familias: {
         Row: {
           created_at: string
+          es_llave: boolean
           id: string
           imagen_enlace: string | null
           imagen_subida: string | null
@@ -2374,6 +2584,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          es_llave?: boolean
           id?: string
           imagen_enlace?: string | null
           imagen_subida?: string | null
@@ -2382,6 +2593,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          es_llave?: boolean
           id?: string
           imagen_enlace?: string | null
           imagen_subida?: string | null
@@ -3245,6 +3457,7 @@ export type Database = {
       }
       recepcion_items: {
         Row: {
+          antes: Json | null
           cantidad_almacen: number
           cantidad_averiada: number
           cantidad_contada: number | null
@@ -3264,6 +3477,7 @@ export type Database = {
           stock_ingresado: number
         }
         Insert: {
+          antes?: Json | null
           cantidad_almacen?: number
           cantidad_averiada?: number
           cantidad_contada?: number | null
@@ -3283,6 +3497,7 @@ export type Database = {
           stock_ingresado?: number
         }
         Update: {
+          antes?: Json | null
           cantidad_almacen?: number
           cantidad_averiada?: number
           cantidad_contada?: number | null
@@ -4130,7 +4345,28 @@ export type Database = {
           venta_id: string | null
         }
       }
+      eliminar_recepcion: {
+        Args: { p_recepcion_id: string }
+        Returns: Json
+      }
+      garantia_duplicado_llave: {
+        Args: {
+          p_cantidad?: number
+          p_duplicado_id: string
+          p_hecho_por?: string
+          p_medio?: string
+          p_monto?: number
+          p_nota?: string
+          p_producto_id?: string
+          p_tipo: string
+        }
+        Returns: Json
+      }
       personal_activo: { Args: never; Returns: boolean }
+      registrar_duplicados_llave: {
+        Args: { p_llaves: Json }
+        Returns: string[]
+      }
       vincular_venta_cobro: {
         Args: { p_id: string; p_venta_id: string }
         Returns: undefined
@@ -4347,6 +4583,7 @@ export type Database = {
           precio_por_unidad_medida: number
           precio_venta: number
           precios_cantidad: Json
+          precios_fraccion: Json
           promocion: Json
           remanente_fraccion: number
           similitud: number
@@ -4655,6 +4892,8 @@ export type Database = {
       }
       ruta_ubicacion: { Args: { p_id: string }; Returns: string }
       texto_ubicaciones_producto: { Args: { p_producto_id: string }; Returns: string }
+      mapa_completo: { Args: never; Returns: Json }
+      mapa_conteos: { Args: never; Returns: Json }
       marcar_productos_revisados: {
         Args: { p_ids: string[] }
         Returns: number
@@ -4976,6 +5215,7 @@ export type Database = {
           precio: number
           precio_por_unidad_medida: number | null
           precios_cantidad: Json
+          precios_fraccion: Json
           promociones: Json
           producto_id: string
           vender_por_fraccion: boolean
@@ -5009,6 +5249,7 @@ export type Database = {
           precio: number
           precio_por_unidad_medida?: number | null
           precios_cantidad?: Json
+          precios_fraccion?: Json
           promociones?: Json
           producto_id: string
           vender_por_fraccion?: boolean
@@ -5042,6 +5283,7 @@ export type Database = {
           precio?: number
           precio_por_unidad_medida?: number | null
           precios_cantidad?: Json
+          precios_fraccion?: Json
           promociones?: Json
           producto_id?: string
           vender_por_fraccion?: boolean

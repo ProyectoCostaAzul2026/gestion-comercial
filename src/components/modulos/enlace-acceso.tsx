@@ -9,19 +9,22 @@ import { enlaceWhatsApp } from '@/lib/whatsapp'
 /**
  * Enlace para que un empleado cree su contraseña, listo para mandarlo por WhatsApp o copiarlo.
  * Reemplaza al correo: el correo de Supabase del plan gratuito solo llega a los miembros del equipo del proyecto.
+ * Abrirlo no lo gasta (WhatsApp lo abre para la vista previa): ver src/lib/acceso-empleado.ts.
  */
-export function EnlaceAcceso({ enlace, nombre, telefono, nuevo = false }: {
+export function EnlaceAcceso({ enlace, nombre, telefono, nuevo = false, dias = 7 }: {
   enlace: string
   nombre: string
   telefono?: string | null
   /** Empleado recién creado (cambia el texto del mensaje) */
   nuevo?: boolean
+  /** Días que sirve */
+  dias?: number
 }) {
   const [copiado, setCopiado] = useState(false)
   const primerNombre = nombre.trim().split(/\s+/)[0] || ''
   const texto = nuevo
-    ? `Hola ${primerNombre}, ya tienes usuario en el sistema de Ferreléctricos Costa Azul. Entra a este enlace para crear tu contraseña: ${enlace}`
-    : `Hola ${primerNombre}, entra a este enlace para crear tu nueva contraseña del sistema de Ferreléctricos Costa Azul: ${enlace}`
+    ? `Hola ${primerNombre}, ya tienes usuario en el sistema de Ferreléctricos Costa Azul. Abre este enlace, escribe tu contraseña y entras de una vez: ${enlace}`
+    : `Hola ${primerNombre}, abre este enlace, escribe tu nueva contraseña del sistema de Ferreléctricos Costa Azul y entras de una vez: ${enlace}`
   const whatsapp = enlaceWhatsApp(telefono, texto) ?? `https://wa.me/?text=${encodeURIComponent(texto)}`
 
   const copiar = async () => {
@@ -42,8 +45,8 @@ export function EnlaceAcceso({ enlace, nombre, telefono, nuevo = false }: {
         <div>
           <h2 className="text-lg font-bold text-tinta">{nuevo ? `Envíale a ${primerNombre} su enlace de acceso` : 'Enlace para crear una contraseña nueva'}</h2>
           <p className="text-[15px] text-suave">
-            Con este enlace {primerNombre || 'el empleado'} crea su contraseña desde cualquier celular. Sirve una sola vez y
-            vence en una hora: mándalo ya.
+            {primerNombre || 'El empleado'} lo abre, escribe su contraseña y queda dentro del sistema. Sirve {dias === 1 ? 'un día' : `${dias} días`},
+            hasta que guarde la contraseña.
           </p>
         </div>
       </div>
@@ -65,27 +68,28 @@ export function EnlaceAcceso({ enlace, nombre, telefono, nuevo = false }: {
 
 /** Botón de la ficha del empleado: genera un enlace nuevo para cambiar la contraseña */
 export function GenerarEnlaceContrasena({ empleadoId, nombre, telefono }: { empleadoId: string; nombre: string; telefono?: string | null }) {
-  const [enlace, setEnlace] = useState<string | null>(null)
+  const [enlace, setEnlace] = useState<{ enlace: string; dias: number } | null>(null)
   const [generando, setGenerando] = useState(false)
 
   const generar = async () => {
     setGenerando(true)
     try {
       const r = await enlaceNuevaContrasena(empleadoId)
-      setEnlace(r.enlace)
+      if (r.error !== undefined) throw new Error(r.error)
+      setEnlace(r)
     } catch (e) {
-      toast.error('No se pudo generar el enlace: ' + (e as Error).message)
+      toast.error('No se pudo generar el enlace', { description: (e as Error).message })
     } finally {
       setGenerando(false)
     }
   }
 
-  if (enlace) return <EnlaceAcceso enlace={enlace} nombre={nombre} telefono={telefono} />
+  if (enlace) return <EnlaceAcceso enlace={enlace.enlace} dias={enlace.dias} nombre={nombre} telefono={telefono} />
   return (
     <button type="button" onClick={generar} disabled={generando}
       className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-linea bg-superficie text-[15px] font-semibold text-tinta hover:bg-superficie-2 disabled:opacity-60">
       <KeyRound className="size-5 text-enlace" strokeWidth={1.75} aria-hidden />
-      {generando ? 'Generando…' : 'Generar enlace para cambiar la contraseña'}
+      {generando ? 'Generando…' : 'Generar enlace para crear o cambiar la contraseña'}
     </button>
   )
 }

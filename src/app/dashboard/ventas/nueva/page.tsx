@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { ordenarTramos, type TramoPrecio } from '@/lib/precios-cantidad'
 import { redirect } from 'next/navigation'
 import { VentasParalelas } from '@/components/modulos/ventas-paralelas'
 import { COLUMNAS_VENTA_EN_CURSO, type VentaEnCurso } from '@/lib/ventas-en-curso'
@@ -86,10 +87,11 @@ async function cargarPedido(supabase: Awaited<ReturnType<typeof createClient>>, 
   return {
     pedido: p,
     productos: (productos ?? []).map(pr => {
-      const { precios_cantidad, ...resto } = pr as typeof pr & { precios_cantidad: { cantidad_minima: number; precio_unitario: number }[] | null }
+      const { precios_cantidad, precios_fraccion, ...resto } = pr as typeof pr & Record<'precios_cantidad' | 'precios_fraccion', TramoPrecio[] | null>
       return {
         ...resto,
-        precios_cantidad: [...(precios_cantidad ?? [])].sort((a, b) => a.cantidad_minima - b.cantidad_minima),
+        precios_cantidad: ordenarTramos(precios_cantidad ?? []),
+        precios_fraccion: ordenarTramos(precios_fraccion ?? []),
         promocion: promocionDe.get(resto.id) ?? null,
       }
     }) as unknown as PedidoParaVender['productos'],

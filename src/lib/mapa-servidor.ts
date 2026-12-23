@@ -1,9 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/supabase/database.types'
-import { traerTodo } from '@/lib/supabase/traer-todo'
 import type { Estructura, Planta, Ubicacion } from '@/lib/mapa'
 
-/** Solo lo que usa el mapa: son más de mil ubicaciones y viajan al navegador */
 const COLUMNAS_UBICACION = 'id, codigo, nombre, tipo, area, planta_id, padre_id, x, y, z, ancho, fondo, alto, rotacion, orden, frente, cuerpo, color, forma, columnas, descripcion, foto, es_partida, activo'
 
 export interface DatosMapa {
@@ -25,13 +23,6 @@ function comoUbicacion(u: FilaUbicacion): Ubicacion {
     ancho: n(u.ancho), fondo: n(u.fondo), alto: n(u.alto), rotacion: Number(u.rotacion), columnas: Number(u.columnas),
     frente: u.frente as Ubicacion['frente'], cuerpo: u.cuerpo as Ubicacion['cuerpo'], forma: u.forma as Ubicacion['forma'],
   } as Ubicacion
-}
-
-/** Todas las ubicaciones activas del mapa */
-export async function leerUbicaciones(supabase: SupabaseClient<Database>): Promise<{ data: Ubicacion[]; error: string | null }> {
-  const { data, error } = await traerTodo((desde, hasta) =>
-    supabase.from('ubicaciones').select(COLUMNAS_UBICACION).eq('activo', true).order('id').range(desde, hasta))
-  return { data: (data ?? []).map(u => comoUbicacion(u as unknown as FilaUbicacion)), error: error?.message ?? null }
 }
 
 export interface UbicacionesProducto {
@@ -61,32 +52,61 @@ export async function ubicacionesDelProducto(supabase: SupabaseClient<Database>,
   return { ...base, ubicaciones: (data ?? []).map(u => comoUbicacion(u as unknown as FilaUbicacion)), hayMapa: !error }
 }
 
-/** Todo el mapa del local. Si falta la migración mapa_local, devuelve el error y listas vacías. */
-export async function cargarMapa(supabase: SupabaseClient<Database>): Promise<DatosMapa> {
-  const [plantas, estructura, ubicaciones, asignaciones] = await Promise.all([
-    supabase.from('mapa_plantas').select('*').order('nivel'),
-    supabase.from('mapa_estructura').select('*').order('id'),
-    leerUbicaciones(supabase),
-    traerTodo((desde, hasta) => supabase.from('producto_ubicaciones').select('ubicacion_id, estado, producto_id').order('producto_id').order('ubicacion_id').range(desde, hasta)),
-  ])
-  const error = plantas.error?.message ?? estructura.error?.message ?? ubicaciones.error ?? asignaciones.error?.message ?? null
-  const conteos: DatosMapa['conteos'] = {}
-  for (const a of asignaciones.data ?? []) {
-    const c = (conteos[a.ubicacion_id] ??= { total: 0, porConfirmar: 0 })
-    c.total++
-    if (a.estado === 'por_confirmar') c.porConfirmar++
-  }
+type Conteos = Record<string, [total: number, porConfirmar: number]>
+
+/** Lo que devuelve mapa_completo(): las ubicaciones vienen sin los campos vacíos ni los que tienen su valor por defecto */
+export interface MapaCompacto {
+  plantas: Planta[]
+  estructura: Estructura[]
+  ubicaciones: (Pick<Ubicacion, 'id' | 'codigo' | 'nombre' | 'tipo' | 'area' | 'planta_id'> & Partial<Ubicacion>)[]
+  conteos: Conteos
+  error?: string
+}
+
+const POR_DEFECTO = {
+  padre_id: null, x: null, y: null, z: 0, ancho: null, fondo: null, alto: null, rotacion: 0, orden: 0, frente: null, cuerpo: null, color: null,
+  forma: null, columnas: 1, descripcion: null, foto: null, es_partida: false, activo: true,
+} satisfies Partial<Ubicacion>
+
+const comoConteos = (c: Conteos): DatosMapa['conteos'] =>
+  Object.fromEntries(Object.entries(c).map(([id, [total, porConfirmar]]) => [id, { total, porConfirmar }]))
+
+export function expandirMapa(m: MapaCompacto): DatosMapa {
   return {
-    plantas: (plantas.data ?? []).map(p => ({
-      ...p, ancho_m: Number(p.ancho_m), fondo_m: Number(p.fondo_m), altura_m: Number(p.altura_m),
-      piso_x: n(p.piso_x), piso_y: n(p.piso_y), piso_ancho: n(p.piso_ancho), piso_fondo: n(p.piso_fondo),
-    })),
-    estructura: (estructura.data ?? []).map(e => ({
-      ...e, tipo: e.tipo as Estructura['tipo'], x: Number(e.x), y: Number(e.y), ancho: Number(e.ancho), fondo: Number(e.fondo),
-      alto: Number(e.alto), rotacion: Number(e.rotacion),
-    })),
-    ubicaciones: ubicaciones.data,
-    conteos,
-    error,
+    plantas: m.plantas.map(p => ({ ...p, piso_x: p.piso_x ?? null, piso_y: p.piso_y ?? null, piso_ancho: p.piso_ancho ?? null, piso_fondo: p.piso_fondo ?? null })),
+    estructura: m.estructura.map(e => ({ ...e, nombre: e.nombre ?? null, destino_planta_id: e.destino_planta_id ?? null })),
+    ubicaciones: m.ubicaciones.map(u => ({ ...POR_DEFECTO, ...u })),
+    conteos: comoConteos(m.conteos),
+    error: m.error ?? null,
   }
+}
+
+/** Todo el mapa del local en una sola consulta (mapa_completo). Si falla, devuelve el error y listas vacías. */
+export async function pedirMapa(supabase: SupabaseClient<Database>): Promise<MapaCompacto> {
+  const { data, error } = await supabase.rpc('mapa_completo')
+  return error || !data ? { plantas: [], estructura: [], ubicaciones: [], conteos: {}, error: error?.message ?? 'sin respuesta' } : data as unknown as MapaCompacto
+}
+
+export const cargarMapa = async (supabase: SupabaseClient<Database>): Promise<DatosMapa> => expandirMapa(await pedirMapa(supabase))
+
+/** Vuelve a contar los productos de cada ubicación, sin traer otra vez el mapa */
+export async function cargarConteos(supabase: SupabaseClient<Database>): Promise<DatosMapa['conteos'] | null> {
+  const { data } = await supabase.rpc('mapa_conteos')
+  return data ? comoConteos(data as unknown as Conteos) : null
+}
+
+// El mapa ya abierto se guarda mientras viva la pestaña: la ventana «¿Dónde está?» lo muestra al instante la segunda vez
+const VIGENCIA = 10 * 60_000
+let enMemoria: { mapa: DatosMapa; en: number } | null = null
+let pidiendo: Promise<DatosMapa> | null = null
+
+export function recordarMapa(mapa: DatosMapa) {
+  if (!mapa.error) enMemoria = { mapa, en: Date.now() }
+}
+
+/** Solo en el navegador: el mapa de la memoria o, si no está o pasaron 10 minutos, uno nuevo */
+export function mapaDelNavegador(supabase: SupabaseClient<Database>): Promise<DatosMapa> {
+  if (enMemoria && Date.now() - enMemoria.en < VIGENCIA) return Promise.resolve(enMemoria.mapa)
+  pidiendo ??= cargarMapa(supabase).then(m => { recordarMapa(m); return m }).finally(() => { pidiendo = null })
+  return pidiendo
 }

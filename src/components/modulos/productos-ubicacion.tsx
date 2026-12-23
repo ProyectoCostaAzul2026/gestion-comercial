@@ -3,7 +3,7 @@
 // Lo que hay en una ubicación (y en sus niveles y casillas): confirmar lo que se asignó desde el video o por inferencia,
 // mover, quitar y agregar productos sin salir del mapa. Todo pasa por la RPC gestionar_productos_ubicacion.
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Check, ListChecks, MoveRight, Plus, Search, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -15,21 +15,39 @@ import { MiniaturaProducto } from '@/components/ui/producto-miniatura'
 import { ElegirUbicacion } from './elegir-ubicacion'
 import { lugarCorto, type Ubicacion } from '@/lib/mapa'
 
-interface ProductoFila { id: string; nombre: string; codigo: string | null; unidad_medida: string | null; marca: string | null; imagen_url: string | null }
-interface Fila { ubicacion_id: string; estado: string; producto: ProductoFila }
+export interface ProductoFila { id: string; nombre: string; codigo: string | null; unidad_medida: string | null; marca: string | null; imagen_url: string | null }
+export interface FilaUbicacion { ubicacion_id: string; estado: string; codigo: string; producto: ProductoFila }
+
+const cuelgaDe = (codigo: string, ubicacion: Pick<Ubicacion, 'codigo'>) => codigo === ubicacion.codigo || codigo.startsWith(`${ubicacion.codigo}-`)
+
+/** Los productos de una ubicación y de todo lo que cuelga de ella: el código de lo que cuelga empieza por el suyo (ALM-A-E03) */
+export async function leerProductosDe(ubicacion: Pick<Ubicacion, 'codigo'>): Promise<FilaUbicacion[]> {
+  const { data, error } = await traerTodo((desde, hasta) => createClient()
+    .from('producto_ubicaciones')
+    .select('ubicacion_id, estado, ubicaciones!inner(codigo), producto:productos(id, nombre, codigo, unidad_medida, marca, imagen_url)')
+    .like('ubicaciones.codigo', `${ubicacion.codigo}%`)
+    .order('producto_id').order('ubicacion_id').range(desde, hasta))
+  if (error) toast.error('No se pudieron cargar los productos', { description: error.message })
+  return ((data ?? []) as unknown as (Omit<FilaUbicacion, 'codigo'> & { ubicaciones: { codigo: string } })[])
+    .filter(x => x.producto && cuelgaDe(x.ubicaciones.codigo, ubicacion))
+    .map(({ ubicaciones, ...x }) => ({ ...x, codigo: ubicaciones.codigo }))
+    .sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true }) || a.producto.nombre.localeCompare(b.producto.nombre))
+}
 
 const detalleDe = (p: ProductoFila) => [p.unidad_medida, p.marca].filter(Boolean).join(', ')
 const MAXIMO = 500 // productos por llamada de la RPC
 
-export function ProductosUbicacion({ ubicacion, porId, ubicaciones, plantas, onCambio }: {
+export function ProductosUbicacion({ ubicacion, porId, ubicaciones, plantas, filas, onCambio }: {
   ubicacion: Ubicacion
   porId: Map<string, Ubicacion>
   ubicaciones: Ubicacion[]
   plantas: { id: string; nombre: string }[]
+  /** Los productos del mueble, si quien lo muestra ya los tiene (null: están llegando). Sin esto, los pide aquí. */
+  filas?: FilaUbicacion[] | null
   /** Algo cambió: hay que volver a contar los productos del mapa */
   onCambio: () => void
 }) {
-  const [cargados, setCargados] = useState<{ id: string; lista: Fila[] } | null>(null)
+  const [cargados, setCargados] = useState<{ id: string; lista: FilaUbicacion[] } | null>(null)
   const [vez, setVez] = useState(0)
   const [organizando, setOrganizando] = useState(false)
   const [marcados, setMarcados] = useState<Set<string>>(new Set())
@@ -38,26 +56,18 @@ export function ProductosUbicacion({ ubicacion, porId, ubicaciones, plantas, onC
   const [ocupado, setOcupado] = useState(false)
   const [tope, setTope] = useState({ id: ubicacion.id, n: 100 })
   const visibles = tope.id === ubicacion.id ? tope.n : 100
-  const lista = cargados?.id === ubicacion.id ? cargados.lista : null
+  const propias = filas === undefined
+  const lista = useMemo(
+    () => (propias ? (cargados?.id === ubicacion.id ? cargados.lista : null) : filas?.filter(x => cuelgaDe(x.codigo, ubicacion)) ?? null),
+    [propias, filas, cargados, ubicacion],
+  )
 
   useEffect(() => {
+    if (!propias) return
     let vigente = true
-    // El código de lo que cuelga empieza por el de la ubicación: ALM-A-E03 trae sus niveles y casillas
-    traerTodo((desde, hasta) => createClient()
-      .from('producto_ubicaciones')
-      .select('ubicacion_id, estado, ubicaciones!inner(codigo), producto:productos(id, nombre, codigo, unidad_medida, marca, imagen_url)')
-      .like('ubicaciones.codigo', `${ubicacion.codigo}%`)
-      .order('producto_id').order('ubicacion_id').range(desde, hasta))
-      .then(({ data, error }) => {
-        if (!vigente) return
-        if (error) toast.error('No se pudieron cargar los productos', { description: error.message })
-        const filas = (data as unknown as (Fila & { ubicaciones: { codigo: string } })[])
-          .filter(x => x.producto && (x.ubicaciones.codigo === ubicacion.codigo || x.ubicaciones.codigo.startsWith(`${ubicacion.codigo}-`)))
-          .sort((a, b) => a.ubicaciones.codigo.localeCompare(b.ubicaciones.codigo, 'es', { numeric: true }) || a.producto.nombre.localeCompare(b.producto.nombre))
-        setCargados({ id: ubicacion.id, lista: filas })
-      })
+    leerProductosDe({ codigo: ubicacion.codigo }).then(lista => { if (vigente) setCargados({ id: ubicacion.id, lista }) })
     return () => { vigente = false }
-  }, [ubicacion.id, ubicacion.codigo, vez])
+  }, [propias, ubicacion.id, ubicacion.codigo, vez])
 
   const gestionar = useCallback(async (accion: 'confirmar' | 'agregar' | 'mover' | 'quitar', productos: string[] | null, destino?: Ubicacion) => {
     setOcupado(true)

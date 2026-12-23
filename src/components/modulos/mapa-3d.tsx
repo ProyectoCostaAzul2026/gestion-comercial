@@ -4,17 +4,22 @@
 // Coordenadas del modelo (src/lib/mapa.ts): x a lo ancho, y hacia el fondo, z hacia arriba. En three.js el fondo va hacia
 // -z (la calle queda en +z): así el modelo no sale en espejo (pasar y a +z cambiaría la mano de los ejes).
 // Los muebles los arma src/lib/muebles-3d.ts, con sus entrepaños, casillas y gavetas.
+//
+// Para que vaya liviano en un celular: los muebles de cada piso van unidos en una sola malla por material (y se guardan
+// armados mientras no cambie el mapa); lo resaltado se dibuja aparte, encima; tocar un mueble se resuelve con cajas y no con
+// la malla; y solo se dibuja cuando algo cambia (sin tocarlo, el mapa no gasta batería).
 // Se carga solo en el navegador (mapa-visor.tsx lo importa con next/dynamic y ssr: false).
 
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
-  anchoFrente, cajaUbicacion, cuelga, esMueble, hijosPorPadre, huella, indexar, muebleDe, pisoDe,
+  cajaUbicacion, cuelga, esMueble, hijosPorPadre, huella, indexar, muebleDe, pisoDe,
   type Estructura, type Planta, type Tramo, type Ubicacion,
 } from '@/lib/mapa'
-import { armarMueble, direccionFrente, nivelEnPunto } from '@/lib/muebles-3d'
+import { armarMueble } from '@/lib/muebles-3d'
 
 export type VistaMapa = '3d' | 'planta'
 
@@ -28,12 +33,13 @@ export interface Mapa3DProps {
   /** Ubicaciones que se resaltan (las de un producto, o la elegida) */
   resaltadas: string[]
   camino?: Tramo[] | null
-  /** Pararse frente al mueble resaltado, en vez de verlo desde arriba con su camino */
-  deFrente?: boolean
+  /** El mueble que se tocó, o null si se tocó el piso */
   onSeleccionar?: (id: string | null) => void
   className?: string
 }
 
+/** Segundos que se anima lo resaltado: tres vueltas de la bolita */
+const DURACION = 15
 const SEPARACION_PISOS = 2.2 // metros de aire entre pisos en la vista 3D con todas las plantas
 
 const COLORES = {
@@ -107,17 +113,49 @@ function trozosMuro(muro: Estructura, vanos: Estructura[]): Trozo[] {
   return trozos.filter(t => t.x2 - t.x1 > 0.01 && t.y2 - t.y1 > 0.01)
 }
 
-interface Pieza { opaco: THREE.Mesh | null; vidrio: THREE.Mesh | null; colgado: boolean }
-
-function pintarPieza(pieza: Pieza, materiales: Estado['materiales'], tenue: boolean, visible: boolean) {
-  for (const m of [pieza.opaco, pieza.vidrio]) if (m) m.visible = visible
-  if (pieza.opaco) pieza.opaco.material = tenue ? materiales.tenue : materiales.opaco
-  if (pieza.vidrio) pieza.vidrio.material = tenue ? materiales.vidrioTenue : materiales.vidrio
+interface Geometrias { opaco: THREE.BufferGeometry | null; vidrio: THREE.BufferGeometry | null }
+interface Lote extends Geometrias { planta: string; colgado: boolean }
+interface Armado {
+  porId: Map<string, Ubicacion>
+  hijos: Map<string | null, Ubicacion[]>
+  /** Cada mueble por separado (para resaltarlo) y la caja que ocupa (para tocarlo) */
+  muebles: Map<string, Geometrias & { planta: string; colgado: boolean; caja: THREE.Box3 }>
+  /** Todos los de un piso en una malla; los que cuelgan, aparte (en el plano van tenues) */
+  lotes: Lote[]
 }
 
+const unir = (lista: THREE.BufferGeometry[]) => (lista.length > 1 ? mergeGeometries(lista) : lista[0] ?? null)
+
+// Armar los muebles es lo más pesado: se hace una vez por mapa y sirve al cambiar de vista, de piso o de ventana
+const armados = new WeakMap<Ubicacion[], Armado>()
+function armar(ubicaciones: Ubicacion[]): Armado {
+  const hecho = armados.get(ubicaciones)
+  if (hecho) return hecho
+  const porId = indexar(ubicaciones), hijos = hijosPorPadre(ubicaciones)
+  const muebles: Armado['muebles'] = new Map()
+  for (const u of ubicaciones) {
+    if (!u.activo || !esMueble(u) || u.x == null) continue
+    const niveles = (hijos.get(u.id) ?? []).filter(n => n.tipo === 'nivel')
+    const geometrias = armarMueble(u, niveles)
+    const caja = new THREE.Box3()
+    for (const g of [geometrias.opaco, geometrias.vidrio]) if (g) { g.computeBoundingBox(); caja.union(g.boundingBox!) }
+    muebles.set(u.id, { ...geometrias, planta: u.planta_id, colgado: cuelga(u, niveles), caja })
+  }
+  const lotes: Lote[] = []
+  for (const planta of new Set([...muebles.values()].map(m => m.planta))) for (const colgado of [false, true]) {
+    const suyos = [...muebles.values()].filter(m => m.planta === planta && m.colgado === colgado)
+    const de = (k: 'opaco' | 'vidrio') => unir(suyos.map(m => m[k]).filter((g): g is THREE.BufferGeometry => !!g))
+    if (suyos.length > 0) lotes.push({ planta, colgado, opaco: de('opaco'), vidrio: de('vidrio') })
+  }
+  const armado = { porId, hijos, muebles, lotes }
+  armados.set(ubicaciones, armado)
+  return armado
+}
+
+const pintar = (malla: THREE.Mesh, material: THREE.Material) => { malla.material = material }
 const mostrar = (o: THREE.Object3D, visible: boolean) => { o.visible = visible }
 
-function aclarar(m: THREE.MeshStandardMaterial, clara: boolean) {
+function aclarar(m: THREE.MeshLambertMaterial, clara: boolean) {
   m.transparent = clara
   m.opacity = clara ? 0.25 : 1
   m.depthWrite = !clara
@@ -134,33 +172,34 @@ interface Estado {
   orto: THREE.OrthographicCamera
   camara: THREE.Camera
   controles: OrbitControls
-  seleccionables: THREE.Object3D[]
-  piezas: Map<string, Pieza>
+  lotes: { malla: THREE.Mesh; clave: 'opaco' | 'vidrio'; colgado: boolean }[]
   plantas: Map<string, THREE.Group>
-  losas: Map<string, THREE.MeshStandardMaterial>
-  materiales: Record<'opaco' | 'tenue' | 'vidrio' | 'vidrioTenue', THREE.MeshStandardMaterial>
-  pulsos: THREE.MeshStandardMaterial[]
+  losas: Map<string, THREE.MeshLambertMaterial>
+  materiales: Record<'opaco' | 'tenue' | 'vidrio' | 'vidrioTenue', THREE.MeshLambertMaterial>
+  pulsos: THREE.MeshLambertMaterial[]
   flechas: THREE.Object3D[]
   caminante: { malla: THREE.Object3D; curva: THREE.CurvePath<THREE.Vector3> } | null
   destino: { objetivo: THREE.Vector3; posicion: THREE.Vector3; zoom: number } | null
   bases: Map<string, number>
-  /** Hay que volver a dibujar */
-  sucio: boolean
+  /** Segundos de animación: el pulso y la bolita paran a los DURACION, para no dibujar sin fin */
+  reloj: number
+  pedir: () => void
 }
 
-export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta, resaltadas, camino, deFrente, onSeleccionar, className }: Mapa3DProps) {
+export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta, resaltadas, camino, onSeleccionar, className }: Mapa3DProps) {
   const contenedor = useRef<HTMLDivElement>(null)
   const estado = useRef<Estado | null>(null)
   const alSeleccionar = useRef(onSeleccionar)
   useEffect(() => { alSeleccionar.current = onSeleccionar }, [onSeleccionar])
-  const datos = useRef<{ porId: Map<string, Ubicacion>; hijos: Map<string | null, Ubicacion[]> }>({ porId: new Map(), hijos: new Map() })
+  const tocables = useRef<Armado['muebles']>(new Map())
 
   // 1. Montaje: renderizadores, cámaras, controles, ciclo de dibujo y toques
   useEffect(() => {
     const el = contenedor.current
     if (!el) return
-    const renderer = new THREE.WebGLRenderer({ antialias: true })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+    // Con el dedo, 1,5 puntos por pixel se ve igual de nítido y dibuja casi la mitad que con 2
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.matchMedia('(pointer: coarse)').matches ? 1.5 : 2))
     el.appendChild(renderer.domElement)
     renderer.domElement.style.touchAction = 'none'
     const etiquetas = new CSS2DRenderer()
@@ -180,8 +219,8 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
     const resaltado = new THREE.Group()
     escena.add(contenido, resaltado)
 
-    const compartido = (o: THREE.MeshStandardMaterialParameters) => {
-      const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.05, ...o })
+    const compartido = (o: THREE.MeshLambertMaterialParameters) => {
+      const m = new THREE.MeshLambertMaterial({ vertexColors: true, ...o })
       m.userData.compartido = true
       return m
     }
@@ -189,8 +228,8 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
       opaco: compartido({}),
       // Escribe profundidad: así de cada mueble tenue se ve solo su cara y no todos sus entrepaños encimados
       tenue: compartido({ transparent: true, opacity: 0.2 }),
-      vidrio: compartido({ transparent: true, opacity: 0.26, roughness: 0.2, depthWrite: false }),
-      vidrioTenue: compartido({ transparent: true, opacity: 0.08, roughness: 0.2, depthWrite: false }),
+      vidrio: compartido({ transparent: true, opacity: 0.26, depthWrite: false }),
+      vidrioTenue: compartido({ transparent: true, opacity: 0.08, depthWrite: false }),
     }
 
     const perspectiva = new THREE.PerspectiveCamera(45, 1, 0.05, 200)
@@ -201,12 +240,14 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
     controles.minDistance = 0.6
     controles.maxDistance = 45
 
+    let cuadro = 0
     const s: Estado = {
-      renderer, etiquetas, escena, contenido, resaltado, perspectiva, orto, camara: perspectiva, controles, seleccionables: [],
-      piezas: new Map(), plantas: new Map(), losas: new Map(), materiales, pulsos: [], flechas: [], caminante: null, destino: null, bases: new Map(), sucio: true,
+      renderer, etiquetas, escena, contenido, resaltado, perspectiva, orto, camara: perspectiva, controles, lotes: [], plantas: new Map(),
+      losas: new Map(), materiales, pulsos: [], flechas: [], caminante: null, destino: null, bases: new Map(), reloj: 0,
+      pedir: () => { cuadro ||= requestAnimationFrame(dibujar) },
     }
     estado.current = s
-    controles.addEventListener('change', () => { s.sucio = true })
+    controles.addEventListener('change', s.pedir)
     // Si la persona mueve la cámara, se deja de acercar sola
     controles.addEventListener('start', () => { s.destino = null })
 
@@ -220,13 +261,13 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
       s.orto.left = -mitadAlto * (ancho / alto)
       s.orto.right = mitadAlto * (ancho / alto)
       s.orto.updateProjectionMatrix()
-      s.sucio = true
+      s.pedir()
     }
     const observador = new ResizeObserver(medir)
     observador.observe(el)
     medir()
 
-    // Un toque (sin arrastrar) elige la casilla, el nivel o el mueble que está debajo
+    // Un toque (sin arrastrar) elige el mueble que está debajo del dedo
     let inicio: { x: number; y: number } | null = null
     const bajar = (e: PointerEvent) => { inicio = { x: e.clientX, y: e.clientY } }
     const subir = (e: PointerEvent) => {
@@ -234,47 +275,59 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
       const r = renderer.domElement.getBoundingClientRect()
       const rayo = new THREE.Raycaster()
       rayo.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), s.camara)
-      const golpe = rayo.intersectObjects(s.seleccionables.filter(o => o.visible && o.parent?.visible), false)[0]
-      const { porId, hijos } = datos.current
-      const mueble = porId.get(golpe?.object.userData.ubicacionId as string)
-      if (!golpe || !mueble) { alSeleccionar.current?.(null); return }
-      const niveles = (hijos.get(mueble.id) ?? []).filter(h => h.tipo === 'nivel')
-      const toque = nivelEnPunto(mueble, niveles, golpe.object.worldToLocal(golpe.point.clone()))
-      const casilla = toque && (hijos.get(toque.nivel.id) ?? []).find(c => c.orden === toque.columna)
-      alSeleccionar.current?.(s.camara === s.orto ? mueble.id : casilla?.id ?? toque?.nivel.id ?? mueble.id)
+      const enPlanta = s.camara === s.orto
+      let mejor: { id: string; lejos: number } | null = null
+      const punto = new THREE.Vector3(), caja = new THREE.Box3()
+      for (const [id, m] of tocables.current) {
+        const grupo = s.plantas.get(m.planta)
+        if (!grupo?.visible) continue
+        caja.copy(m.caja).translate(grupo.position)
+        if (!rayo.ray.intersectBox(caja, punto)) continue
+        // En el plano, lo que cuelga queda detrás de lo que está en el piso
+        const lejos = rayo.ray.origin.distanceTo(punto) + (enPlanta && m.colgado ? 100 : 0)
+        if (!mejor || lejos < mejor.lejos) mejor = { id, lejos }
+      }
+      alSeleccionar.current?.(mejor?.id ?? null)
     }
     renderer.domElement.addEventListener('pointerdown', bajar)
     renderer.domElement.addEventListener('pointerup', subir)
 
-    // Etiquetas montadas: gana la de mayor prioridad
+    // Etiquetas montadas: gana la de mayor prioridad. El tamaño se mide una vez por etiqueta y el lugar se calcula, sin
+    // preguntarle a la página en cada cuadro.
+    const tamanos = new WeakMap<HTMLElement, { w: number; h: number }>()
+    const lugar = new THREE.Vector3()
     const despejar = () => {
-      const lista: { el: HTMLElement; p: number; r: DOMRect }[] = []
+      const w = el.clientWidth / 2, h = el.clientHeight / 2
+      const lista: { el: HTMLElement; p: number; x: number; y: number; w: number; h: number }[] = []
       escena.traverseVisible(o => {
         if (!(o instanceof CSS2DObject) || o.element.style.display === 'none') return
-        lista.push({ el: o.element, p: o.userData.prioridad ?? 0, r: o.element.getBoundingClientRect() })
+        let t = tamanos.get(o.element)
+        if (!t) { t = { w: o.element.offsetWidth, h: o.element.offsetHeight }; if (t.w) tamanos.set(o.element, t) }
+        lugar.setFromMatrixPosition(o.matrixWorld).project(s.camara)
+        lista.push({ el: o.element, p: o.userData.prioridad ?? 0, x: lugar.x * w, y: -lugar.y * h, ...t })
       })
       lista.sort((a, b) => b.p - a.p)
-      const puestas: DOMRect[] = []
-      for (const { el: e, r } of lista) {
-        const choca = puestas.some(q => r.left < q.right + 2 && r.right > q.left - 2 && r.top < q.bottom + 1 && r.bottom > q.top - 1)
-        e.style.opacity = choca ? '0' : '1'
-        if (!choca) puestas.push(r)
+      const puestas: typeof lista = []
+      for (const e of lista) {
+        const choca = puestas.some(q => Math.abs(e.x - q.x) < (e.w + q.w) / 2 + 2 && Math.abs(e.y - q.y) < (e.h + q.h) / 2 + 1)
+        e.el.style.opacity = choca ? '0' : '1'
+        if (!choca) puestas.push(e)
       }
     }
 
     const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    let cuadro = 0, reloj = 0, desdeDespeje = 100
-    let antes = performance.now()
-    const dibujar = (ahora = performance.now()) => {
-      cuadro = requestAnimationFrame(dibujar)
-      const paso = Math.min(0.25, Math.max(0, ahora - antes) / 1000) // por tiempo y no por cuadro: igual en un celular lento
+    let antes = 0, despejado = 0, repaso: ReturnType<typeof setTimeout> | undefined
+    // Dibuja un cuadro y pide otro solo si algo se está moviendo (el giro que frena, el acercamiento o la animación)
+    function dibujar(ahora: number) {
+      cuadro = 0
+      const paso = Math.min(0.1, Math.max(0, ahora - antes) / 1000) // por tiempo y no por cuadro: igual en un celular lento
       antes = ahora
-      if (!quieto) {
-        reloj += paso
-        for (const m of s.pulsos) m.emissiveIntensity = 0.45 + 0.3 * Math.sin(reloj * 5)
-        for (const f of s.flechas) f.position.y = f.userData.y + 0.12 * Math.sin(reloj * 4)
-        if (s.caminante) s.caminante.malla.position.copy(s.caminante.curva.getPointAt((reloj / 5) % 1))
-        if (s.pulsos.length || s.caminante) s.sucio = true
+      if (!quieto && s.reloj < DURACION && (s.pulsos.length || s.caminante)) {
+        s.reloj += paso
+        for (const m of s.pulsos) m.emissiveIntensity = 0.45 + 0.3 * Math.sin(s.reloj * 5)
+        for (const f of s.flechas) f.position.y = f.userData.y + 0.12 * Math.sin(s.reloj * 4)
+        if (s.caminante) s.caminante.malla.position.copy(s.caminante.curva.getPointAt(s.reloj < DURACION ? (s.reloj / 5) % 1 : 1))
+        s.pedir()
       }
       if (s.destino) {
         // Acercamiento suave hacia lo resaltado
@@ -286,22 +339,19 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
           s.orto.updateProjectionMatrix()
         }
         if (s.controles.target.distanceTo(s.destino.objetivo) < 0.01 && s.camara.position.distanceTo(s.destino.posicion) < 0.02) s.destino = null
-        s.sucio = true
+        s.pedir()
       }
-      s.controles.update()
-      if (!s.sucio) return
-      s.sucio = false
+      s.controles.update() // si el giro todavía frena, avisa con «change» y se pide otro cuadro
       s.renderer.render(s.escena, s.camara)
       s.etiquetas.render(s.escena, s.camara)
-      if (++desdeDespeje > 8) { desdeDespeje = 0; despejar() }
+      clearTimeout(repaso)
+      if (ahora - despejado > 150) { despejado = ahora; despejar() }
+      else repaso = setTimeout(despejar, 160) // al quedarse quieta la cámara, un último repaso
     }
-    dibujar()
-    // Al quedarse quieta la cámara, un último repaso de etiquetas
-    const repaso = setInterval(() => { if (desdeDespeje > 0) { desdeDespeje = 0; despejar() } }, 400)
 
     return () => {
       cancelAnimationFrame(cuadro)
-      clearInterval(repaso)
+      clearTimeout(repaso)
       observador.disconnect()
       renderer.domElement.removeEventListener('pointerdown', bajar)
       renderer.domElement.removeEventListener('pointerup', subir)
@@ -324,8 +374,7 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
     s.renderer.setClearColor(tema.fondo)
     liberar(s.contenido)
     s.contenido.clear()
-    s.seleccionables = []
-    s.piezas = new Map()
+    s.lotes = []
     s.plantas = new Map()
     s.losas = new Map()
 
@@ -334,27 +383,32 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
     const visibles = plantas.filter(p => plantaVista === 'todas' || p.id === plantaVista)
     const separar = !enPlanta && plantaVista === 'todas'
     s.bases = bases(plantas, separar)
-    const porId = indexar(ubicaciones)
-    const hijos = hijosPorPadre(ubicaciones)
-    datos.current = { porId, hijos }
+    const { porId, hijos, muebles, lotes } = armar(ubicaciones)
+    tocables.current = muebles
     const clase = `mapa-etiqueta ${oscuro ? 'mapa-etiqueta-oscura' : ''}`
     const calle = [...plantas].sort((a, b) => a.nivel - b.nivel)[0]?.id
 
     for (const p of visibles) {
       const grupo = new THREE.Group()
+      const colores = new Map<string, THREE.MeshLambertMaterial>()
       grupo.position.y = plantaVista === 'todas' ? s.bases.get(p.id) ?? 0 : 0
       s.contenido.add(grupo)
       s.plantas.set(p.id, grupo)
-      const bloque = (t: Rect, desde: number, hasta: number, material: THREE.Material) => {
-        const malla = new THREE.Mesh(new THREE.BoxGeometry(t.x2 - t.x1, Math.max(hasta - desde, 0.01), t.y2 - t.y1), material)
-        malla.position.set((t.x1 + t.x2) / 2, (desde + hasta) / 2, Z((t.y1 + t.y2) / 2))
-        grupo.add(malla)
-        return malla
+      // Lo del mismo material se junta en una sola malla al final
+      const porMaterial = new Map<THREE.Material, THREE.BufferGeometry[]>()
+      const poner = (g: THREE.BufferGeometry, material: THREE.Material) => { porMaterial.set(material, [...(porMaterial.get(material) ?? []), g]) }
+      const bloque = (t: Rect, desde: number, hasta: number, material: THREE.Material) =>
+        poner(new THREE.BoxGeometry(t.x2 - t.x1, Math.max(hasta - desde, 0.01), t.y2 - t.y1).translate((t.x1 + t.x2) / 2, (desde + hasta) / 2, Z((t.y1 + t.y2) / 2)), material)
+      const de = (color: number, mas: THREE.MeshLambertMaterialParameters = {}) => {
+        const clave = `${color} ${JSON.stringify(mas)}`
+        const m = colores.get(clave) ?? new THREE.MeshLambertMaterial({ color, ...mas })
+        colores.set(clave, m)
+        return m
       }
 
       // Piso
       const rect = pisoDe(p)
-      const losa = new THREE.MeshStandardMaterial({ color: tema.piso, roughness: 1 })
+      const losa = new THREE.MeshLambertMaterial({ color: tema.piso })
       s.losas.set(p.id, losa)
       bloque({ x1: rect.x, y1: rect.y, x2: rect.x + rect.ancho, y2: rect.y + rect.fondo }, -0.12, 0, losa)
       if (separar) {
@@ -371,8 +425,8 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
       // Estructura
       const aqui = estructura.filter(x => x.planta_id === p.id)
       const vanos = aqui.filter(e => e.tipo === 'puerta' || e.tipo === 'ventana')
-      const muro = new THREE.MeshStandardMaterial({ color: tema.muro, roughness: 0.95, transparent: !enPlanta, opacity: enPlanta ? 1 : 0.16, depthWrite: enPlanta })
-      const zocalo = new THREE.MeshStandardMaterial({ color: tema.muro, roughness: 0.95 })
+      const muro = new THREE.MeshLambertMaterial({ color: tema.muro, transparent: !enPlanta, opacity: enPlanta ? 1 : 0.16, depthWrite: enPlanta })
+      const zocalo = new THREE.MeshLambertMaterial({ color: tema.muro })
       for (const e of aqui) {
         const h = huella(e)
         if (e.tipo === 'muro') {
@@ -382,18 +436,13 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
           }
         } else if (e.tipo === 'escalera') {
           const pasos = 14, giro = THREE.MathUtils.degToRad(Number(e.rotacion)), alto = Number(e.alto)
-          const escalera = new THREE.Group()
-          const material = new THREE.MeshStandardMaterial({ color: tema.escalera, roughness: 0.9 })
+          const lugar = new THREE.Matrix4().makeRotationY(giro).setPosition((h.x1 + h.x2) / 2, 0, Z((h.y1 + h.y2) / 2))
           for (let i = 0; i < pasos; i++) {
             // Escalones con el hueco de abajo libre: ahí también se guarda mercancía
             const sube = (alto / pasos) * (i + 1), grueso = Math.min(sube, 0.3)
-            const paso = new THREE.Mesh(new THREE.BoxGeometry(e.ancho, enPlanta ? 0.02 + i * 0.01 : grueso, e.fondo / pasos), material)
-            paso.position.set(0, enPlanta ? 0.02 : sube - grueso / 2, e.fondo / 2 - (e.fondo / pasos) * (i + 0.5))
-            escalera.add(paso)
+            poner(new THREE.BoxGeometry(e.ancho, enPlanta ? 0.02 + i * 0.01 : grueso, e.fondo / pasos)
+              .translate(0, enPlanta ? 0.02 : sube - grueso / 2, e.fondo / 2 - (e.fondo / pasos) * (i + 0.5)).applyMatrix4(lugar), de(tema.escalera))
           }
-          escalera.position.set((h.x1 + h.x2) / 2, 0, Z((h.y1 + h.y2) / 2))
-          escalera.rotation.y = giro
-          grupo.add(escalera)
           if (enPlanta || !separar) {
             const t = etiqueta(`${/servicio/i.test(e.nombre ?? '') ? 'Escalera de servicio' : 'Escalera'} · sube`, `${clase} mapa-etiqueta-chica`, 50)
             t.position.set((h.x1 + h.x2) / 2, 0.6, Z((h.y1 + h.y2) / 2))
@@ -401,19 +450,18 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
           }
         } else if (e.tipo === 'puerta') {
           // El vano queda abierto: una franja en el piso y, si es una reja, el cajón de arriba
-          const material = new THREE.MeshStandardMaterial({ color: tema.puerta, roughness: 0.8 })
-          bloque(h, 0, enPlanta ? 0.05 : 0.015, material)
+          bloque(h, 0, enPlanta ? 0.05 : 0.015, de(tema.puerta))
           const reja = /reja|persiana/i.test(e.nombre ?? '')
-          if (reja && !enPlanta) bloque(h, Number(e.alto) - 0.22, Number(e.alto), new THREE.MeshStandardMaterial({ color: 0xb5332b, roughness: 0.7 }))
+          if (reja && !enPlanta) bloque(h, Number(e.alto) - 0.22, Number(e.alto), de(0xb5332b))
           if (e.nombre && (enPlanta || !separar)) {
             const t = etiqueta(e.nombre.replace(/\s*\([^)]*\)/g, ''), `${clase} mapa-etiqueta-chica`, reja ? 40 : 20)
             t.position.set((h.x1 + h.x2) / 2, 0.2, Z((h.y1 + h.y2) / 2))
             grupo.add(t)
           }
         } else if (e.tipo === 'columna') {
-          bloque(h, 0, enPlanta ? 0.35 : Number(e.alto), new THREE.MeshStandardMaterial({ color: /azul/i.test(e.nombre ?? '') ? 0x1f7ec2 : tema.columna, roughness: 0.7 }))
+          bloque(h, 0, enPlanta ? 0.35 : Number(e.alto), de(/azul/i.test(e.nombre ?? '') ? 0x1f7ec2 : tema.columna))
         } else if (e.tipo === 'baranda') {
-          bloque(h, 0, enPlanta ? 0.2 : Math.max(Number(e.alto), 0.05), new THREE.MeshStandardMaterial({ color: 0x2ba0b5, roughness: 0.6, transparent: true, opacity: 0.55 }))
+          bloque(h, 0, enPlanta ? 0.2 : Math.max(Number(e.alto), 0.05), de(0x2ba0b5, { transparent: true, opacity: 0.55 }))
         }
       }
 
@@ -426,13 +474,8 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
           if (!caja) continue
           const centro = new THREE.Vector3(caja.x + caja.ancho / 2, 0.05, Z(caja.y + caja.fondo / 2))
           if (!conHijas) {
-            const zona = new THREE.Mesh(
-              new THREE.PlaneGeometry(caja.ancho - 0.04, caja.fondo - 0.04),
-              new THREE.MeshBasicMaterial({ color: COLOR_AREA[u.area], transparent: true, opacity: 0.13, depthWrite: false }),
-            )
-            zona.rotation.x = -Math.PI / 2
-            zona.position.set(centro.x, 0.012, centro.z)
-            grupo.add(zona)
+            poner(new THREE.PlaneGeometry(caja.ancho - 0.04, caja.fondo - 0.04).rotateX(-Math.PI / 2).translate(centro.x, 0.012, centro.z),
+              de(COLOR_AREA[u.area], { transparent: true, opacity: 0.16, depthWrite: false }))
           }
           // Con todos los pisos se nombra lo grande; con uno solo, cada zona
           if (separar ? !u.padre_id : !conHijas) {
@@ -442,24 +485,25 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
           }
           continue
         }
-        if (!esMueble(u) || u.x == null) continue
-        const niveles = (hijos.get(u.id) ?? []).filter(n => n.tipo === 'nivel')
-        const colgado = cuelga(u, niveles)
-        const { opaco, vidrio } = armarMueble(u, niveles)
-        const pieza: Pieza = { opaco: null, vidrio: null, colgado }
-        for (const [clave, geometria] of [['opaco', opaco], ['vidrio', vidrio]] as const) {
-          if (!geometria) continue
-          const malla = new THREE.Mesh(geometria, s.materiales[clave])
-          malla.userData.ubicacionId = u.id
-          pieza[clave] = malla
-          grupo.add(malla)
-          s.seleccionables.push(malla)
-        }
-        s.piezas.set(u.id, pieza)
-        if (enPlanta && !colgado) {
+        if (enPlanta && muebles.get(u.id)?.colgado === false) {
           const t = etiqueta(u.codigo.split('-').slice(-1)[0], `${clase} mapa-etiqueta-chica`, 30)
           t.position.set(Number(u.x) + Number(u.ancho) / 2, Number(u.alto ?? 1) + 0.3, Z(Number(u.y) + Number(u.fondo) / 2))
           grupo.add(t)
+        }
+      }
+      for (const [material, geometrias] of porMaterial) {
+        const g = unir(geometrias)
+        if (g) grupo.add(new THREE.Mesh(g, material))
+        if (geometrias.length > 1) for (const x of geometrias) x.dispose()
+      }
+      for (const lote of lotes) {
+        if (lote.planta !== p.id) continue
+        for (const clave of ['opaco', 'vidrio'] as const) {
+          const g = lote[clave]
+          if (!g) continue
+          const malla = new THREE.Mesh(g, s.materiales[clave])
+          grupo.add(malla)
+          s.lotes.push({ malla, clave, colgado: lote.colgado })
         }
       }
     }
@@ -504,7 +548,7 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
       s.perspectiva.lookAt(centro)
     }
     s.controles.update()
-    s.sucio = true
+    s.pedir()
   }, [plantas, estructura, ubicaciones, vista, planta])
 
   // 3. Resaltado, camino y acercamiento
@@ -516,7 +560,8 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
     s.pulsos = []
     s.flechas = []
     s.caminante = null
-    const { porId, hijos } = datos.current
+    s.reloj = 0
+    const { porId, hijos, muebles: armadas } = armar(ubicaciones)
     const enPlanta = vista === 'planta'
     const plantaVista = enPlanta && planta === 'todas' ? [...plantas].sort((a, b) => a.nivel - b.nivel)[0]?.id : planta
     const visible = (plantaId: string) => plantaVista === 'todas' || plantaId === plantaVista
@@ -531,12 +576,21 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
       const juntar = (z: Ubicacion) => { for (const h of hijos.get(z.id) ?? []) { if (esMueble(h)) muebles.add(h.id); else if (h.tipo === 'zona') juntar(h) } }
       juntar(u)
     }
-    const hay = elegidas.length > 0, alFrente = !!deFrente && !enPlanta && muebles.size > 0
-    s.etiquetas.domElement.classList.toggle('mapa-solo-resaltada', alFrente)
-    for (const [id, pieza] of s.piezas) {
-      const tenue = hay ? !muebles.has(id) : enPlanta && pieza.colgado
-      // Parado de frente, lo que queda entre la persona y el mueble no se dibuja
-      pintarPieza(pieza, s.materiales, tenue, !(alFrente && tenue))
+    const hay = elegidas.length > 0
+    for (const { malla, clave, colgado } of s.lotes) {
+      pintar(malla, hay || (enPlanta && colgado) ? s.materiales[clave === 'opaco' ? 'tenue' : 'vidrioTenue'] : s.materiales[clave])
+    }
+    // Los elegidos se dibujan enteros encima de su copia tenue
+    for (const id of muebles) {
+      const m = armadas.get(id)
+      if (!m || !visible(m.planta)) continue
+      for (const clave of ['opaco', 'vidrio'] as const) {
+        const g = m[clave]
+        if (!g) continue
+        const malla = new THREE.Mesh(g, s.materiales[clave])
+        malla.position.y = baseDe(m.planta)
+        s.resaltado.add(malla)
+      }
     }
     const intervienen = new Set([...elegidas.map(u => u.planta_id), ...(camino ?? []).map(t => t.planta_id)])
     for (const [id, grupo] of s.plantas) mostrar(grupo, !hay || intervienen.has(id) || !visible(elegidas[0].planta_id))
@@ -547,7 +601,7 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
       if (losa) aclarar(losa, hay && plantaVista === 'todas' && niveles.some(n => n < p.nivel))
     }
 
-    let primero: { u: Ubicacion; centro: THREE.Vector3; cima: THREE.Vector3; tam: number } | null = null
+    let primero: { centro: THREE.Vector3; cima: THREE.Vector3; tam: number } | null = null
     for (const u of elegidas) {
       if (!visible(u.planta_id)) continue
       const caja = cajaUbicacion(u, porId)
@@ -558,7 +612,7 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
       const tope = Number(mueble?.alto ?? 1)
       const z0 = dentro ? Number(caja.z) : 0
       const alto = esZona ? 0.04 : dentro ? Math.max(Number(caja.alto) || 0.25, 0.08) : Math.max(tope, 0.2)
-      const material = new THREE.MeshStandardMaterial({ color: AMARILLO, emissive: AMARILLO, emissiveIntensity: 0.5, transparent: true, opacity: esZona ? 0.45 : dentro ? 0.82 : 0.22, depthWrite: dentro })
+      const material = new THREE.MeshLambertMaterial({ color: AMARILLO, emissive: AMARILLO, emissiveIntensity: 0.5, transparent: true, opacity: esZona ? 0.45 : dentro ? 0.82 : 0.22, depthWrite: dentro })
       s.pulsos.push(material)
       const m = 0.015
       const marca = new THREE.Mesh(new THREE.BoxGeometry(h.x2 - h.x1 + m, alto, h.y2 - h.y1 + m), material)
@@ -582,7 +636,7 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
       const t = etiqueta(u.codigo, 'mapa-etiqueta mapa-etiqueta-resaltada', 100)
       t.position.set(marca.position.x, base + (esZona ? 0.4 : tope + 1), marca.position.z)
       s.resaltado.add(t)
-      if (!primero) primero = { u, centro: marca.position.clone(), cima: t.position.clone(), tam: Math.max(h.x2 - h.x1, h.y2 - h.y1, dentro ? 0 : tope * 0.7) }
+      if (!primero) primero = { centro: marca.position.clone(), cima: t.position.clone(), tam: Math.max(h.x2 - h.x1, h.y2 - h.y1, dentro ? 0 : tope * 0.7) }
     }
 
     // Camino desde el punto de partida, con una bolita que lo recorre
@@ -625,19 +679,13 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
     // La cámara va a lo resaltado: el recorrido completo o, sin él, la ubicación
     if (primero) {
       const encuadre = new THREE.Box3().setFromPoints([primero.centro, primero.cima, ...(recorrido.curves as THREE.LineCurve3[]).flatMap(c => [c.v1, c.v2])])
-      const { u, centro, tam } = primero
-      const mueble = muebleDe(u, porId)
-      const mira = direccionFrente(mueble?.frente)
+      const { tam } = primero
       const el = contenedor.current
       const proporcion = el ? (el.clientWidth || 1) / (el.clientHeight || 1) : 1
       if (s.camara === s.orto) {
         const medio = encuadre.getCenter(new THREE.Vector3()), medida = encuadre.getSize(new THREE.Vector3())
         const mitad = Math.max((medida.z + 2.6) / 2, (medida.x + 2.6) / 2 / proporcion)
         s.destino = { objetivo: new THREE.Vector3(medio.x, 0, medio.z), posicion: new THREE.Vector3(medio.x, 40, medio.z), zoom: Math.min(2.2, Math.max(1, s.orto.top / mitad)) }
-      } else if (deFrente && mueble) {
-        // De pie frente al mueble: se ve la casilla y sus vecinas
-        const lejos = Math.min(Math.max(1.5, tam * 1.6, anchoFrente(mueble) * 0.75) / Math.min(1, proporcion), 5)
-        s.destino = { objetivo: centro, posicion: centro.clone().addScaledVector(mira, lejos).add(new THREE.Vector3(0, 0.3, 0)), zoom: 1 }
       } else {
         // Desde arriba, con todo el recorrido a la vista
         const medio = encuadre.getCenter(new THREE.Vector3()), radio = Math.max(encuadre.getSize(new THREE.Vector3()).length() / 2, tam * 0.8, 1.6)
@@ -647,8 +695,8 @@ export default function Mapa3D({ plantas, estructura, ubicaciones, vista, planta
         s.destino = { objetivo: medio, posicion: medio.clone().addScaledVector(hacia, lejos), zoom: 1 }
       }
     }
-    s.sucio = true
-  }, [resaltadas, camino, deFrente, ubicaciones, estructura, plantas, vista, planta])
+    s.pedir()
+  }, [resaltadas, camino, ubicaciones, estructura, plantas, vista, planta])
 
   return (
     <div

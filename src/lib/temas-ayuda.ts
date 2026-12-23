@@ -182,8 +182,8 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
           'En el menú, "Mapa del local" muestra la ferretería en 3D (se gira con un dedo y se acerca con dos) o "Por plantas", desde arriba, piso por piso.',
           'Busca un producto o una ubicación arriba del panel. Al elegir un producto se resaltan en amarillo el mueble y el entrepaño donde está, y una línea verde marca el recorrido desde el centro del almacén (si está en el piso 2, sube por la escalera).',
           'Para salir de otro lugar, toca "Cambiar" en "Desde" y elige la ubicación; el recorrido se marca desde ahí. También puedes tocar un mueble y usar "Salir desde aquí a buscar algo".',
-          '"Ver de frente" te para delante del mueble y muestra la casilla exacta. En los códigos, N1 es el entrepaño de abajo y C1 la primera casilla de la izquierda.',
-          'Toca un mueble para ver qué productos tiene y su dibujo de frente; toca una casilla para ver solo lo de ella. Con "Organizar" confirmas, mueves o quitas varios productos a la vez, y con "Agregar un producto aquí" sumas los que falten.',
+          'Toca un mueble y se abre solo, de frente, con sus cubículos. Toca un cubículo para ver lo que tiene y usa "Agregar un producto aquí" para asignarle uno, o "Organizar" para confirmar, mover o quitar varios a la vez. El número del nivel (N1 es el de abajo) sirve para todo el nivel.',
+          'El recorrido sale al buscar un producto. Si abriste un mueble, "Cómo llegar" lo marca hasta ese mueble.',
           'El administrador puede editar el mueble con el lápiz (nombre, medidas, posición y si los recorridos salen de ahí) y subir fotos de los muebles.',
           'En el detalle de un producto, "¿Dónde está?" lista sus ubicaciones y abre el mapa. En una venta, cada producto tiene "¿Dónde está?" y el mapa se abre en una ventana sin salir de la venta.',
           'La ubicación se elige en Editar o Revisar producto, con "Agregar ubicación": se busca por código (por ejemplo ALM-A-E03-N2-C1) o se entra por zona, mueble, nivel y casilla. Un producto puede estar en el almacén y en la bodega.',
@@ -389,13 +389,13 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
           'Desde cierta cantidad de un mismo producto, cada unidad vale menos. Por ejemplo, un tornillo vale $300, pero desde 100 se cobran a $250 cada uno ($25.000 el paquete).',
           'Desde esa cantidad, todas las unidades se cobran al precio del tramo: 150 tornillos son 150 × $250.',
           'Un producto puede tener hasta 5 precios por cantidad. Cada uno debe ser más barato que el normal y que el anterior, y nunca bajo el costo.',
-          'No se combina con la venta por fracción.',
+          'Lo que se vende por fracción puede tener dos listas: la del rollo completo (desde 3 rollos) y la de la fracción. Ejemplo: el metro de alambre vale $1.400, pero desde 50 metros se cobra a $1.200, así que 50 metros valen $60.000.',
         ],
       },
       {
         subtitulo: 'Definirlos (administrador)',
         pasos: [
-          'En "Editar producto", activa "Precios por cantidad", toca "Agregar precio por cantidad" y escribe desde cuántas unidades y el precio del paquete. El sistema muestra el precio por unidad y el margen.',
+          'En "Editar producto", activa "Precios por cantidad", toca "Agregar precio por cantidad" y escribe desde cuántas unidades (o metros, en la lista de la fracción) y el precio del paquete. El sistema muestra el precio por unidad y el margen.',
           'Con "Sugerido con margen" escribes un margen menor que el normal y "Usar" pone el precio que sale del costo.',
           'Cada cambio queda en "Últimos cambios de precio" del producto.',
         ],
@@ -494,6 +494,22 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
           'Puedes registrar una garantía desde el detalle de una venta (si el producto fue vendido) o directamente desde Inventario → Garantías.',
           'Indica el producto, la cantidad y una observación del motivo.',
           'Guarda — la garantía queda en estado "Pendiente" hasta que el proveedor la reciba o resuelva.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'garantia-llaves',
+    categoria: 'Garantías',
+    titulo: 'Duplicados de llaves: garantía del 100 %',
+    soloAdmin: false,
+    secciones: [
+      {
+        pasos: [
+          'Al vender una llave para duplicar, la venta ofrece anotar el cliente y quién la hizo. Si no lo hiciste en ese momento, la llave queda en Llaves, en "Vendidas sin registrar".',
+          'Si el cliente vuelve porque no abre, búscalo en Llaves por su nombre, celular, modelo o ticket y toca "Repasar". No gasta modelo ni cobra nada.',
+          'Si sigue sin abrir, toca "Hacer otra": sale un modelo del inventario y no se cobra.',
+          'Si tampoco funciona, toca "Devolver el dinero" y elige el medio. Cada paso queda con su fecha y quién lo hizo.',
         ],
       },
     ],
@@ -647,6 +663,7 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
         pasos: [
           'Aprueba los precios apenas estén transcritos los renglones: los empleados solo pueden contar un renglón cuando su precio está aprobado, para contar sabiendo el precio.',
           'En la pestaña Precios pon el margen y toca "Proponer precios con este margen". Se propone el mayor entre el precio actual y el sugerido, para no bajar precios sin querer; en un producto nuevo, el sugerido.',
+          'Cada producto tiene además su propio margen: escríbelo y el precio se calcula solo, o escribe el precio y verás el margen que deja.',
           'Revisa cada precio, el costo nuevo y el margen que deja, y toca "Aprobar costos y precios". Se guardan el costo y la referencia del proveedor y el precio de venta, y el cambio queda en el historial de precios.',
           'Si después se agregan renglones o cambias el costo o el producto de uno, vuelve a aprobar: hasta entonces ese renglón no se puede contar.',
         ],
@@ -657,6 +674,14 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
           'En la pestaña Cierre revisa que la suma de los renglones cuadre con el total de la factura.',
           'Para cerrar, todos los renglones deben tener producto, tener el precio aprobado y estar contados.',
           'Si hubo faltantes, sobrantes o averiadas, escribe la nota de reclamación o devolución. La recepción queda con la reclamación pendiente: lo que llegue después se registra corrigiendo el conteo, y cuando el proveedor responda la marcas resuelta.',
+          'Con "Enviar al vendedor" le mandas la devolución y sus observaciones por WhatsApp o por correo. El mismo botón está en las devoluciones de venta y en las garantías.',
+        ],
+      },
+      {
+        subtitulo: 'Borrar',
+        pasos: [
+          'Al final de la recepción está el botón para borrarla. Si la recepción ya terminó, se borra solo la recepción: el stock, los precios, los costos y la factura quedan como están.',
+          'Si está incompleta, pide confirmación y no se guarda ningún cambio: sale el stock que se había marcado, vuelven los precios y costos de antes y se borra la factura, salvo que ya tenga pagos.',
         ],
       },
     ],
@@ -688,7 +713,9 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
         pasos: [
           'Entra a Empleados → Nuevo empleado.',
           'Llena nombre, rol (empleado o administrador), teléfono y salario base si aplica.',
-          'Guarda — el empleado queda disponible para asignarle turnos y, más adelante, nómina.',
+          'Guarda y mándale el enlace por WhatsApp. El empleado lo abre, escribe su contraseña y queda dentro del sistema. El enlace sirve 7 días.',
+          'Si lo pierde u olvida la contraseña, en su ficha toca "Generar enlace para crear o cambiar la contraseña" y mándale el nuevo; el anterior deja de servir.',
+          'Desde ese momento ya le puedes asignar turnos y, más adelante, nómina.',
         ],
       },
       {

@@ -15,6 +15,7 @@ export interface ProductoDelRenglon {
   iva_incluido: boolean
   porcentaje_iva: number
   vender_por_fraccion: boolean
+  medida_venta?: string | null
   stock_bodega: number
   stock_almacen: number
 }

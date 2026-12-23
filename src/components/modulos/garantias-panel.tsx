@@ -12,7 +12,9 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ShieldCheck } from 'lucide-react'
+import { Send, ShieldCheck } from 'lucide-react'
+import { mensajeGarantia } from '@/lib/mensaje-proveedor'
+import { enviarAlProveedor } from './enviar-proveedor'
 
 interface Garantia {
   id: string
@@ -29,9 +31,11 @@ interface GarantiasPanelProps {
   garantias: Garantia[]
   proveedores: { id: string; nombre: string }[]
   soloProveedor?: string
+  /** Id del proveedor cuando el panel va en su página */
+  proveedorId?: string
 }
 
-export function GarantiasPanel({ garantias, proveedores, soloProveedor }: GarantiasPanelProps) {
+export function GarantiasPanel({ garantias, proveedores, soloProveedor, proveedorId }: GarantiasPanelProps) {
   const supabase = createClient()
   const router = useRouter()
   const [filtroDesde, setFiltroDesde] = useState('')
@@ -49,6 +53,16 @@ export function GarantiasPanel({ garantias, proveedores, soloProveedor }: Garant
 
   const pendientes = filtradas.filter(g => g.estado === 'pendiente')
   const recibidas = filtradas.filter(g => g.estado === 'recibida')
+
+  const avisarVendedor = (id: string, lista: Garantia[]) => enviarAlProveedor({
+    proveedorId: id, titulo: 'Enviar la garantía al vendedor', asunto: 'Devolución por garantía',
+    texto: (negocio, contacto) => mensajeGarantia({
+      negocio, contacto, garantias: lista.map(g => ({ nombre: g.nombre_producto, cantidad: g.cantidad, observaciones: g.observaciones })),
+    }),
+  })
+  const idProveedor = (g: Garantia) => g.proveedores?.id ?? proveedorId ?? null
+  // Con un solo proveedor a la vista, todas sus pendientes caben en un mensaje
+  const unSoloProveedor = pendientes.length > 1 && pendientes.every(g => idProveedor(g) && idProveedor(g) === idProveedor(pendientes[0])) ? idProveedor(pendientes[0]) : null
 
   const handleRecibir = async (garantia: Garantia) => {
     const stock = destino[garantia.id] ?? 'almacen'
@@ -111,6 +125,12 @@ export function GarantiasPanel({ garantias, proveedores, soloProveedor }: Garant
           <p className="flex items-center gap-2 font-display font-bold text-brand-yellow">
             <ShieldCheck className="h-4 w-4" />Garantías pendientes ({pendientes.length})
           </p>
+          {unSoloProveedor && (
+            <Button size="sm" variant="outline" onClick={() => avisarVendedor(unSoloProveedor, pendientes)}
+              className="h-9 border-linea bg-superficie text-sm font-semibold text-tinta hover:bg-velo/5 hover:text-tinta">
+              <Send className="size-4" aria-hidden />Enviar todas al vendedor
+            </Button>
+          )}
         </div>
         <div className="overflow-x-auto">
           <Table>
@@ -142,10 +162,18 @@ export function GarantiasPanel({ garantias, proveedores, soloProveedor }: Garant
                     </select>
                   </TableCell>
                   <TableCell className="text-right">
+                    <div className="flex flex-wrap justify-end gap-2">
+                    {idProveedor(g) && (
+                      <Button size="sm" variant="outline" onClick={() => avisarVendedor(idProveedor(g)!, [g])}
+                        className="flex h-9 items-center gap-1 border-linea bg-transparent text-xs font-semibold text-tinta hover:bg-velo/5 hover:text-tinta">
+                        <Send className="h-3.5 w-3.5" aria-hidden />Enviar al vendedor
+                      </Button>
+                    )}
                     <Button size="sm" variant="outline" onClick={() => handleRecibir(g)} disabled={recibiendoId === g.id}
                       className="flex h-9 items-center gap-1 border-emerald-500/40 bg-transparent text-xs font-semibold text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-400">
                       <ShieldCheck className="h-3.5 w-3.5" />{recibiendoId === g.id ? 'Registrando…' : 'Garantía recibida'}
                     </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

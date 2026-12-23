@@ -117,6 +117,14 @@ export function precioPropuesto(actual: number, sugerido: number, activo: boolea
   return Math.max(actual, sugerido)
 }
 
+/** Margen escrito a mano en un renglón (acepta coma decimal): de 0 a menos de 100, o null si no sirve */
+export function margenEscrito(texto: string | null | undefined): number | null {
+  const t = (texto ?? '').trim().replace(',', '.')
+  if (t === '') return null
+  const n = Number(t)
+  return n >= 0 && n < 100 ? n : null
+}
+
 export interface PrecioRenglon {
   costoNuevo: number
   sugerido: number

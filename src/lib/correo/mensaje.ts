@@ -69,6 +69,19 @@ export function correoPrueba(negocio: string): CorreoArmado {
   }
 }
 
+/** Reclamación o garantía para el vendedor de un proveedor: el texto que se escribió en la app, tal cual */
+export function correoProveedor(negocio: string, asunto: string, texto: string): CorreoArmado {
+  return {
+    asunto: `${asunto} de ${negocio}`.replace(/[\r\n]+/g, ' ').slice(0, 200),
+    texto,
+    html: `<!DOCTYPE html><html lang="es"><body style="margin:0;padding:24px;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#1d2733">
+<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:8px;padding:24px">
+<p style="margin:0 0 16px;font-size:18px;font-weight:bold;color:#12355b">${html(negocio)}</p>
+<p style="margin:0;font-size:15px;line-height:1.5">${html(texto).replace(/\r?\n/g, '<br>')}</p>
+</div></body></html>`,
+  }
+}
+
 /** Nombre del archivo adjunto: solo letras, números y guiones */
 export function nombreAdjunto(tipo: 'factura' | 'nota_credito', numero: string, extension: 'pdf' | 'xml'): string {
   return `${tipo === 'factura' ? 'factura' : 'nota-credito'}-${numero.replace(/[^A-Za-z0-9-]/g, '')}.${extension}`

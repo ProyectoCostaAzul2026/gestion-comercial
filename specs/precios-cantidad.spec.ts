@@ -1,11 +1,11 @@
 import {
-  erroresTramos, ordenarTramos, precioConCantidad, precioMinimoTramo, precioPaquete, precioSugeridoTramo,
-  siguienteTramo, tramoAplicable, unitarioDePaquete,
+  cadaUna, datosFraccion, enPlural, erroresTramos, ordenarTramos, precioConCantidad, precioMinimoTramo, precioPaquete,
+  precioSugeridoTramo, preciosFraccion, siguienteTramo, tramoAplicable, unitarioDePaquete,
 } from '@/lib/precios-cantidad'
 import { CABLE, TRAMOS_CABLE } from './datos'
 
 const DOS_TRAMOS = [{ cantidad_minima: 50, precio_unitario: 1600 }, ...TRAMOS_CABLE]
-const datosCable = { ...CABLE, ventaPorFraccion: false }
+const datosCable = { ...CABLE }
 
 describe('Precios por cantidad (registrar_venta y guardar_precios_cantidad)', () => {
   describe('tramo que aplica', () => {
@@ -111,10 +111,51 @@ describe('Precios por cantidad (registrar_venta y guardar_precios_cantidad)', ()
         .toContain('dos precios desde 10')
     })
 
-    it('máximo 5 tramos y nunca en un producto por fracción', () => {
+    it('máximo 5 tramos', () => {
       const seis = [2, 3, 4, 5, 6, 7].map((c, i) => ({ cantidad_minima: c, precio_unitario: 1990 - i * 10 }))
       expect(erroresTramos(seis, datosCable).join(' ')).toContain('Máximo 5')
-      expect(erroresTramos(TRAMOS_CABLE, { ...datosCable, ventaPorFraccion: true }).join(' ')).toContain('por fracción')
+    })
+  })
+
+  // El mismo rollo de sql/pruebas_web/23_precios_por_fraccion.sql: 100 metros, $100.000, $1.400 el metro, costo $60.000
+  describe('venta por fracción', () => {
+    const TRAMOS = [{ cantidad_minima: 20, precio_unitario: 1300 }, { cantidad_minima: 50, precio_unitario: 1200 }]
+    const metros = (cantidad: number, producto_id = 'alambre') => ({ producto_id, cantidad, precioBase: 1400, tramos: TRAMOS })
+    const datos = datosFraccion({ precioVenta: 100000, costo: 60000, tieneIva: true, ivaIncluido: false, porcentajeIva: 19 }, 1400, 100, 'metro')
+
+    it('medio metro vale $700 y 50 metros $60.000, no $70.000', () => {
+      expect(preciosFraccion([metros(0.5)])[0].precio * 0.5).toBe(700)
+      expect(preciosFraccion([metros(50)])).toEqual([{ precio: 1200, tramoDesde: 50 }])
+      expect(preciosFraccion([metros(50)])[0].precio * 50).toBe(60000)
+    })
+
+    it('dos cortes del mismo producto suman para el precio; los de otro producto no', () => {
+      expect(preciosFraccion([metros(12), metros(8.5)]).map(p => p.precio)).toEqual([1300, 1300])
+      expect(preciosFraccion([metros(12), metros(8.5, 'otro')]).map(p => p.precio)).toEqual([1400, 1400])
+    })
+
+    it('0,1 + 0,2 + 19,7 alcanza los 20 metros aunque la coma flotante diga otra cosa', () => {
+      expect(preciosFraccion([metros(0.1), metros(0.2), metros(19.7)]).map(p => p.tramoDesde)).toEqual([20, 20, 20])
+    })
+
+    it('el piso es el costo del metro: $60.000 / 100 con IVA = $714', () => {
+      expect(precioMinimoTramo(datos)).toBeCloseTo(714, 6)
+      expect(erroresTramos([{ cantidad_minima: 50, precio_unitario: 713 }], datos).join(' ')).toContain('bajo el costo')
+      expect(erroresTramos([{ cantidad_minima: 50, precio_unitario: 714 }], datos)).toEqual([])
+      expect(erroresTramos([{ cantidad_minima: 50, precio_unitario: 1400 }], datos).join(' ')).toContain('el metro debe ser menor')
+    })
+
+    it('se puede poner desde 1 metro, con cantidades enteras', () => {
+      expect(erroresTramos([{ cantidad_minima: 1, precio_unitario: 1300 }], datos)).toEqual([])
+      expect(erroresTramos([{ cantidad_minima: 2.5, precio_unitario: 1300 }], datos).join(' ')).toContain('entero desde 1')
+      expect(unitarioDePaquete(1300, 1, 1)).toBe(1300)
+      expect(unitarioDePaquete(1300, 1)).toBeNull()
+    })
+
+    it('los textos dicen la medida', () => {
+      expect([enPlural('metro'), enPlural('kg'), enPlural('Galón'), enPlural('fracción'), enPlural('metro', 1), enPlural(null)])
+        .toEqual(['metros', 'kg', 'galones', 'fracciones', 'metro', 'unidades'])
+      expect([cadaUna('metro'), cadaUna(null)]).toEqual(['el metro', 'c/u'])
     })
   })
 })

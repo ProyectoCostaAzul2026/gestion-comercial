@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { VigilanteVentas } from './vigilante-ventas'
+import { VentanaEnviarProveedor } from '@/components/modulos/enviar-proveedor'
 import { VigilantePagos } from './vigilante-pagos'
 import { VigilanteWhatsApp } from './vigilante-whatsapp'
 import { VigilantePedidosWeb } from './vigilante-pedidos-web'
@@ -11,7 +12,7 @@ import { Suspense, useEffect, useState } from 'react'
 import {
   Home, Package, Users, ShoppingCart, Wallet, Truck, UserCog,
   BarChart3, LogOut, Settings, Calendar, DollarSign, BookOpen,
-  Menu, X, HelpCircle, ClipboardCheck, Plus, ShieldCheck, ListChecks, Globe, ClipboardList, BadgePercent, Tags, Boxes, Ticket, MessageCircle, Scale, Map,
+  Menu, X, HelpCircle, ClipboardCheck, Plus, ShieldCheck, ListChecks, Globe, ClipboardList, BadgePercent, Tags, Boxes, Ticket, MessageCircle, Scale, Map, KeyRound,
 } from 'lucide-react'
 import { GRUPOS_NAV, navItems, rutaActiva, type NavItem } from '@/lib/permissions'
 import { createClient } from '@/lib/supabase/client'
@@ -22,7 +23,7 @@ import { prepararVoz } from '@/lib/voz'
 
 const iconMap: Record<string, React.ElementType> = {
   Home, Package, Users, ShoppingCart, Wallet, Truck, UserCog,
-  BarChart3, Settings, Calendar, DollarSign, BookOpen, HelpCircle, ClipboardCheck, ShieldCheck, ListChecks, Globe, ClipboardList, BadgePercent, Tags, Boxes, Ticket, MessageCircle, Scale, Map,
+  BarChart3, Settings, Calendar, DollarSign, BookOpen, HelpCircle, ClipboardCheck, ShieldCheck, ListChecks, Globe, ClipboardList, BadgePercent, Tags, Boxes, Ticket, MessageCircle, Scale, Map, KeyRound,
 }
 
 const RUTA_VENDER = '/dashboard/ventas/nueva'
@@ -241,6 +242,7 @@ export default function NavigationShell({
         className={`p-4 md:p-6 lg:ml-64 lg:pb-6 print:m-0 print:p-0 ${tarea ? 'pb-6 pt-[calc(1rem+env(safe-area-inset-top))] md:pt-[calc(1.5rem+env(safe-area-inset-top))] lg:pt-6' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]'}`}>
         <div className="contenido-gestion mx-auto w-full max-w-7xl">{children}</div>
         <VigilanteVentas usuarioId={usuarioId} />
+        <VentanaEnviarProveedor esAdmin={rol === 'administrador'} />
         {rol === 'administrador' && <VigilantePedidosWeb />}
         <VigilantePagos admin={rol === 'administrador'} />
         <VigilanteWhatsApp usuarioId={usuarioId} />

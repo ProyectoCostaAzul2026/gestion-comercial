@@ -11,6 +11,8 @@ import { PerfilProveedorAcciones } from '@/components/modulos/perfil-proveedor-a
 import { ProductosProveedorTable } from '@/components/modulos/productos-proveedor-table'
 import { GarantiasPanel } from '@/components/modulos/garantias-panel'
 import { ETIQUETA_ESTADO_RECEPCION, type EstadoRecepcion } from '@/lib/recepcion'
+import { AdjuntosFactura } from '@/components/modulos/adjuntos-factura'
+import { leerAdjuntos } from '@/lib/adjuntos-factura'
 import { CLASE_ESTADO_RECEPCION } from '@/components/modulos/recepcion-tipos'
 import { bogotaEnDias, hoyBogota } from '@/lib/fechas'
 
@@ -51,7 +53,7 @@ export default async function PerfilProveedorPage({ params }: { params: Promise<
       .from('facturas_proveedor')
       .select(`
         id, numero_factura, fecha_emision, fecha_vencimiento,
-        monto_total, monto_pagado, saldo_pendiente, estado, notas,
+        monto_total, monto_pagado, saldo_pendiente, estado, notas, adjuntos,
         pagos_factura_proveedor(id, monto, metodo_pago, fecha_pago, observaciones),
         pagos_programados_proveedor(id, monto, fecha_programada, nota, pagado),
         recepciones(id, estado)
@@ -212,6 +214,7 @@ export default async function PerfilProveedorPage({ params }: { params: Promise<
                         Emitida: {f.fecha_emision}
                         {f.fecha_vencimiento && ` · Vence: ${f.fecha_vencimiento}`}
                       </p>
+                      <AdjuntosFactura adjuntos={leerAdjuntos(f.adjuntos)} />
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="font-display font-bold text-tinta">${Number(f.monto_total).toLocaleString('es-CO')}</p>
@@ -284,6 +287,7 @@ export default async function PerfilProveedorPage({ params }: { params: Promise<
             garantias={(garantiasProveedor as any) ?? []}
             proveedores={[{ id, nombre: proveedor.nombre }]}
             soloProveedor={proveedor.nombre}
+            proveedorId={id}
           />
         </div>
       )}
