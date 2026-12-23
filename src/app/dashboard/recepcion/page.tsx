@@ -32,11 +32,11 @@ export default async function RecepcionPage() {
   ])
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="max-w-3xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[28px] font-bold leading-tight text-tinta">Recepción de mercancía</h1>
-          <p className="text-[15px] text-suave">Transcribe la factura, cuenta lo que llegó y deja todo en el inventario.</p>
+          <p className="text-[15px] text-suave">Registra la factura, marca los precios y cuenta la mercancía.</p>
         </div>
       </div>
 
@@ -60,9 +60,9 @@ export default async function RecepcionPage() {
               <li key={r.id} className="border-b border-linea last:border-0">
                 <Link href={`/dashboard/recepcion/${r.id}`}
                   className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-velo/5">
-                  <div className="min-w-0 flex-1 space-y-1">
+                  <div className="min-w-0 flex-1 space-y-2 wrap-anywhere">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-[16px] font-semibold text-tinta">{r.proveedores?.nombre ?? 'Proveedor'}</p>
+                      <p className="text-[17px] font-bold text-tinta">{r.proveedores?.nombre ?? 'Proveedor'}</p>
                       <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${CLASE_ESTADO_RECEPCION[estado]}`}>
                         {ETIQUETA_ESTADO_RECEPCION[estado]}
                       </span>
@@ -71,8 +71,8 @@ export default async function RecepcionPage() {
                       {r.numero_factura ? `Factura ${r.numero_factura}` : 'Factura sin número'}, {r.fecha_factura}
                     </p>
                     {renglones.length > 0 && (
-                      <div className="h-1.5 max-w-60 overflow-hidden rounded-full bg-realce" role="img" aria-label={`Contados ${contados} de ${renglones.length}`}>
-                        <div className="h-1.5 rounded-full bg-entra" style={{ width: `${(contados / renglones.length) * 100}%` }} />
+                      <div className="h-2 overflow-hidden rounded-full bg-realce" role="img" aria-label={`Contados ${contados} de ${renglones.length}`}>
+                        <div className="h-full rounded-full bg-entra" style={{ width: `${(contados / renglones.length) * 100}%` }} />
                       </div>
                     )}
                     <p className="text-sm text-suave">

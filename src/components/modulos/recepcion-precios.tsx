@@ -108,21 +108,21 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault }: {
     <div className="space-y-4">
       <div className="space-y-3 rounded-2xl bg-superficie p-4">
         <div className="flex items-end gap-2">
-          <div className="w-28 space-y-1">
+          <div className="w-24 space-y-1">
             <Label htmlFor="recepcion-margen" className={LABEL_CLS}>Margen %</Label>
             <Input id="recepcion-margen" type="number" inputMode="decimal" min={0} max={99} step="0.5" value={margen} onChange={e => setMargen(e.target.value)} className={`h-11 ${INPUT_CLS}`} />
           </div>
           <Button type="button" variant="outline" onClick={proponerConMargen} disabled={!editable}
-            className="h-11 flex-1 border-brand-yellow/60 bg-transparent font-semibold text-brand-yellow hover:bg-brand-yellow/10 hover:text-brand-yellow">
-            Proponer precios con este margen
+            className="h-auto min-h-11 flex-1 border-enlace/40 bg-enlace/10 px-2 font-semibold whitespace-normal text-enlace hover:bg-enlace/15">
+            Proponer precios
           </Button>
         </div>
-        <p className="text-xs text-steel-300">
-          Se propone el mayor entre el precio actual y el sugerido, para no bajar precios sin querer; en un producto nuevo,
-          el sugerido. En cada producto puedes escribir su propio margen o su precio. Al aprobar se guardan el costo y la referencia de {recepcion.proveedor_nombre}
-          {' '}y el precio de venta, y los productos nuevos quedan activos. Los empleados cuentan cada renglón cuando
-          su precio está aprobado: apruébalos antes del conteo (y otra vez si se agregan renglones o cambia un costo).
-        </p>
+        <details className="border-t border-linea text-sm text-suave">
+          <summary className="min-h-11 cursor-pointer pt-3 font-semibold text-enlace">Cómo se proponen y aprueban los precios</summary>
+          <p>Se propone el mayor entre el precio actual y el sugerido. Para productos nuevos se usa el sugerido. Puedes ajustar cada margen o precio.</p>
+          <p className="mt-2">Al aprobar se guardan el costo, la referencia de {recepcion.proveedor_nombre} y el precio de venta. Los productos nuevos quedan activos.</p>
+          <p className="mt-2">Para contar un renglón hace falta aprobar su precio. Repite la aprobación si cambia el costo o si agregas renglones.</p>
+        </details>
       </div>
 
       {pendientes > 0 && (
@@ -142,32 +142,32 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault }: {
             ? Math.round(((calc.costoNuevo - r.costo_anterior) / r.costo_anterior) * 1000) / 10 : null
           const aprobado = r.precio_aprobado != null && Number(r.precio_aprobado) === precioNum
           return (
-            <li key={r.id} className="space-y-2 rounded-2xl bg-superficie p-3">
+            <li key={r.id} className="space-y-3 rounded-2xl border border-linea bg-superficie p-3 sm:p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <MiniaturaProducto url={p.imagen_url} nombre={p.nombre} tam="sm" />
-                <Link href={`/dashboard/inventario/${p.id}`} className="text-[15px] font-semibold text-tinta hover:underline">{nombreConMedida(p)}</Link>
+                <Link href={`/dashboard/inventario/${p.id}`} className="min-w-32 flex-1 text-base leading-tight font-bold wrap-anywhere text-tinta hover:underline">{nombreConMedida(p)}</Link>
                 {!p.activo && <span className="rounded-full border border-brand-blue/40 px-2 py-0.5 text-xs font-semibold text-enlace">Nuevo: se activa al aprobar</span>}
-                {aprobado && <span className="inline-flex items-center gap-1 text-xs text-emerald-400"><CheckCircle2 className="h-3.5 w-3.5" />Aprobado</span>}
+                {aprobado && <span className="inline-flex items-center gap-1 text-xs text-entra"><CheckCircle2 className="h-3.5 w-3.5" />Aprobado</span>}
               </div>
-              <p className="flex flex-wrap items-center gap-1 text-xs text-steel-300">
+              <p className="flex flex-wrap items-center gap-1 text-sm text-suave">
                 Costo {r.costo_anterior ? pesos(r.costo_anterior) : 'nuevo'}
                 <ArrowRight className="h-3 w-3" />
                 <span className="text-tinta">{r.costo_unitario > 0 ? pesos(calc.costoNuevo) : 'sin costo (no cambia)'}</span>
                 {cambioCosto != null && cambioCosto !== 0 && (
-                  <span className={cambioCosto > 0 ? 'text-sale' : 'text-emerald-400'}>({cambioCosto > 0 ? '+' : ''}{cambioCosto} %)</span>
+                  <span className={cambioCosto > 0 ? 'text-sale' : 'text-entra'}>({cambioCosto > 0 ? '+' : ''}{cambioCosto} %)</span>
                 )}
                 {p.tiene_iva && <span>· {p.iva_incluido ? 'con IVA' : 'sin IVA'}</span>}
               </p>
-              <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-end gap-2 border-t border-linea pt-2 sm:grid-cols-[1fr_1fr_1fr_1.5fr]">
                 <div>
                   <p className={LABEL_CLS}>Actual</p>
-                  <p className="text-sm text-tinta">{pesos(p.precio_venta)}</p>
+                  <p className="cifra flex min-h-11 items-center text-xl font-bold wrap-anywhere text-tinta">{pesos(p.precio_venta)}</p>
                 </div>
                 <div>
                   <p className={LABEL_CLS}>Sugerido</p>
                   {calc.sugerido > 0 && editable ? (
                     <button type="button" onClick={() => ponerPrecio(r.id, String(calc.sugerido))}
-                      className="text-sm font-semibold text-enlace hover:underline">{pesos(calc.sugerido)}</button>
+                      className="cifra min-h-11 rounded-xl bg-enlace/10 px-2 text-xl font-bold text-enlace hover:underline" title="Usar este precio">{pesos(calc.sugerido)}</button>
                   ) : <p className="text-sm text-steel-500">{calc.sugerido > 0 ? pesos(calc.sugerido) : '—'}</p>}
                 </div>
                 <div className="space-y-1">
@@ -178,10 +178,10 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault }: {
                 <div className="space-y-1">
                   <Label htmlFor={`precio-${r.id}`} className={LABEL_CLS}>Precio nuevo</Label>
                   <Input id={`precio-${r.id}`} type="number" inputMode="decimal" min={0} step={50} value={precios[r.id] ?? ''} disabled={!editable}
-                    onChange={e => ponerPrecio(r.id, e.target.value)} className={`cifra h-11 text-lg font-bold ${INPUT_CLS}`} />
+                    onChange={e => ponerPrecio(r.id, e.target.value)} className={`${INPUT_CLS} cifra h-12 border-enlace/50 bg-enlace/10 px-3 text-2xl font-bold`} />
                 </div>
               </div>
-              <p className="text-xs text-steel-300">
+              <p className="text-sm text-suave">
                 {calc.margen != null && calc.margen < 0 && <span className="font-semibold text-sale">Queda bajo el costo. </span>}
                 {margenes[r.id] != null && propio == null && <span className="font-semibold text-sale">El margen va de 0 a 99. </span>}
                 {margenes[r.id] != null && propio != null && calc.margen != null && Math.abs(calc.margen - propio) >= 0.1 && (

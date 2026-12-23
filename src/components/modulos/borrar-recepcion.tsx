@@ -53,7 +53,7 @@ export function BorrarRecepcion({ recepcionId, terminada, unidades, preciosAprob
   }
 
   return (
-    <button type="button" onClick={borrar} disabled={borrando} className="flex min-h-11 items-center gap-2 text-[15px] font-semibold text-sale hover:underline disabled:opacity-60">
+    <button type="button" onClick={borrar} disabled={borrando} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-sale/25 text-sm font-semibold text-sale hover:bg-sale/5 disabled:opacity-60">
       <Trash2 className="size-4.5" strokeWidth={1.75} aria-hidden />{borrando ? 'Borrando…' : 'Borrar esta recepción'}
     </button>
   )

@@ -58,11 +58,11 @@ export function RecepcionNuevaForm({ proveedores, hoy }: { proveedores: Proveedo
 
   if (!abierto) {
     return (
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={() => setAbierto(true)} className="h-11 bg-brand-yellow font-bold text-steel-900 hover:bg-brand-yellow hover:brightness-105">
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Button type="button" onClick={() => setAbierto(true)} className="h-12 text-[15px] bg-brand-yellow font-bold text-steel-900 hover:bg-brand-yellow hover:brightness-105">
           <Plus className="mr-1 h-4 w-4" />Nueva recepción
         </Button>
-        <Button type="button" variant="outline" onClick={() => setImportando(true)} className="h-11 border-linea bg-superficie-2 font-semibold text-tinta hover:bg-velo/5 hover:text-tinta">
+        <Button type="button" variant="outline" onClick={() => setImportando(true)} className="h-12 border-linea bg-superficie-2 text-[15px] font-semibold text-tinta hover:bg-velo/5 hover:text-tinta">
           <FileUp className="mr-1 h-4 w-4" />Desde factura electrónica
         </Button>
       </div>
@@ -72,7 +72,7 @@ export function RecepcionNuevaForm({ proveedores, hoy }: { proveedores: Proveedo
   return (
     <div className="space-y-4 rounded-2xl bg-superficie p-4">
       <div className="flex items-center justify-between">
-        <h2 className="font-display font-bold text-tinta">Nueva recepción</h2>
+        <h2 className="text-lg font-bold text-tinta">Nueva recepción</h2>
         <button type="button" onClick={() => setAbierto(false)} aria-label="Cerrar" className="text-steel-300 hover:text-tinta"><X className="h-5 w-5" /></button>
       </div>
       <p className="text-xs text-steel-300">Crea la factura en Proveedores (los pagos van por allá, como siempre) y la deja lista para que los empleados la transcriban y cuenten.</p>
