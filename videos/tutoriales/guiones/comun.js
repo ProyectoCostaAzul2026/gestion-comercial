@@ -40,3 +40,23 @@ Object.assign(module.exports, { elegir })
 /** Botón de la barra de abajo del celular */
 const barra = (p, n) => p.locator('nav a:visible, nav button:visible').filter({ hasText: new RegExp(`^${n}$`) }).last()
 Object.assign(module.exports, { barra })
+/** Cambia de página sin que se vea la carga */
+const ve = (p, h, ruta, antes) => h.corte(async () => { await p.goto(h.base + ruta); await p.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(500); await h.cerrarAvisos(); if (antes) await antes() })
+/** Borra lo que tenga el campo y escribe */
+const llenar = async (h, c, v, o = {}) => { await h.tocar(c, { despues: .1, ...o }); await c.fill(''); await h.escribir(c, v, { tocar: false, ritmo: 75, ...o }) }
+/** Botón de confirmación de la ventana que se abre */
+const si = async (p, h, nombre) => { const b = p.getByRole('dialog').getByRole('button', { name: nombre }).last(); await b.waitFor(); await h.esperar(.4); await h.tocar(b, { fijo: true }); await h.esperar(.9) }
+/** Desplaza la página hasta una altura, con movimiento suave */
+const a = async (p, y) => { await p.evaluate(y => scrollTo({ top: y, behavior: 'smooth' }), y); await p.waitForTimeout(650) }
+Object.assign(module.exports, { ve, llenar, si, a })
+/** Código de 6 números de una app autenticadora, a partir de la clave que muestra la pantalla */
+const codigo6 = clave => {
+  const crypto = require('crypto'), ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', bits = [...clave].map(c => ABC.indexOf(c).toString(2).padStart(5, '0')).join('')
+  const n = Buffer.alloc(8); n.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)))
+  const h = crypto.createHmac('sha1', Buffer.from(bits.match(/.{8}/g).map(x => parseInt(x, 2)))).update(n).digest(), i = h[19] & 15
+  return String((h.readUInt32BE(i) & 0x7fffffff) % 1e6).padStart(6, '0')
+}
+Object.assign(module.exports, { codigo6 })
+/** Muestra la dirección pública en vez de la del equipo donde se graba */
+const publica = p => p.evaluate(() => { const w = document.createTreeWalker(document.body, 4); while (w.nextNode()) if (w.currentNode.data.includes('http://localhost:3000')) w.currentNode.data = w.currentNode.data.replace('http://localhost:3000', 'https://gestion-comercial-alpha.vercel.app') })
+Object.assign(module.exports, { publica })

@@ -1,5 +1,5 @@
 import {
-  convertirEmpaque, costoParaProducto, cuadraConTotal, diferenciaRenglon, hayDiferencias, motivoNoContable,
+  coincideRenglon, convertirEmpaque, costoParaProducto, cuadraConTotal, diferenciaRenglon, hayDiferencias, motivoNoContable,
   pendientesParaCerrar, precioPropuesto, preciosDelRenglon, redondearCentavos, sumaRenglones, textoReparto,
   unidadesBuenas, validarConteo,
 } from '@/lib/recepcion'
@@ -14,6 +14,26 @@ describe('Recepción de mercancía (contar_renglon_recepcion, aprobar_precios_re
   it('las unidades buenas son las contadas menos las averiadas', () => {
     expect(unidadesBuenas({ cantidad_contada: 12, cantidad_averiada: 2 })).toBe(10)
     expect(unidadesBuenas({ cantidad_contada: null, cantidad_averiada: 0 })).toBe(0)
+  })
+
+  it('el buscador del conteo encuentra por palabras, medida exacta, código y referencia', () => {
+    const renglon = (nombre: string, unidad_medida: string, referencia: string | null = null, marca = 'Pavco') =>
+      ({ descripcion: `${nombre} factura`, referencia, producto: { nombre, codigo: 'COD-0012', marca, unidad_medida } })
+    const codo = renglon('Codo - PVC Presion', '1/2 Pulgada', 'TOM2420')
+    expect(coincideRenglon(codo, '')).toBe(true)
+    expect(coincideRenglon(codo, 'presión codo')).toBe(true)
+    expect(coincideRenglon(codo, 'codo 1/2')).toBe(true)
+    expect(coincideRenglon(codo, 'pavco 1/')).toBe(true)
+    expect(coincideRenglon(codo, 'codo 3/4')).toBe(false)
+    expect(coincideRenglon(codo, 'tee 1/2')).toBe(false)
+    expect(coincideRenglon(renglon('Codo - PVC Presion', '1-1/2 Pulgada'), 'codo 1/2')).toBe(false)
+    expect(coincideRenglon(renglon('Cable - THHN Rojo', '12 Calibre'), 'cable 2')).toBe(false)
+    expect(coincideRenglon(renglon('Tornillo - Drywall', '6x2 Pulgada'), 'tornillo 6x')).toBe(true)
+    expect(coincideRenglon(codo, '2420')).toBe(true)
+    expect(coincideRenglon(codo, 'tom24')).toBe(true)
+    expect(coincideRenglon(codo, '20')).toBe(false)
+    expect(coincideRenglon(codo, 'cod-0012')).toBe(true)
+    expect(coincideRenglon({ descripcion: 'Sensor de techo', referencia: null, producto: null }, 'sensor')).toBe(true)
   })
 
   it('no se cuenta sin producto ni sin precio aprobado', () => {

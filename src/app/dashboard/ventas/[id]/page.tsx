@@ -146,7 +146,7 @@ export default async function VentaDetallePage({
   const acciones = (accion: AccionVenta | undefined) => (
         <VentaAcciones
           accion={accion}
-          key={JSON.stringify([(items ?? []).map(i => i.id + i.cantidad), (devoluciones ?? []).length])}
+          key={JSON.stringify([accion, (items ?? []).map(i => i.id + i.cantidad), (devoluciones ?? []).length])}
           ventaId={id}
           esAdmin={esAdmin}
           ventaTotal={Number(venta.total)}

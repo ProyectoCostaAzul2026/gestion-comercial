@@ -173,7 +173,7 @@ export default async function PerfilProveedorPage({ params }: { params: Promise<
 
       {/* Facturas */}
       <div className="space-y-4 rounded-2xl bg-superficie p-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between">
           <h2 className="flex items-center gap-2 text-lg font-bold text-tinta">
             Facturas
           </h2>
