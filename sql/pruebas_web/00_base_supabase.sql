@@ -26,7 +26,7 @@ declare v bigint; begin
 create or replace function cron.unschedule(p_nombre text) returns boolean language sql as
 $$ delete from cron.job where jobname = p_nombre returning true $$;
 create schema storage;
-create table storage.buckets (id text primary key, public boolean);
+create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 create table storage.objects (id uuid primary key, bucket_id text, name text);
 alter table storage.objects enable row level security;
 grant usage on schema storage to anon, authenticated, service_role;

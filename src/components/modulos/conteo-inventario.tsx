@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { normalizar } from '@/lib/inventario-arbol'
 import { cargaConteo, leerCantidad, lineasContadas, type Contado, type ProductoConteo } from '@/lib/conteo'
+import { mueblesDelTexto } from '@/lib/mapa'
 import { ContarPorPeso } from './peso-por-unidad'
 import { confirmar } from '@/components/ui/confirmar'
 
@@ -56,7 +57,7 @@ export function ConteoInventario({ productos, categorias, inicial }: Props) {
   }, [contados, cargado])
 
   const ubicaciones = useMemo(
-    () => [...new Set(productos.map(p => p.ubicacion?.trim()).filter((u): u is string => !!u))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true })),
+    () => [...new Set(productos.flatMap(p => mueblesDelTexto(p.ubicacion)))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true })),
     [productos],
   )
 
@@ -70,7 +71,7 @@ export function ConteoInventario({ productos, categorias, inicial }: Props) {
     return productos.filter(p => {
       if (soloContados && !idsContados.has(p.id)) return false
       if (categoria && p.categoria_id !== categoria) return false
-      if (ubicacion === SIN_UBICACION ? !!p.ubicacion?.trim() : ubicacion && p.ubicacion?.trim() !== ubicacion) return false
+      if (ubicacion === SIN_UBICACION ? !!p.ubicacion?.trim() : ubicacion && !mueblesDelTexto(p.ubicacion).includes(ubicacion)) return false
       if (tokens.length === 0) return true
       const donde = normalizar([p.codigo, p.nombre, p.marca, p.unidad_medida, p.ubicacion].filter(Boolean).join(' '))
       return tokens.every(t => donde.includes(t))

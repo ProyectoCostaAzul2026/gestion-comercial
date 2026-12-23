@@ -2441,6 +2441,257 @@ export type Database = {
           },
         ]
       }
+      mapa_plantas: {
+        Row: {
+          altura_m: number
+          ancho_m: number
+          fondo_m: number
+          id: string
+          nivel: number
+          nombre: string
+          piso_ancho: number | null
+          piso_fondo: number | null
+          piso_x: number | null
+          piso_y: number | null
+        }
+        Insert: {
+          altura_m?: number
+          ancho_m: number
+          fondo_m: number
+          id: string
+          nivel: number
+          nombre: string
+          piso_ancho?: number | null
+          piso_fondo?: number | null
+          piso_x?: number | null
+          piso_y?: number | null
+        }
+        Update: {
+          altura_m?: number
+          ancho_m?: number
+          fondo_m?: number
+          id?: string
+          nivel?: number
+          nombre?: string
+          piso_ancho?: number | null
+          piso_fondo?: number | null
+          piso_x?: number | null
+          piso_y?: number | null
+        }
+        Relationships: [
+        ]
+      }
+      mapa_estructura: {
+        Row: {
+          alto: number
+          ancho: number
+          creado_en: string
+          destino_planta_id: string | null
+          fondo: number
+          id: string
+          nombre: string | null
+          planta_id: string
+          rotacion: number
+          tipo: string
+          x: number
+          y: number
+        }
+        Insert: {
+          alto?: number
+          ancho: number
+          creado_en?: string
+          destino_planta_id?: string | null
+          fondo: number
+          id?: string
+          nombre?: string | null
+          planta_id: string
+          rotacion?: number
+          tipo: string
+          x: number
+          y: number
+        }
+        Update: {
+          alto?: number
+          ancho?: number
+          creado_en?: string
+          destino_planta_id?: string | null
+          fondo?: number
+          id?: string
+          nombre?: string | null
+          planta_id?: string
+          rotacion?: number
+          tipo?: string
+          x?: number
+          y?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mapa_estructura_destino_planta_id_fkey"
+            columns: ["destino_planta_id"]
+            isOneToOne: false
+            referencedRelation: "mapa_plantas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mapa_estructura_planta_id_fkey"
+            columns: ["planta_id"]
+            isOneToOne: false
+            referencedRelation: "mapa_plantas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      producto_ubicaciones: {
+        Row: {
+          asignado_en: string
+          asignado_por: string | null
+          estado: string
+          origen: string
+          producto_id: string
+          ubicacion_id: string
+        }
+        Insert: {
+          asignado_en?: string
+          asignado_por?: string | null
+          estado?: string
+          origen?: string
+          producto_id: string
+          ubicacion_id: string
+        }
+        Update: {
+          asignado_en?: string
+          asignado_por?: string | null
+          estado?: string
+          origen?: string
+          producto_id?: string
+          ubicacion_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "producto_ubicaciones_asignado_por_fkey"
+            columns: ["asignado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_ubicaciones_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "productos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_ubicaciones_ubicacion_id_fkey"
+            columns: ["ubicacion_id"]
+            isOneToOne: false
+            referencedRelation: "ubicaciones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ubicaciones: {
+        Row: {
+          activo: boolean
+          actualizado_en: string
+          alto: number | null
+          ancho: number | null
+          area: string
+          codigo: string
+          color: string | null
+          columnas: number
+          creado_en: string
+          cuerpo: string | null
+          descripcion: string | null
+          es_partida: boolean
+          fondo: number | null
+          forma: string | null
+          foto: string | null
+          frente: string | null
+          id: string
+          nombre: string
+          orden: number
+          padre_id: string | null
+          planta_id: string
+          rotacion: number
+          tipo: string
+          x: number | null
+          y: number | null
+          z: number
+        }
+        Insert: {
+          activo?: boolean
+          actualizado_en?: string
+          alto?: number | null
+          ancho?: number | null
+          area: string
+          codigo: string
+          color?: string | null
+          columnas?: number
+          creado_en?: string
+          cuerpo?: string | null
+          descripcion?: string | null
+          es_partida?: boolean
+          fondo?: number | null
+          forma?: string | null
+          foto?: string | null
+          frente?: string | null
+          id?: string
+          nombre: string
+          orden?: number
+          padre_id?: string | null
+          planta_id: string
+          rotacion?: number
+          tipo: string
+          x?: number | null
+          y?: number | null
+          z?: number
+        }
+        Update: {
+          activo?: boolean
+          actualizado_en?: string
+          alto?: number | null
+          ancho?: number | null
+          area?: string
+          codigo?: string
+          color?: string | null
+          columnas?: number
+          creado_en?: string
+          cuerpo?: string | null
+          descripcion?: string | null
+          es_partida?: boolean
+          fondo?: number | null
+          forma?: string | null
+          foto?: string | null
+          frente?: string | null
+          id?: string
+          nombre?: string
+          orden?: number
+          padre_id?: string | null
+          planta_id?: string
+          rotacion?: number
+          tipo?: string
+          x?: number | null
+          y?: number | null
+          z?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ubicaciones_padre_id_fkey"
+            columns: ["padre_id"]
+            isOneToOne: false
+            referencedRelation: "ubicaciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ubicaciones_planta_id_fkey"
+            columns: ["planta_id"]
+            isOneToOne: false
+            referencedRelation: "mapa_plantas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       productos: {
         Row: {
           activo: boolean
@@ -4394,6 +4645,16 @@ export type Database = {
         Args: { p_hecha: boolean; p_nota?: string; p_tarea_id: string }
         Returns: undefined
       }
+      asignar_ubicaciones_producto: {
+        Args: { p_confirmar?: boolean; p_producto_id: string; p_ubicaciones: string[] }
+        Returns: number
+      }
+      gestionar_productos_ubicacion: {
+        Args: { p_accion: string; p_destino?: string; p_productos?: string[]; p_ubicacion_id: string }
+        Returns: number
+      }
+      ruta_ubicacion: { Args: { p_id: string }; Returns: string }
+      texto_ubicaciones_producto: { Args: { p_producto_id: string }; Returns: string }
       marcar_productos_revisados: {
         Args: { p_ids: string[] }
         Returns: number

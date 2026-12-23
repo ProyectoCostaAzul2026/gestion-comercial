@@ -8,6 +8,8 @@ import { BotonAccionesProducto } from '@/components/modulos/acciones-inventario'
 import { traerTodo } from '@/lib/supabase/traer-todo'
 import { esAdmin } from '@/lib/permissions'
 import { EstadoRevisionProducto } from '@/components/modulos/revision-producto'
+import { DondeEsta } from '@/components/modulos/donde-esta'
+import { ubicacionesDelProducto } from '@/lib/mapa-servidor'
 
 export default async function DetalleProductoPage({
   params,
@@ -36,7 +38,8 @@ export default async function DetalleProductoPage({
 
   // Últimos cambios de precio: la tabla solo la pueden leer los administradores (RLS), así que a un empleado le llega vacía
   // La revisión se lee aparte: si falta la migración revision_productos, el detalle sigue funcionando sin el bloque Estado
-  const [{ data: cambiosPrecio }, { data: tramos }, { data: categorias }, { data: familias }, { data: perfil }, { data: revision, error: errorRevision }] = await Promise.all([
+  // Las ubicaciones también van aparte: sin la migración mapa_local el detalle no muestra «¿Dónde está?»
+  const [{ data: cambiosPrecio }, { data: tramos }, { data: categorias }, { data: familias }, { data: perfil }, { data: revision, error: errorRevision }, dondeEsta] = await Promise.all([
     supabase
       .from('historial_precios')
       .select('id, campo, cantidad_minima, precio_anterior, precio_nuevo, origen, created_at, usuario:profiles(nombre_completo)')
@@ -48,6 +51,7 @@ export default async function DetalleProductoPage({
     traerTodo((desde, hasta) => supabase.from('producto_familias').select('id, nombre_base').order('id').range(desde, hasta)),
     supabase.from('profiles').select('rol').eq('id', user.id).single(),
     supabase.from('productos').select('revisado_en, revisor:profiles!productos_revisado_por_fkey(nombre_completo)').eq('id', id).maybeSingle(),
+    ubicacionesDelProducto(supabase, id),
   ])
   const revisor = (revision?.revisor as { nombre_completo: string } | null)?.nombre_completo ?? null
   const preciosCantidad = (tramos ?? []).map(t => ({ cantidad_minima: t.cantidad_minima, precio_unitario: Number(t.precio_unitario) }))
@@ -161,6 +165,7 @@ export default async function DetalleProductoPage({
             familias={familias ?? []}
             esAdmin={admin}
           />
+          {dondeEsta.hayMapa && <DondeEsta productoId={producto.id} datos={dondeEsta} />}
           {!errorRevision && (
             <EstadoRevisionProducto productoId={producto.id} revisadoEn={revision?.revisado_en ?? null} revisor={revisor} />
           )}

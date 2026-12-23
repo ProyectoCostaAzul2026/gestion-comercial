@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect, notFound } from 'next/navigation'
 import { ProductoForm } from '@/components/modulos/producto-form'
 import { BotonAtras } from '@/components/ui/boton-atras'
+import { leerUbicaciones } from '@/lib/mapa-servidor'
 
 export default async function EditarProductoPage({
   params,
@@ -43,12 +44,23 @@ producto_proveedores ( id, proveedor_id, precio_costo, referencia_proveedor, not
 
   if (error || !producto) notFound()
 
-  const [{ data: categorias }, { data: proveedores }, { data: unidades }, { data: tramos }] = await Promise.all([
+  // Mapa del local (aparte: sin la migración mapa_local la ubicación se sigue escribiendo a mano)
+  const [{ data: categorias }, { data: proveedores }, { data: unidades }, { data: tramos }, mapaUbicaciones, mapaPlantas, asignadas] = await Promise.all([
     supabase.from('categorias_producto').select('id, nombre').order('nombre'),
     supabase.from('proveedores').select('id, nombre').eq('activo', true).order('nombre'),
     supabase.from('unidades_medida').select('nombre').eq('activo', true).order('orden'),
     supabase.from('precios_cantidad').select('cantidad_minima, precio_unitario').eq('producto_id', id).order('cantidad_minima'),
+    leerUbicaciones(supabase),
+    supabase.from('mapa_plantas').select('id, nombre').order('nivel'),
+    supabase.from('producto_ubicaciones').select('ubicacion_id, estado').eq('producto_id', id),
   ])
+  const mapa = !mapaUbicaciones.error && !mapaPlantas.error && !asignadas.error && (mapaPlantas.data ?? []).length > 0
+    ? {
+        ubicaciones: mapaUbicaciones.data,
+        plantas: mapaPlantas.data ?? [],
+        asignadas: asignadas.data ?? [],
+      }
+    : null
 
   return (
     <div className="-m-4 md:-m-6">
@@ -77,6 +89,7 @@ producto_proveedores ( id, proveedor_id, precio_costo, referencia_proveedor, not
           rutaVolver={rutaVolver}
           forzarActivacion={forzarActivacion}
           revision={revision}
+          mapa={mapa}
           preciosCantidad={(tramos ?? []).map(t => ({ cantidad_minima: t.cantidad_minima, precio_unitario: Number(t.precio_unitario) }))}
         />
       </div>

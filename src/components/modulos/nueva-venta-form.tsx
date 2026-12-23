@@ -27,6 +27,7 @@ import { MedioPagoIcono } from '@/components/ui/medio-pago-icono'
 import { CobroQr, type CobroPagado } from '@/components/modulos/cobro-qr'
 import { AyudaPesoVenta } from './peso-por-unidad'
 import { useNavegacion } from '@/lib/navegacion'
+import { MapaDialogo } from './mapa-dialogo'
 
 type MetodoPago = 'efectivo' | 'nequi' | 'daviplata' | 'tarjeta'
 
@@ -467,6 +468,8 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
 
   // ── Carrito ──
   const [carrito, setCarrito] = useState<ItemCarrito[]>(inicial?.carrito ?? [])
+  // «¿Dónde está?» de una línea de la venta: el mapa en una ventana, sin salir de la venta
+  const [dondeEsta, setDondeEsta] = useState<{ id: string; nombre: string } | null>(null)
   // Si una promoción termina con la venta abierta, sus líneas pasan al precio normal: se revisa cada 30 segundos y
   // antes de cobrar, así la pantalla nunca muestra un precio que la base de datos ya no cobra.
   useEffect(() => {
@@ -1554,6 +1557,12 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                                 {item.es_fraccionado ? `Por ${item.medida_venta}` : `${item.stock_almacen} en almacén`}
                                 {item.ubicacion ? `, ${item.ubicacion}` : ''}
                               </p>
+                              {item.ubicacion && !item.kit && (
+                                <button type="button" onClick={() => setDondeEsta({ id: item.producto_id, nombre: item.nombre })}
+                                  className="mt-1 inline-flex min-h-8 items-center gap-1 text-sm font-semibold text-enlace">
+                                  <MapPin className="size-3.5" aria-hidden />¿Dónde está?
+                                </button>
+                              )}
                             </div>
                             <p className="cifra shrink-0 text-[21px] font-bold text-tinta">{pesos(subtotal)}</p>
                           </div>
@@ -2019,6 +2028,9 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
       </div>
 
       {/* Cupones que ganó el cliente con esta venta (cupones automáticos): se le entregan antes de seguir */}
+      {dondeEsta && (
+        <MapaDialogo productoId={dondeEsta.id} nombre={dondeEsta.nombre} abierto={!!dondeEsta} alCambiar={abre => { if (!abre) setDondeEsta(null) }} />
+      )}
       <Dialogo abierto={!!entregados} obligatoria sinCerrar
         alCambiar={a => { if (!a && entregados) { const seguir = entregados.seguir; setEntregados(null); seguir() } }}
         icono={<Ticket className="size-6 text-accion" aria-hidden />}

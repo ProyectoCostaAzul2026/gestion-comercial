@@ -7,6 +7,8 @@ import { useState, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { marcarRevisados } from '@/lib/supabase/marcar-revisados'
 import { faltantesRevision } from '@/lib/revision'
+import { SelectorUbicaciones, type DatosSelectorUbicaciones } from '@/components/modulos/selector-ubicaciones'
+import { indexar, textoUbicaciones } from '@/lib/mapa'
 import { calcularPrecioVentaSugerido, calcularMargenCalculado } from '@/lib/precio-utils'
 import { margenResultante, redondearPrecio } from '@/lib/escala-precios'
 import { erroresTramos, ordenarTramos, type TramoPrecio } from '@/lib/precios-cantidad'
@@ -158,6 +160,8 @@ interface ProductoFormProps {
    * las secciones para llegar a él. Al tocarlo guarda y deja el producto revisado hoy a nombre de quien lo toca.
    */
   revision?: boolean
+  /** Mapa del local: con él, la ubicación se elige de la lista en vez de escribirse (sin la migración mapa_local, null) */
+  mapa?: DatosSelectorUbicaciones | null
 }
 
 export interface NuevoInicial {
@@ -276,7 +280,7 @@ function estadoInicial(producto: ProductoExistente | undefined, margenDefault = 
 // Separa el nombre base de la familia y la característica en el nombre de cada producto ("Codo - PVC Presion").
 export const SEPARADOR_FAMILIA = ' - '
 
-export function ProductoForm({ categorias, proveedores, unidades, empleadoId, rol, producto, onSuccess, isSheet, margenDefault = 40, rutaVolver = '/dashboard/inventario', forzarActivacion = false, preciosCantidad = [], nuevoInicial, alCrear, contexto, revision = false }: ProductoFormProps) {
+export function ProductoForm({ categorias, proveedores, unidades, empleadoId, rol, producto, onSuccess, isSheet, margenDefault = 40, rutaVolver = '/dashboard/inventario', forzarActivacion = false, preciosCantidad = [], nuevoInicial, alCrear, contexto, revision = false, mapa = null }: ProductoFormProps) {
   const esEdicion = !!producto
   // Producto nuevo creado desde una categoría, familia y grupo del inventario: nombre, marca y categoría fijos
   const fijo = !esEdicion && !!contexto
@@ -304,10 +308,12 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isDesactivando, setIsDesactivando] = useState(false)
   const [form, setForm] = useState<ProductoFormState>(estadoInicial(producto, margenDefault, proveedores, nuevoInicial))
+  // Ubicaciones del mapa elegidas para el producto (si hay mapa)
+  const [ubicacionesElegidas, setUbicacionesElegidas] = useState<string[]>(() => mapa?.asignadas.map(a => a.ubicacion_id) ?? [])
   // Lo que le falta al producto, con lo que hay escrito ahora (solo se muestra en la revisión)
   const faltantes = revision ? faltantesRevision({
     imagen_url: form.imagen_url, nombre: form.nombre, marca: form.marca, medida: form.medida, unidad: form.unidad_medida_select,
-    categoria_id: form.categoria_id, ubicacion: form.ubicacion, descripcion: form.descripcion,
+    categoria_id: form.categoria_id, ubicacion: mapa ? (ubicacionesElegidas.length ? 'mapa' : '') : form.ubicacion, descripcion: form.descripcion,
     proveedores: form.proveedores, precio_venta: form.precio_venta, stock_minimo: form.stock_minimo,
     vender_por_fraccion: form.vender_por_fraccion, medida_venta: form.medida_venta,
     cantidad_total_unidad: form.cantidad_total_unidad, precio_por_unidad_medida: form.precio_por_unidad_medida,
@@ -492,6 +498,13 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
     return error ? error.message : null
   }
 
+  // Ubicaciones del mapa: reemplaza las del producto; al terminar la revisión también confirma las que estaban por confirmar
+  const guardarUbicaciones = async (productoId: string): Promise<string | null> => {
+    if (!mapa) return null
+    const { error } = await supabase.rpc('asignar_ubicaciones_producto', { p_producto_id: productoId, p_ubicaciones: ubicacionesElegidas, p_confirmar: revision })
+    return error ? error.message : null
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!validate()) return
@@ -524,7 +537,8 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
         codigo: form.codigo.trim() || null,
         categoria_id: form.categoria_id === 'none' ? null : form.categoria_id,
         marca: form.marca || null,
-        ubicacion: form.ubicacion || null,
+        // Con mapa, el texto lo arma la base desde las ubicaciones elegidas (asignar_ubicaciones_producto)
+        ubicacion: mapa ? textoUbicaciones(ubicacionesElegidas, indexar(mapa.ubicaciones)) : form.ubicacion || null,
         precio_venta: form.precio_venta,
         margen_calculado: margenCalculado,
         tiene_iva: form.tiene_iva,
@@ -586,6 +600,8 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
           if (errorFamilia) toast.error(`El producto se guardó, pero no quedó en su familia: ${errorFamilia.message}. Muévelo desde el inventario.`)
         }
 
+        const errorUbicaciones = await guardarUbicaciones(producto.id)
+        if (errorUbicaciones) toast.error('El producto se guardó, pero sus ubicaciones no', { description: errorUbicaciones })
         const errorTramos = await guardarPreciosCantidad(producto.id)
         if (errorTramos) {
           // El producto ya quedó guardado: se queda en el formulario para corregir los precios por cantidad
@@ -612,6 +628,8 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
         })
         if (rpcError) throw rpcError
 
+        const errorUbicacionesNuevo = nuevoId ? await guardarUbicaciones(nuevoId) : null
+        if (errorUbicacionesNuevo) toast.error('El producto se creó, pero sus ubicaciones no', { description: errorUbicacionesNuevo })
         const errorTramos = nuevoId ? await guardarPreciosCantidad(nuevoId) : null
         if (errorTramos) {
           toast.error(`El producto se creó, pero los precios por cantidad no: ${errorTramos}. Edítalo para agregarlos.`)
@@ -734,16 +752,23 @@ export function ProductoForm({ categorias, proveedores, unidades, empleadoId, ro
           <Label htmlFor="marca" className={LABEL_CLS}>Marca</Label>
           <Input id="marca" className={INPUT_CLS} value={form.marca} readOnly={fijo} onChange={(e) => handleChange('marca', e.target.value)} />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="ubicacion" className={LABEL_CLS}>Ubicación</Label>
-          <Input
-            id="ubicacion"
-            className={INPUT_CLS}
-            value={form.ubicacion}
-            onChange={(e) => handleChange('ubicacion', e.target.value)}
-            placeholder="Ej: Pasillo 3, Estante B"
-          />
-        </div>
+        {mapa ? (
+          <div className="space-y-2 md:col-span-2">
+            <span className={LABEL_CLS}>Ubicación</span>
+            <SelectorUbicaciones datos={mapa} elegidas={ubicacionesElegidas} onCambio={setUbicacionesElegidas} />
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <Label htmlFor="ubicacion" className={LABEL_CLS}>Ubicación</Label>
+            <Input
+              id="ubicacion"
+              className={INPUT_CLS}
+              value={form.ubicacion}
+              onChange={(e) => handleChange('ubicacion', e.target.value)}
+              placeholder="Ej: Pasillo 3, Estante B"
+            />
+          </div>
+        )}
       </div>
 
       <div className="space-y-2">
