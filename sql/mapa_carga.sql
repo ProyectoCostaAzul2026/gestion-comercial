@@ -6,7 +6,7 @@
 -- sumados. mapa_conteos() vuelve a contar después de asignar o quitar productos, sin traer otra vez el mapa.
 -- Las dos respetan RLS (security invoker): solo leen lo que ya puede leer quien tiene sesión.
 --
--- Estado: sin aplicar en la base real. Deshacer: ver el final.
+-- Estado: aplicada en la base real el 2026-12-23. Deshacer: ver el final.
 
 begin;
 

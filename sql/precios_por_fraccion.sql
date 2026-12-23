@@ -13,7 +13,7 @@
 -- Las funciones de venta son largas y solo cambian unas líneas: se parchan sobre la versión que hay en la base. Si el
 -- texto que se va a cambiar no aparece exactamente una vez, la migración falla completa y no queda nada a medias.
 --
--- Estado: sin aplicar en la base real. Deshacer: ver el final.
+-- Estado: aplicada en la base real el 2026-12-23. Deshacer: ver el final.
 
 begin;
 

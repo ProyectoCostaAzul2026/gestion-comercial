@@ -12,7 +12,7 @@
 --
 -- Qué productos son llaves para duplicar lo dice producto_familias.es_llave (al aplicar: la familia «Llave Virgen»).
 --
--- Estado: sin aplicar en la base real. Deshacer: ver el final.
+-- Estado: aplicada en la base real el 2026-12-23. Deshacer: ver el final.
 
 begin;
 

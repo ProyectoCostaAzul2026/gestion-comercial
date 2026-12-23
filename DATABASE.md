@@ -1961,22 +1961,22 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
       sus fotos y las asignaciones no van en el repositorio porque es público: viven en la base.
 
 46. **Precios por cantidad de la fracción** (migración `precios_por_fraccion`, SQL en `sql/precios_por_fraccion.sql`, prueba en
-    `sql/pruebas_web/23_precios_por_fraccion.sql`; pendiente de aplicar):
+    `sql/pruebas_web/23_precios_por_fraccion.sql`; aplicada el 2026-12-23):
     - `precios_fraccion` (producto, `cantidad_minima` entera desde 1, `precio_unitario` de cada metro o kilo). La guarda
       `guardar_precios_cantidad` (clave `tramos_fraccion`), con las reglas de los precios por cantidad: menor que el precio
       normal, más barato a mayor cantidad y no bajo el costo (el del rollo repartido entre lo que trae).
     - `registrar_venta` y `registrar_venta_credito` eligen el tramo con la suma de todo lo que se lleva por fracción del
       producto en la venta. `web.catalogo.precios_fraccion` y `web_copia.recibir_pedido` hacen lo mismo en la tienda.
 47. **Borrar una recepción** (migración `eliminar_recepcion`, SQL en `sql/eliminar_recepcion.sql`, prueba en
-    `24_eliminar_recepcion.sql`; pendiente de aplicar): `eliminar_recepcion(p_recepcion_id)`, solo administrador. Terminada:
+    `24_eliminar_recepcion.sql`; aplicada el 2026-12-23): `eliminar_recepcion(p_recepcion_id)`, solo administrador. Terminada:
     borra solo la recepción y pasa los adjuntos a `facturas_proveedor.adjuntos`. Abierta: saca el stock marcado (se detiene si
     algo ya se vendió), devuelve precios, costos y estado con `recepcion_items.antes` (la foto que toma
     `aprobar_precios_recepcion`) si nadie los cambió después, y borra la factura salvo que tenga pagos.
 48. **Garantía de duplicados de llaves** (migración `garantia_llaves`, SQL en `sql/garantia_llaves.sql`, prueba en
-    `25_garantia_llaves.sql`; pendiente de aplicar): `producto_familias.es_llave`, `duplicados_llaves` y
+    `25_garantia_llaves.sql`; aplicada el 2026-12-23): `producto_familias.es_llave`, `duplicados_llaves` y
     `duplicados_llaves_pasos`. `registrar_duplicados_llave` los anota y `garantia_duplicado_llave` registra el paso: repaso,
     rehecha (saca un modelo del inventario con movimiento `ajuste` y su costo) o devolución (por `devolver_productos` si hay
     venta; si no, gasto de caja). Con sesión se leen; solo las RPC escriben.
-49. **Carga del mapa** (migración `mapa_carga`, SQL en `sql/mapa_carga.sql`, prueba en `26_mapa_carga.sql`; pendiente de
-    aplicar): `mapa_completo()` (plantas, estructura, ubicaciones y conteos en una respuesta, sin los campos vacíos) y
+49. **Carga del mapa** (migración `mapa_carga`, SQL en `sql/mapa_carga.sql`, prueba en `26_mapa_carga.sql`; aplicada el
+    2026-12-23): `mapa_completo()` (plantas, estructura, ubicaciones y conteos en una respuesta, sin los campos vacíos) y
     `mapa_conteos()` (por ubicación, total y por confirmar). `SECURITY INVOKER`: mandan las políticas de cada tabla.

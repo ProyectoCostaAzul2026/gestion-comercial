@@ -10,7 +10,7 @@
 -- En las recepciones aprobadas antes de esta migración, el precio sale de historial_precios y el costo queda como está.
 -- Lo que alguien haya cambiado después de aprobar no se toca. El borrado queda en la bitácora.
 --
--- Estado: sin aplicar en la base real. Deshacer: ver el final.
+-- Estado: aplicada en la base real el 2026-12-23. Deshacer: ver el final.
 
 begin;
 
