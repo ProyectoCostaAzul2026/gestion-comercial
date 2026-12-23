@@ -3,7 +3,7 @@
 # Contexto del proyecto — Gestión Comercial Ferreléctricos Costa Azul
 
 > Claude Code carga este archivo en cada sesión. Mantenerlo al día cuando cambie algo importante
-> (esquema de la BD, convenciones, estado de los datos). Última revisión: 2026-11-21.
+> (esquema de la BD, convenciones, estado de los datos). Última revisión: 2026-12-23.
 
 ## Qué es
 
@@ -134,15 +134,14 @@ nómina).
 - **Pantallas de precarga**: cada página del dashboard tiene `loading.tsx` con una silueta de `src/components/ui/esqueleto.tsx`
   (lista, tarjetas, detalle, formulario, panel, venta, semana). Una página nueva debe traer su `loading.tsx`.
   `barra-progreso.tsx` muestra una barra arriba apenas se toca un enlace interno.
-- **Recuperar contraseña e invitaciones** (sin correo desde el 2026-11-19): el correo de Supabase del plan gratuito solo
-  llega a los miembros del equipo del proyecto y sin SMTP propio no se pueden editar las plantillas. Por eso el
-  administrador genera el enlace en la app y lo manda por WhatsApp o lo copia (`enlace-acceso.tsx`): al crear un empleado
-  (`invitarEmpleado` usa `auth.admin.generateLink` tipo `invite`, que crea el usuario sin mandar correo) y en la ficha del
-  empleado ("Generar enlace para cambiar la contraseña", `enlaceNuevaContrasena`, tipo `recovery`). El enlace va a
-  `/auth/confirm?token_hash=…&type=…` (Route Handler), que sirve en cualquier celular, deja la sesión y manda a
-  `/auth/reset-password`; vence en una hora y sirve una vez. `/auth/confirm` también acepta `code` (enlace del correo por
-  defecto, solo en el navegador que lo pidió). Si el enlace no sirve, `/login?error=enlace_invalido`. El proxy pasa a
-  `/auth/confirm` cualquier página que reciba `code` o `token_hash`.
+- **Ingreso de empleados** (`src/lib/acceso-empleado.ts`, `acceso-empleado-servidor.ts`, `src/app/actions/empleados.ts`,
+  página pública `/entrar/[codigo]`, `crear-contrasena.tsx`; desde el 2026-12-23): el administrador crea el empleado y manda
+  un solo enlace (`enlace-acceso.tsx`, WhatsApp o copiar); el empleado escribe su contraseña y queda dentro. Los enlaces de
+  Supabase no sirven para esto: se gastan al abrirse y WhatsApp los abre para la vista previa. El nuestro lleva el id y un
+  secreto; en `app_metadata.acceso` del usuario queda su huella SHA-256 y la fecha (7 días, 1 día si ya había entrado). Abrir
+  no cambia nada (el GET solo lee): se gasta al guardar la contraseña, y uno nuevo reemplaza al anterior. Desactivar al
+  empleado lo anula. Las acciones devuelven `{ error }` en vez de lanzar (Next oculta los mensajes en producción).
+  `/auth/confirm` y `/auth/reset-password` quedan para "Olvidé mi contraseña" por correo (necesita SMTP propio en Supabase).
 - **Tema claro y oscuro** (desde el 2026-11-19): cada persona elige Claro, Oscuro o "Como el celular" en Mi perfil
   (`selector-tema.tsx`, cookie `tema`, por defecto oscuro; `src/lib/tema.ts`). Los colores son variables en `globals.css`
   (`:root` claro, `.dark` oscuro): usar `bg-fondo`, `bg-superficie`, `bg-superficie-2`, `text-tinta`, `text-suave`,
@@ -283,6 +282,23 @@ nómina).
   `selector-ubicaciones.tsx`. En three.js el fondo del modelo va hacia -z (si no, sale en espejo). El levantamiento se
   convierte en SQL con `scripts/mapa/levantamiento-a-sql.mjs`; el mapa real, las fotos y las asignaciones **no van en el
   repositorio** (es público).
+- **Mapa rápido y mueble abierto** (2026-12-23): el mapa llega en una sola consulta (`mapa_completo`, migración `mapa_carga`,
+  `src/lib/mapa-servidor.ts`), la dirección cambia con `window.history.replaceState` (nunca `router.replace`: volvía a pedir
+  todo y a armar el 3D) y tras asignar solo se refrescan los conteos (`mapa_conteos`). `mapa-3d.tsx` une los muebles por piso y
+  material, los guarda armados por mapa (`WeakMap`), detecta el toque con cajas y dibuja solo cuando algo cambia (`pedir()`):
+  todo cambio en la escena debe terminar en `s.pedir()`. Tocar un mueble lo abre de frente (`mueble-abierto.tsx`) con sus
+  cubículos para asignar o quitar productos; el camino sale solo al buscar un producto o con «Cómo llegar» (`?ruta=1`).
+- **Borrar una recepción** (`borrar-recepcion.tsx`, RPC `eliminar_recepcion`, administrador): terminada, se borra solo la
+  recepción (stock, precios, costos y factura quedan; los adjuntos pasan a la factura); abierta, se confirma y se deshace todo
+  (stock marcado, precios y costos guardados en `recepcion_items.antes`, factura sin pagos).
+- **Margen por producto en la recepción**: en Precios, cada renglón tiene su margen y su precio (uno calcula el otro); el
+  general solo propone. Al marcar se ve grande el precio de venta.
+- **Avisar al vendedor** (`enviar-proveedor.tsx`, `src/lib/mensaje-proveedor.ts`, `api/correo/proveedor`): la devolución o
+  reclamación y sus observaciones por WhatsApp o por el correo del sistema, desde el cierre de la recepción, una devolución
+  de venta o una garantía.
+- **Garantía de llaves** (`/dashboard/llaves`, ambos roles; `llaves-panel.tsx`, `llaves-en-venta.tsx`, `src/lib/llaves.ts`,
+  migración `garantia_llaves`): cada duplicado con su cliente y quién lo hizo; repasar, hacer otra (gasta un modelo, sin
+  cobrar) o devolver el dinero. Es llave lo que está en una familia con `producto_familias.es_llave`.
 - **Pedido sugerido** (Agotados y página del proveedor): `cantidadSugerida` toma la rotación de 90 días y, como mínimo,
   repone hasta el doble del stock mínimo (sin ventas la rotación es 0). Se descarga en PDF o se envía por WhatsApp.
 - **Hoja de tareas** (`/dashboard/tareas`, `tareas-panel.tsx`, `src/lib/tareas.ts`; tablas `tareas` y `tareas_plantillas`,
@@ -444,7 +460,9 @@ nómina).
   vale menos. Solo un administrador los define, en Editar producto (escribe el precio del paquete y la app muestra el
   unitario), y se guardan con `guardar_precios_cantidad`. Los aplican `registrar_venta`, `registrar_venta_credito` y
   `cambiar_productos` (lo agregado, salvo en una venta con descuento global); esa línea no admite descuento y la venta no
-  admite descuento global ni total editado. No aplica a productos por fracción. La lógica del front está en
+  admite descuento global ni total editado. Un producto por fracción tiene dos listas: la del rollo completo
+  (`precios_cantidad`) y la de la fracción (`precios_fraccion`, migración `precios_por_fraccion`: desde 50 metros, cada metro
+  a menos; cuenta todos los metros del producto en la venta). La lógica del front está en
   `src/lib/precios-cantidad.ts` y replica la de las RPC (si cambias una, cambia la otra); los componentes, en
   `precios-cantidad.tsx`. Reglas completas en `DATABASE.md` (Notas importantes).
 - Para guardar un producto se exige al menos un proveedor con costo > 0 y un precio de venta > 0.

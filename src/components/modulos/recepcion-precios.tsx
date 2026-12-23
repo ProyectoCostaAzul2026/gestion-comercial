@@ -158,7 +158,7 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault }: {
                 )}
                 {p.tiene_iva && <span>· {p.iva_incluido ? 'con IVA' : 'sin IVA'}</span>}
               </p>
-              <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-4">
                 <div>
                   <p className={LABEL_CLS}>Actual</p>
                   <p className="text-sm text-tinta">{pesos(p.precio_venta)}</p>

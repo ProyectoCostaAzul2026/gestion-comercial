@@ -1,13 +1,13 @@
 # Pendientes
 
-Lista viva de lo que falta. Se actualiza al cerrar cada tarea. Última revisión: 2026-12-18.
+Lista viva de lo que falta. Se actualiza al cerrar cada tarea. Última revisión: 2026-12-23.
 
 ## Dependen del dueño o del administrador
 
 Guía paso a paso para probar cada función con configuración real (gratis y de pago): `docs/guia-pruebas-reales.md`.
 
-1. **Probar en producción el enlace de acceso**: crear un empleado de prueba, mandarle el enlace y entrar; luego generar
-   el enlace de "cambiar la contraseña" desde su ficha. Si algo falla, copiar el mensaje de error.
+1. **Mandar el enlace nuevo a los empleados que no han podido entrar**: Empleados, abrir su ficha y "Generar enlace para
+   crear o cambiar la contraseña". El enlace nuevo no se gasta al abrirse (2026-12-23).
 2. **Correo propio en Supabase (opcional)**: para que "Olvidé mi contraseña" llegue por correo a cualquier persona hay
    que configurar un SMTP (Gmail con contraseña de aplicación, Brevo o Resend) y cambiar la plantilla "Reset Password".
    Mientras tanto, el enlace lo genera el administrador.
