@@ -1,6 +1,8 @@
 'use client'
 
+import { useState } from 'react'
 import { ChevronDown, MapPin } from 'lucide-react'
+import { MapaDialogo } from './mapa-dialogo'
 
 /** Dónde se guarda un producto, escondido detrás de «Ver ubicación»: el texto de las ubicaciones es largo y llenaba los
  * resultados de la búsqueda y las líneas de la venta. Con `onMapa` ofrece abrir el mapa. */
@@ -22,5 +24,22 @@ export function UbicacionDesplegable({ ubicacion, onMapa, className = '' }: { ub
         </button>
       )}
     </details>
+  )
+}
+
+/** «Ver ubicación» de la tarjeta de un producto, con el mapa en una ventana (sin salir de la página) */
+export function UbicacionProducto({ producto, className, sinUbicacion }: {
+  producto: { id: string; nombre: string; ubicacion?: string | null }
+  className?: string
+  /** Texto cuando el producto todavía no tiene lugar; sin él, no se muestra nada */
+  sinUbicacion?: string
+}) {
+  const [enMapa, setEnMapa] = useState(false)
+  if (!producto.ubicacion?.trim()) return sinUbicacion ? <p className={`text-sm text-suave ${className ?? ''}`}>{sinUbicacion}</p> : null
+  return (
+    <>
+      <UbicacionDesplegable ubicacion={producto.ubicacion} onMapa={() => setEnMapa(true)} className={className} />
+      {enMapa && <MapaDialogo productoId={producto.id} nombre={producto.nombre} abierto alCambiar={setEnMapa} />}
+    </>
   )
 }

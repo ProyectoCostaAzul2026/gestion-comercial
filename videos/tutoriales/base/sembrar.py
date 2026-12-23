@@ -243,6 +243,7 @@ for p in PROD:
 
 # ── Tareas y permisos ──
 hora(HOY - dt.timedelta(days=1), 17, 0)
+for c in ('Aseo', 'Bolsas y empaques', 'Papelería', 'Servicios públicos', 'Transporte'): inserta('categorias_gasto', nombre=c)
 T0 = lambda **v: inserta('tareas', creado_por=ID['admin'], **v)
 T0(titulo='Contar la tornillería', descripcion='Pesar cada gaveta y guardar el conteo en Inventario.', prioridad='alta', asignado_a=ID['jhon'], fecha_limite=HOY)
 T0(titulo='Limpiar la vitrina de llaves', prioridad='media', asignado_a=None, fecha_limite=HOY + dt.timedelta(days=1))

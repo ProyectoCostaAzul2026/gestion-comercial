@@ -22,7 +22,7 @@ export default async function RecepcionDetallePage({ params }: { params: Promise
   const [{ data: items, error: errorItems }, { data: catalogo }] = await Promise.all([
     traerTodo((desde, hasta) => supabase
       .from('recepcion_items')
-      .select('id, producto_id, descripcion, referencia, cantidad_facturada, costo_unitario, cantidad_contada, cantidad_averiada, cantidad_almacen, ingresado_bodega, ingresado_almacen, stock_ingresado, contado_at, precio_aprobado, productos(id, nombre, codigo, imagen_url, marca, unidad_medida, activo, precio_venta, tiene_iva, iva_incluido, porcentaje_iva, vender_por_fraccion, medida_venta, stock_bodega, stock_almacen), profiles(nombre_completo)')
+      .select('id, producto_id, descripcion, referencia, cantidad_facturada, costo_unitario, cantidad_contada, cantidad_averiada, cantidad_almacen, ingresado_bodega, ingresado_almacen, stock_ingresado, contado_at, precio_aprobado, productos(id, nombre, codigo, imagen_url, marca, unidad_medida, activo, precio_venta, tiene_iva, iva_incluido, porcentaje_iva, vender_por_fraccion, medida_venta, stock_bodega, stock_almacen, ubicacion), profiles(nombre_completo)')
       .eq('recepcion_id', id)
       .order('created_at')
       .order('id')
@@ -117,6 +117,7 @@ export default async function RecepcionDetallePage({ params }: { params: Promise
       marca: i.productos.marca,
       unidad_medida: i.productos.unidad_medida,
       activo: i.productos.activo,
+      ubicacion: i.productos.ubicacion ?? null,
       precio_venta: Number(i.productos.precio_venta),
       tiene_iva: i.productos.tiene_iva,
       iva_incluido: i.productos.iva_incluido,

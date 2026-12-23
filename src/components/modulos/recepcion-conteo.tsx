@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { coincideRenglon, diferenciaRenglon, motivoNoContable, textoReparto, unidadesBuenas, validarConteo } from '@/lib/recepcion'
 import { INPUT_CLS, LABEL_CLS } from './producto-form'
+import { UbicacionProducto } from './ubicacion-desplegable'
 import { nombreConMedida, pesos, type RecepcionVista, type RenglonVista } from './recepcion-tipos'
 
 const entero = (texto: string) => (texto.trim() === '' ? 0 : Number(texto))
@@ -113,6 +114,7 @@ function Encabezado({ renglon }: { renglon: RenglonVista }) {
         <p className="text-base leading-snug font-bold text-tinta">{producto ? nombreConMedida(producto) : renglon.descripcion}</p>
         {datos.length > 0 && <p className="mt-0.5 text-sm text-suave">{datos.join(' · ')}</p>}
         {!renglon.producto_id && <span className="text-sm font-semibold text-aviso">Pendiente de asociar</span>}
+        {producto && <UbicacionProducto producto={{ id: producto.id, nombre: nombreConMedida(producto), ubicacion: producto.ubicacion }} sinUbicacion="Sin ubicación en el mapa" />}
       </div>
     </div>
   )

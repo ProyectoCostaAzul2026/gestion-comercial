@@ -12,6 +12,7 @@ import { normalizar } from '@/lib/inventario-arbol'
 import { cargaConteo, leerCantidad, lineasContadas, type Contado, type ProductoConteo } from '@/lib/conteo'
 import { mueblesDelTexto } from '@/lib/mapa'
 import { ContarPorPeso } from './peso-por-unidad'
+import { UbicacionProducto } from './ubicacion-desplegable'
 import { confirmar } from '@/components/ui/confirmar'
 
 interface Props {
@@ -175,8 +176,9 @@ export function ConteoInventario({ productos, categorias, inicial }: Props) {
                       <EnlaceA href={`/dashboard/inventario/${p.id}`}><span className="text-[15px] font-bold leading-tight text-tinta">{p.nombre} <span className="text-suave">{p.unidad_medida ?? ''}</span></span></EnlaceA>
                       <p className="truncate text-xs text-steel-300">
                         <span className="font-mono">{p.codigo ?? '—'}</span>
-                        {p.marca ? ` · ${p.marca}` : ''}{p.ubicacion ? ` · ${p.ubicacion}` : ''}
+                        {p.marca ? ` · ${p.marca}` : ''}
                       </p>
+                      <UbicacionProducto producto={p} />
                     </div>
                     {contado && (
                       <div className="flex shrink-0 items-center gap-1">

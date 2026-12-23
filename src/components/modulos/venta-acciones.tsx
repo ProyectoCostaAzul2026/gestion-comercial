@@ -38,6 +38,8 @@ interface VentaItem {
   cantidad_minima_venta?: number | null; medida_venta?: string | null
   producto_id?: string
   imagen_url?: string | null
+  /** Proveedores del producto: si es uno solo, queda elegido al mandarlo a garantía */
+  proveedores_producto?: { id: string }[]
 }
 
 interface ProductoSearch {
@@ -125,6 +127,7 @@ const itemsDevolucionIniciales = (items: VentaItem[]): ItemDevolucion[] =>
     cantidad_fraccion_linea: i.cantidad_fraccion_linea ?? i.cantidad_fraccion ?? 0,
     cantidad_minima_venta: i.cantidad_minima_venta,
     medida_venta: i.medida_venta,
+    proveedores_producto: i.proveedores_producto,
   }))
 
 const itemsRetirarIniciales = (items: VentaItem[]): ItemRetirar[] =>
@@ -135,6 +138,7 @@ const itemsRetirarIniciales = (items: VentaItem[]): ItemRetirar[] =>
     cantidad_linea: i.cantidad_linea ?? i.cantidad,
     descuento_linea: i.descuento_linea ?? 0,
     subtotal_linea: i.subtotal_linea,
+    proveedores_producto: i.proveedores_producto,
   }))
 
 const selectMedioCls = 'rounded-lg border border-linea bg-superficie px-2 py-1 text-xs text-tinta'
@@ -486,32 +490,32 @@ export function VentaAcciones({
           <div className="space-y-2">
             {itemsDevolucion.map((item, idx) => (
               <div key={item.venta_item_id} className="rounded-xl border border-linea bg-superficie-2 p-2">
-                <div className="flex items-center gap-3">
-                  <input type="checkbox" checked={item.seleccionado}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <input type="checkbox" aria-label={`Devolver ${item.nombre}`} checked={item.seleccionado}
                     onChange={e => setItemsDevolucion(prev => prev.map((it, i) => i === idx ? { ...it, seleccionado: e.target.checked } : it))}
                     className="h-4 w-4 accent-brand-yellow" />
-                  <MiniaturaProducto url={item.imagen_url} nombre={item.nombre} tam="xs" /><span className="flex-1 text-[15px] text-tinta">{item.nombre}</span>
+                  <MiniaturaProducto url={item.imagen_url} nombre={item.nombre} tam="xs" /><span className="min-w-40 flex-1 text-[15px] text-tinta">{item.nombre}</span>
                   {item.es_fraccionado ? (
-                    <div className="flex items-center gap-1">
-                      <span className="text-xs text-steel-300">Cant ({item.medida_venta}):</span>
+                    <div className="ml-auto flex items-center gap-1.5">
+                      <span className="text-sm text-suave">{item.medida_venta || 'Cantidad'}:</span>
                       <Input type="number" step={item.cantidad_minima_venta ?? 0.5}
                         min={item.cantidad_minima_venta ?? 0.5} max={item.cantidad_fraccion_max}
                         value={item.cantidad_fraccion ?? ''}
                         disabled={!item.seleccionado}
                         onChange={e => setItemsDevolucion(prev => prev.map((it, i) =>
                           i === idx ? { ...it, cantidad_fraccion: parseFloat(e.target.value) || 0 } : it))}
-                        className="h-7 w-20 border-linea bg-superficie text-xs text-tinta" />
-                      <span className="text-xs text-steel-500">/ {item.cantidad_fraccion_max}</span>
+                        className="h-10 w-20 border-linea bg-superficie text-[15px] text-tinta" />
+                      <span className="text-sm text-suave">/ {item.cantidad_fraccion_max}</span>
                     </div>
                   ) : (
-                    <div className="flex items-center gap-1">
-                      <span className="text-xs text-steel-300">Cant:</span>
+                    <div className="ml-auto flex items-center gap-1.5">
+                      <span className="text-sm text-suave">Unidades:</span>
                       <Input type="number" min={1} max={item.cantidad_max} value={item.cantidad}
                         disabled={!item.seleccionado}
                         onChange={e => setItemsDevolucion(prev => prev.map((it, i) =>
                           i === idx ? { ...it, cantidad: Math.min(parseInt(e.target.value) || 1, it.cantidad_max) } : it))}
-                        className="h-7 w-16 border-linea bg-superficie text-xs text-tinta" />
-                      <span className="text-xs text-steel-500">/ {item.cantidad_max}</span>
+                        className="h-10 w-16 border-linea bg-superficie text-[15px] text-tinta" />
+                      <span className="text-sm text-suave">/ {item.cantidad_max}</span>
                     </div>
                   )}
                 </div>
@@ -548,11 +552,11 @@ export function VentaAcciones({
                       </label>
                     </div>
                     {garantiasDevolucion[item.venta_item_id]?.esGarantia && (
-                      <div className="space-y-1.5 pl-6">
+                      <div className="space-y-1.5">
                         <select
                           value={garantiasDevolucion[item.venta_item_id]?.proveedorId ?? ''}
                           onChange={e => setGarantiasDevolucion(prev => ({ ...prev, [item.venta_item_id]: { ...prev[item.venta_item_id], proveedorId: e.target.value } }))}
-                          className="w-full rounded-lg border border-linea bg-superficie px-2 py-1 text-xs text-tinta"
+                          aria-label="Proveedor de la garantía" className="min-h-11 w-full rounded-lg border border-linea bg-superficie px-2.5 py-1 text-[15px] text-tinta"
                         >
                           <option value="">Selecciona proveedor…</option>
                           {proveedoresList.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
@@ -562,7 +566,7 @@ export function VentaAcciones({
                           placeholder="Observación (defecto, motivo…)"
                           value={garantiasDevolucion[item.venta_item_id]?.observacion ?? ''}
                           onChange={e => setGarantiasDevolucion(prev => ({ ...prev, [item.venta_item_id]: { ...prev[item.venta_item_id], observacion: e.target.value } }))}
-                          className="w-full rounded-lg border border-linea bg-superficie px-2 py-1 text-xs text-tinta placeholder:text-tenue"
+                          className="min-h-11 w-full rounded-lg border border-linea bg-superficie px-2.5 py-1 text-[15px] text-tinta placeholder:text-tenue"
                         />
                       </div>
                     )}
@@ -632,18 +636,18 @@ export function VentaAcciones({
               <div className="space-y-2">
                 {itemsRetirar.map((item, idx) => (
                   <div key={item.venta_item_id} className="rounded-xl border border-linea bg-superficie-2 p-2">
-                    <div className="flex items-center gap-3">
-                      <input type="checkbox" checked={item.seleccionado}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <input type="checkbox" aria-label={`Retirar ${item.nombre}`} checked={item.seleccionado}
                         onChange={e => setItemsRetirar(prev => prev.map((it, i) => i === idx ? { ...it, seleccionado: e.target.checked } : it))}
                         className="h-4 w-4 accent-brand-blue" />
-                      <MiniaturaProducto url={item.imagen_url} nombre={item.nombre} tam="xs" /><span className="flex-1 text-[15px] text-tinta">{item.nombre}</span>
-                      <div className="flex items-center gap-1">
+                      <MiniaturaProducto url={item.imagen_url} nombre={item.nombre} tam="xs" /><span className="min-w-40 flex-1 text-[15px] text-tinta">{item.nombre}</span>
+                      <div className="ml-auto flex items-center gap-1.5">
                         <Input type="number" min={1} max={item.cantidad_max} value={item.cantidad}
                           disabled={!item.seleccionado}
                           onChange={e => setItemsRetirar(prev => prev.map((it, i) =>
                             i === idx ? { ...it, cantidad: Math.min(parseInt(e.target.value) || 1, it.cantidad_max) } : it))}
-                          className="h-7 w-16 border-linea bg-superficie text-xs text-tinta" />
-                        <span className="text-xs text-steel-500">/ {item.cantidad_max}</span>
+                          className="h-10 w-16 border-linea bg-superficie text-[15px] text-tinta" />
+                        <span className="text-sm text-suave">/ {item.cantidad_max}</span>
                       </div>
                     </div>
 
@@ -679,11 +683,11 @@ export function VentaAcciones({
                           </label>
                         </div>
                         {garantiasCambio[item.venta_item_id]?.esGarantia && (
-                          <div className="space-y-1.5 pl-6">
+                          <div className="space-y-1.5">
                             <select
                               value={garantiasCambio[item.venta_item_id]?.proveedorId ?? ''}
                               onChange={e => setGarantiasCambio(prev => ({ ...prev, [item.venta_item_id]: { ...prev[item.venta_item_id], proveedorId: e.target.value } }))}
-                              className="w-full rounded-lg border border-linea bg-superficie px-2 py-1 text-xs text-tinta"
+                              className="min-h-11 w-full rounded-lg border border-linea bg-superficie px-2.5 py-1 text-[15px] text-tinta"
                             >
                               <option value="">Selecciona proveedor…</option>
                               {proveedoresList.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
@@ -693,7 +697,7 @@ export function VentaAcciones({
                               placeholder="Observación (defecto, motivo…)"
                               value={garantiasCambio[item.venta_item_id]?.observacion ?? ''}
                               onChange={e => setGarantiasCambio(prev => ({ ...prev, [item.venta_item_id]: { ...prev[item.venta_item_id], observacion: e.target.value } }))}
-                              className="w-full rounded-lg border border-linea bg-superficie px-2 py-1 text-xs text-tinta placeholder:text-tenue"
+                              className="min-h-11 w-full rounded-lg border border-linea bg-superficie px-2.5 py-1 text-[15px] text-tinta placeholder:text-tenue"
                             />
                           </div>
                         )}
@@ -753,7 +757,7 @@ export function VentaAcciones({
                         <MiniaturaProducto url={item.imagen_url} nombre={item.nombre} tam="xs" /><span className="flex-1 text-[15px] text-tinta">{item.nombre}</span>
                         <Input type="number" min={1} max={item.stock_almacen} value={item.cantidad}
                           onChange={e => setItemsAgregar(prev => prev.map((it, i) => i === idx ? { ...it, cantidad: parseInt(e.target.value) || 1 } : it))}
-                          className="h-7 w-16 border-linea bg-superficie text-xs text-tinta" />
+                          className="h-10 w-16 border-linea bg-superficie text-[15px] text-tinta" />
                         <span className="text-xs text-steel-300">${(precioAgregado(item) * item.cantidad).toLocaleString('es-CO')}</span>
                         <button type="button" onClick={() => setItemsAgregar(prev => prev.filter((_, i) => i !== idx))} className="text-steel-300 hover:text-sale">
                           <Trash2 className="h-4 w-4" />

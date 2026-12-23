@@ -431,6 +431,7 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
         pasos: [
           'Cada producto se cuenta cuando el administrador ya aprobó su precio: en la pestaña Conteo ves el precio de venta de cada renglón. Los que esperan el precio aparecen aparte.',
           'Para no recorrer toda la lista, usa el buscador de arriba: escribe el nombre, la medida o la referencia del producto que tienes en la mano y sale listo para contar y marcar. Si espera precio o ya está contado, también te lo dice.',
+          'Toca «Ver ubicación» en la tarjeta del producto para saber en qué estante va; «Ver en el mapa» te muestra el lugar y el camino.',
           'Cuenta cada producto sin mirar la factura: escribe cuántas unidades llegaron, cuántas de esas vienen averiadas y cuántas van al almacén. Las demás entran a la bodega (por ejemplo, 15 buenas con 10 al almacén: 5 van a la bodega).',
           'Al marcar el renglón, lo que llegó bueno entra de una vez al inventario y queda tu nombre. Las averiadas no entran.',
           'Si un renglón aparece en Diferencias, vuélvelo a contar y corrige el número: el inventario se ajusta solo.',

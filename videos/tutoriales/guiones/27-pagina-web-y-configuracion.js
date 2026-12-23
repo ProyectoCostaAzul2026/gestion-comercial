@@ -10,7 +10,7 @@ module.exports = {
       { voz: 'En Página web, el resumen te dice cuántos productos hay publicados, y qué le falta a la tienda. Cada cosa tiene su botón.', hacer: async (p, h) => { await h.palabra('cuántos', .1); await h.senalar(texto(p, 'Productos en la web').locator('xpath=..'), 1.6, { margen: 4 }); await h.palabra('qué le falta', 0); await h.bajar(360, 1.8) } },
     ] },
     { titulo: 'Los productos de la tienda', pasos: [
-      { voz: 'En Productos decides qué se ve. Con este interruptor lo publicas o lo escondes.', hacer: async (p, h) => { await h.corte(() => p.evaluate(() => scrollTo(0, 0))); await pest(p, h, 'Productos'); await h.palabra('este interruptor', .1); await h.senalar(p.getByText('En la web', { exact: true }).first(), 2) } },
+      { voz: 'En Productos decides qué se ve. Con este interruptor lo publicas o lo escondes.', hacer: async (p, h) => { await h.corte(() => p.evaluate(() => scrollTo(0, 0))); await pest(p, h, 'Productos'); await h.palabra('este interruptor', .1); await h.senalar(p.locator(':not(option)').getByText('En la web', { exact: true }).locator('visible=true').first(), 2) } },
       { voz: 'Con Destacar sale en la portada. Y con el lápiz le pones un nombre más claro para el cliente, sin cambiar el del sistema.', hacer: async (p, h) => { await h.tocar(boton(p, 'Destacar').first()); await h.palabra('el lápiz', .1); await h.senalar(p.getByLabel(/^Cambiar el nombre de/).first(), 1.8) } },
       { voz: 'El precio y las existencias no se tocan aquí: se copian solos del inventario.' },
     ] },
