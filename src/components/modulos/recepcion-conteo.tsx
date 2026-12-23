@@ -1,17 +1,18 @@
 'use client'
 
 import { MiniaturaProducto } from '@/components/ui/producto-miniatura'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from '@/lib/avisos'
-import { CheckCircle2, AlertTriangle, Clock, Store, Warehouse, Tag, ClipboardList, Pencil } from 'lucide-react'
+import { CheckCircle2, AlertTriangle, Clock, Store, Warehouse, Tag, ClipboardList, Pencil, Search, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { FotoInventario } from '@/components/ui/foto-inventario'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { diferenciaRenglon, motivoNoContable, textoReparto, unidadesBuenas, validarConteo } from '@/lib/recepcion'
+import { coincideRenglon, diferenciaRenglon, motivoNoContable, textoReparto, unidadesBuenas, validarConteo } from '@/lib/recepcion'
 import { INPUT_CLS, LABEL_CLS } from './producto-form'
+import { UbicacionProducto } from './ubicacion-desplegable'
 import { nombreConMedida, pesos, type RecepcionVista, type RenglonVista } from './recepcion-tipos'
 
 const entero = (texto: string) => (texto.trim() === '' ? 0 : Number(texto))
@@ -113,6 +114,7 @@ function Encabezado({ renglon }: { renglon: RenglonVista }) {
         <p className="text-base leading-snug font-bold text-tinta">{producto ? nombreConMedida(producto) : renglon.descripcion}</p>
         {datos.length > 0 && <p className="mt-0.5 text-sm text-suave">{datos.join(' · ')}</p>}
         {!renglon.producto_id && <span className="text-sm font-semibold text-aviso">Pendiente de asociar</span>}
+        {producto && <UbicacionProducto producto={{ id: producto.id, nombre: nombreConMedida(producto), ubicacion: producto.ubicacion }} sinUbicacion="Sin ubicación en el mapa" />}
       </div>
     </div>
   )
@@ -155,12 +157,27 @@ export function RecepcionConteo({ recepcion, renglones, esAdmin }: {
   esAdmin: boolean
 }) {
   const [corrigiendo, setCorrigiendo] = useState<string | null>(null)
+  const [busqueda, setBusqueda] = useState('')
+  const campoBusqueda = useRef<HTMLInputElement>(null)
   const editable = recepcion.estado !== 'cerrada'
   // Se cuenta sabiendo el precio: primero el administrador aprueba los precios (pestaña Precios)
   const esperandoPrecio = renglones.filter(r => r.cantidad_contada == null && motivoNoContable(r) !== null)
   const porContar = renglones.filter(r => r.cantidad_contada == null && motivoNoContable(r) === null)
   const conDiferencia = renglones.filter(r => diferenciaRenglon(r)?.cuadra === false)
   const contados = renglones.filter(r => diferenciaRenglon(r)?.cuadra === true)
+
+  // El buscador esconde lo que no coincide (sin desmontarlo, para no perder lo que ya se escribió en un renglón)
+  const buscando = busqueda.trim() !== ''
+  const visibles = useMemo(() => new Set(renglones.filter(r => coincideRenglon(r, busqueda)).map(r => r.id)), [renglones, busqueda])
+  const cuantos = (lista: RenglonVista[]) => (buscando ? lista.filter(r => visibles.has(r.id)).length : lista.length)
+  const oculto = (r: RenglonVista) => (visibles.has(r.id) ? '' : ' hidden!')
+  const seccion = (lista: RenglonVista[]) => `space-y-2${buscando && cuantos(lista) === 0 ? ' hidden' : ''}`
+  /** Al marcar el último que coincidía, el buscador queda listo para el siguiente producto */
+  const alContar = (id: string) => {
+    if (!buscando || porContar.some(r => r.id !== id && visibles.has(r.id))) return
+    setBusqueda('')
+    campoBusqueda.current?.focus()
+  }
 
   const resumenContado = (r: RenglonVista) => {
     const buenas = unidadesBuenas(r)
@@ -176,7 +193,32 @@ export function RecepcionConteo({ recepcion, renglones, esAdmin }: {
   )
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-5">
+      {renglones.length > 0 && (
+        <div className="-order-2 sticky top-[calc(var(--alto-barra,3.5rem)+env(safe-area-inset-top))] z-20 -mx-1 -mb-2 space-y-1.5 bg-fondo px-1 py-2 lg:top-0">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-tenue" aria-hidden />
+            <Input ref={campoBusqueda} type="text" inputMode="search" enterKeyHint="search" autoComplete="off" value={busqueda}
+              onChange={e => setBusqueda(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+              aria-label="Buscar producto para contar" placeholder="Nombre, medida o referencia"
+              className={`h-12 pl-10 pr-11 ${INPUT_CLS}`} />
+            {buscando && (
+              <button type="button" onClick={() => { setBusqueda(''); campoBusqueda.current?.focus() }} aria-label="Borrar búsqueda"
+                className="absolute right-0 top-0 grid size-12 place-items-center text-suave hover:text-tinta">
+                <X className="size-[18px]" aria-hidden />
+              </button>
+            )}
+          </div>
+          {buscando && (
+            <p role="status" className="px-1 text-sm text-suave">
+              {visibles.size === 0 ? 'Ningún producto de esta factura coincide. Prueba con otra palabra o con la referencia.'
+                : cuantos(porContar) > 0 ? `${cuantos(porContar)} ${cuantos(porContar) === 1 ? 'listo' : 'listos'} para contar`
+                  : cuantos(esperandoPrecio) > 0 ? 'Todavía no se puede contar: espera el precio del administrador.' : 'Ya está contado.'}
+            </p>
+          )}
+        </div>
+      )}
+
       {recepcion.estado === 'reclamacion' && (
         <p className="rounded-xl border border-brand-blue/30 bg-brand-blue/10 p-3 text-sm text-enlace">
           La recepción tiene una reclamación pendiente. Si llega mercancía que faltaba, corrige aquí su conteo y entra al inventario.
@@ -184,15 +226,15 @@ export function RecepcionConteo({ recepcion, renglones, esAdmin }: {
       )}
 
       {conDiferencia.length > 0 && (
-        <section className="space-y-2">
+        <section className={seccion(conDiferencia)}>
           <h3 className="flex items-center gap-2 text-lg font-bold text-sale">
-            <AlertTriangle className="h-4 w-4" />Diferencias ({conDiferencia.length})
+            <AlertTriangle className="h-4 w-4" />Diferencias ({cuantos(conDiferencia)})
           </h3>
           <ul className="space-y-2">
             {conDiferencia.map(r => {
               const d = diferenciaRenglon(r)!
               return (
-                <li key={r.id} className="space-y-3 rounded-2xl border border-sale/40 bg-superficie p-3">
+                <li key={r.id} className={`space-y-3 rounded-2xl border border-sale/40 bg-superficie p-3${oculto(r)}`}>
                   <div className="flex items-start justify-between gap-2">
                     <Encabezado renglon={r} />
                     {botonCorregir(r)}
@@ -219,8 +261,9 @@ export function RecepcionConteo({ recepcion, renglones, esAdmin }: {
         </section>
       )}
 
-      <section className="space-y-2">
-        <h3 className="flex items-center gap-2 text-lg font-bold text-tinta"><ClipboardList aria-hidden className="size-5 text-enlace" />Por contar ({porContar.length})</h3>
+      {/* Al buscar, lo que está listo para contar va primero */}
+      <section className={`${seccion(porContar)}${buscando ? ' -order-1' : ''}`}>
+        <h3 className="flex items-center gap-2 text-lg font-bold text-tinta"><ClipboardList aria-hidden className="size-5 text-enlace" />Por contar ({cuantos(porContar)})</h3>
         {porContar.length === 0 ? (
           <p className="text-sm text-steel-500">
             {renglones.length === 0 ? 'Primero agrega los renglones de la factura.'
@@ -229,12 +272,12 @@ export function RecepcionConteo({ recepcion, renglones, esAdmin }: {
         ) : (
           <ul className="space-y-4">
             {porContar.map(r => (
-              <li key={r.id} className="grid gap-3 rounded-2xl border border-linea bg-superficie p-3 sm:grid-cols-[minmax(0,1fr)_minmax(18rem,1fr)] sm:items-center sm:gap-5 sm:p-4">
+              <li key={r.id} className={`grid gap-3 rounded-2xl border border-linea bg-superficie p-3 sm:grid-cols-[minmax(0,1fr)_minmax(18rem,1fr)] sm:items-center sm:gap-5 sm:p-4${oculto(r)}`}>
                 <div className="min-w-0 space-y-3">
                   <Encabezado renglon={r} />
                   <PrecioParaMarcar renglon={r} />
                 </div>
-                {editable ? <FilaConteo renglon={r} onListo={() => {}} /> : <p className="text-sm text-suave">Sin contar</p>}
+                {editable ? <FilaConteo renglon={r} onListo={() => alContar(r.id)} /> : <p className="text-sm text-suave">Sin contar</p>}
               </li>
             ))}
           </ul>
@@ -242,16 +285,16 @@ export function RecepcionConteo({ recepcion, renglones, esAdmin }: {
       </section>
 
       {esperandoPrecio.length > 0 && (
-        <section className="space-y-2">
+        <section className={seccion(esperandoPrecio)}>
           <h3 className="flex items-center gap-2 text-lg font-bold text-steel-300">
-            <Clock className="h-4 w-4" />Esperando precio ({esperandoPrecio.length})
+            <Clock className="h-4 w-4" />Esperando precio ({cuantos(esperandoPrecio)})
           </h3>
           <p className="text-sm text-suave">
             {esAdmin ? 'Aprueba los precios en la pestaña Precios para que se puedan contar.' : 'Se cuentan cuando el administrador apruebe su precio.'}
           </p>
           <ul className="space-y-2">
             {esperandoPrecio.map(r => (
-              <li key={r.id} className="space-y-1 rounded-2xl bg-superficie p-3 opacity-80">
+              <li key={r.id} className={`space-y-1 rounded-2xl bg-superficie p-3 opacity-80${oculto(r)}`}>
                 <Encabezado renglon={r} />
                 <p className="text-sm text-suave">{motivoNoContable(r)}</p>
               </li>
@@ -261,11 +304,11 @@ export function RecepcionConteo({ recepcion, renglones, esAdmin }: {
       )}
 
       {contados.length > 0 && (
-        <section className="space-y-2">
-          <h3 className="text-lg font-bold text-entra">Contados ({contados.length})</h3>
+        <section className={seccion(contados)}>
+          <h3 className="text-lg font-bold text-entra">Contados ({cuantos(contados)})</h3>
           <ul className="space-y-2">
             {contados.map(r => (
-              <li key={r.id} className="space-y-3 rounded-2xl border border-entra/30 bg-superficie p-3">
+              <li key={r.id} className={`space-y-3 rounded-2xl border border-entra/30 bg-superficie p-3${oculto(r)}`}>
                 <div className="flex items-start justify-between gap-2">
                   <Encabezado renglon={r} />
                   {botonCorregir(r)}

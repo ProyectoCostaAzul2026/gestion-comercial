@@ -254,7 +254,7 @@ export function ProductosProveedorTable({
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-linea text-xs text-steel-300">
-                    <th className="pb-2 pr-3 text-left">Cód. proveedor</th>
+                    <th className="hidden pb-2 pr-3 text-left sm:table-cell">Cód. proveedor</th>
                     <th className="pb-2 pr-3 text-left">Nombre</th>
                     <th className="pb-2 pr-3 text-right">Stock</th>
                     <th className="pb-2 text-right">Costo</th>
@@ -265,11 +265,11 @@ export function ProductosProveedorTable({
                     const stockBajo = pp.producto.stock_actual <= pp.producto.stock_minimo
                     return (
                       <tr key={pp.id} className="border-b border-linea last:border-0">
-                        <td className="py-2 pr-3 font-mono text-xs text-brand-yellow">
+                        <td className="hidden py-2 pr-3 font-mono text-xs text-brand-yellow sm:table-cell">
                           {pp.referencia_proveedor ?? '—'}
                         </td>
                         <td className="py-2 pr-3">
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 max-sm:[&>a]:flex-1 max-sm:[&>a]:basis-28">
                             <MiniaturaProducto url={pp.producto.imagen_url} nombre={pp.producto.nombre} tam="xs" />
                             {pp.producto.id ? (
                               // Sin prefetch: un proveedor puede tener cientos de productos en esta lista
@@ -293,8 +293,9 @@ export function ProductosProveedorTable({
                             )}
                           </div>
                           {/* Marca y medida: varios productos comparten nombre y solo cambian en esto */}
-                          {(pp.producto.marca || pp.producto.unidad_medida) && (
-                            <p className="text-xs text-steel-500">
+                          {(pp.producto.marca || pp.producto.unidad_medida || pp.referencia_proveedor) && (
+                            <p className="mt-0.5 text-xs text-steel-500">
+                              {pp.referencia_proveedor && <span className="mr-1.5 font-mono text-brand-yellow sm:hidden">{pp.referencia_proveedor}</span>}
                               {[pp.producto.marca, pp.producto.unidad_medida].filter(Boolean).join(' · ')}
                             </p>
                           )}
@@ -304,7 +305,7 @@ export function ProductosProveedorTable({
                             {pp.producto.stock_actual}
                           </span>
                           {stockBajo && (
-                            <span className="ml-2 inline-flex items-center rounded-full border border-brand-red/30 bg-brand-red/20 px-2 py-0.5 text-xs font-semibold text-sale">Stock bajo</span>
+                            <span className="ml-2 inline-flex items-center whitespace-nowrap rounded-full border border-brand-red/30 bg-brand-red/20 px-2 py-0.5 text-xs font-semibold text-sale max-sm:ml-0 max-sm:mt-1">Stock bajo</span>
                           )}
                         </td>
                         <td className="py-2 text-right text-steel-300">
@@ -366,7 +367,7 @@ export function ProductosProveedorTable({
                 </p>
               ) : (
                 <>
-                  <div className="grid grid-cols-12 gap-2 border-b border-linea px-2 pb-1 text-xs text-steel-300">
+                  <div className="hidden grid-cols-12 gap-2 border-b border-linea px-2 pb-1 text-xs text-steel-300 sm:grid">
                     <span className="col-span-1">Pos.</span>
                     <span className="col-span-3">Cód. proveedor</span>
                     <span className="col-span-4">Nombre</span>
@@ -375,26 +376,28 @@ export function ProductosProveedorTable({
                     <span className="col-span-1"></span>
                   </div>
                   {pedido.map((item, idx) => (
-                    <div key={item.id} className="grid grid-cols-12 items-center gap-2 rounded-xl border border-linea bg-superficie-2 p-2">
-                      <span className="col-span-1 text-center text-xs text-steel-500">{item.posicion}</span>
-                      <span className="col-span-3 truncate font-mono text-xs text-brand-yellow">
+                    <div key={item.id} className="flex items-center gap-2 rounded-xl border border-linea bg-superficie-2 p-2 sm:grid sm:grid-cols-12">
+                      <span className="col-span-1 hidden text-center text-xs text-steel-500 sm:block">{item.posicion}</span>
+                      <span className="col-span-3 hidden truncate font-mono text-xs text-brand-yellow sm:block">
                         {item.referencia_proveedor ?? '—'}
                       </span>
-                      <div className="col-span-4 flex min-w-0 items-center gap-2">
+                      <div className="col-span-4 flex min-w-0 flex-1 items-center gap-2">
                         <MiniaturaProducto url={item.imagen_url} nombre={item.nombre} tam="xs" />
                         <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-tinta">{item.nombre}</p>
+                        <p className="text-sm font-medium text-tinta sm:truncate">{item.nombre}</p>
                         <p className="text-xs text-steel-500">
                           {item.marca ?? ''}{item.unidad_medida ? ` · ${item.unidad_medida}` : ''}
                           {' · '}Stock: <span className={item.stock_actual <= item.stock_minimo ? 'text-sale' : 'text-steel-300'}>{item.stock_actual}</span>
+                          <span className="sm:hidden">{item.rotacion_diaria > 0 ? ` · Vende ${item.rotacion_diaria.toLocaleString('es-CO', { maximumFractionDigits: 2 })} al día` : ' · Sin ventas'}</span>
                         </p>
                         </div>
                       </div>
-                      <span className="col-span-2 text-right text-xs text-steel-300">
+                      <span className="col-span-2 hidden text-right text-xs text-steel-300 sm:block">
                         {item.rotacion_diaria > 0 ? item.rotacion_diaria.toFixed(2) : '—'}
                       </span>
-                      <div className="col-span-1">
+                      <div className="col-span-1 w-16 shrink-0 sm:w-auto">
                         <Input
+                          aria-label={`Cantidad a pedir de ${item.nombre}${item.unidad_medida ? ` ${item.unidad_medida}` : ''}`}
                           type="number"
                           min={0}
                           value={item.cantidad_pedir === 0 ? 0 : item.cantidad_pedir}
@@ -402,14 +405,15 @@ export function ProductosProveedorTable({
                           onChange={e => setPedido(prev => prev.map((it, i) =>
                             i === idx ? { ...it, cantidad_pedir: parseInt(e.target.value) || 0 } : it
                           ))}
-                          className="h-7 w-full border-linea bg-superficie text-right text-xs text-tinta"
+                          className="h-10 w-full border-linea bg-superficie text-center text-base text-tinta sm:h-7 sm:text-right sm:text-xs"
                         />
                       </div>
                       <div className="col-span-1 flex justify-end">
                         <button
                           type="button"
                           onClick={() => setPedido(prev => prev.filter((_, i) => i !== idx))}
-                          className="text-steel-300 hover:text-sale"
+                          aria-label={`Quitar ${item.nombre} del pedido`}
+                          className="p-1.5 text-steel-300 hover:text-sale sm:p-0"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>

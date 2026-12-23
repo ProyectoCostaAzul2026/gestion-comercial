@@ -291,6 +291,11 @@ nómina).
 - **Borrar una recepción** (`borrar-recepcion.tsx`, RPC `eliminar_recepcion`, administrador): terminada, se borra solo la
   recepción (stock, precios, costos y factura quedan; los adjuntos pasan a la factura); abierta, se confirma y se deshace todo
   (stock marcado, precios y costos guardados en `recepcion_items.antes`, factura sin pagos).
+- **Buscador del conteo** (`recepcion-conteo.tsx`, `coincideRenglon` en `src/lib/recepcion.ts`; 2026-12-23): arriba de Conteo y
+  fijo al bajar. Con texto, lo listo para contar va primero; lo que no coincide se esconde sin desmontarse (no se pierde lo
+  escrito). La medida debe empezar igual ("1/2" no trae "1-1/2"). Al marcar el último que coincidía se limpia para el siguiente.
+  Cada tarjeta del conteo (de recepción y de inventario) trae «Ver ubicación» con el mapa en ventana (`UbicacionProducto` en
+  `ubicacion-desplegable.tsx`).
 - **Margen por producto en la recepción**: en Precios, cada renglón tiene su margen y su precio (uno calcula el otro); el
   general solo propone. Al marcar se ve grande el precio de venta.
 - **Avisar al vendedor** (`enviar-proveedor.tsx`, `src/lib/mensaje-proveedor.ts`, `api/correo/proveedor`): la devolución o

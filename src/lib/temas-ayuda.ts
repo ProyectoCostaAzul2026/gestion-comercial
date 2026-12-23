@@ -180,12 +180,12 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
       {
         pasos: [
           'En el menú, "Mapa del local" muestra la ferretería en 3D (se gira con un dedo y se acerca con dos) o "Por plantas", desde arriba, piso por piso.',
-          'Busca un producto o una ubicación arriba del panel. Al elegir un producto se resaltan en amarillo el mueble y el entrepaño donde está, y una línea verde marca el recorrido desde el centro del almacén (si está en el piso 2, sube por la escalera).',
+          'Busca un producto (nombre, medida, marca o código) o una ubicación arriba del panel. Al elegir un producto se resaltan en amarillo el mueble y el entrepaño donde está, y una línea verde marca el recorrido desde el centro del almacén (si está en el piso 2, sube por la escalera).',
           'Para salir de otro lugar, toca "Cambiar" en "Desde" y elige la ubicación; el recorrido se marca desde ahí. También puedes tocar un mueble y usar "Salir desde aquí a buscar algo".',
           'Toca un mueble y se abre solo, de frente, con sus cubículos. Toca un cubículo para ver lo que tiene y usa "Agregar un producto aquí" para asignarle uno, o "Organizar" para confirmar, mover o quitar varios a la vez. El número del nivel (N1 es el de abajo) sirve para todo el nivel.',
           'El recorrido sale al buscar un producto. Si abriste un mueble, "Cómo llegar" lo marca hasta ese mueble.',
           'El administrador puede editar el mueble con el lápiz (nombre, medidas, posición y si los recorridos salen de ahí) y subir fotos de los muebles.',
-          'En el detalle de un producto, "¿Dónde está?" lista sus ubicaciones y abre el mapa. En una venta, cada producto tiene "¿Dónde está?" y el mapa se abre en una ventana sin salir de la venta.',
+          'En el detalle de un producto, "¿Dónde está?" lista sus ubicaciones y abre el mapa. En una venta, toca "Ver ubicación" en el producto para ver el estante, el nivel y la casilla, y "Ver en el mapa" para abrir el mapa en una ventana sin salir de la venta.',
           'La ubicación se elige en Editar o Revisar producto, con "Agregar ubicación": se busca por código (por ejemplo ALM-A-E03-N2-C1) o se entra por zona, mueble, nivel y casilla. Un producto puede estar en el almacén y en la bodega.',
           'Las ubicaciones marcadas "Por confirmar" se pusieron por lo que se vio en el video o por inferencia. Al terminar la revisión del producto quedan confirmadas.',
         ],
@@ -217,7 +217,7 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
     secciones: [
       {
         pasos: [
-          'En Nueva venta, "Alta rápida" crea un producto solo con nombre y precio para venderlo de una vez. Queda marcado "por completar".',
+          'En Nueva venta, "Alta rápida" crea un producto solo con nombre, precio y las unidades que hay (contando las que vas a vender) para venderlo de una vez. Queda marcado "por completar".',
           'Esos productos aparecen en Inventario › "Por completar" y como alerta en el Inicio del administrador.',
           'Toca "Completar": escribe el nombre como "Familia - Característica", elige la categoría y agrega el proveedor con su costo. Al guardar, sale de la lista.',
         ],
@@ -430,6 +430,8 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
         subtitulo: 'Contar',
         pasos: [
           'Cada producto se cuenta cuando el administrador ya aprobó su precio: en la pestaña Conteo ves el precio de venta de cada renglón. Los que esperan el precio aparecen aparte.',
+          'Para no recorrer toda la lista, usa el buscador de arriba: escribe el nombre, la medida o la referencia del producto que tienes en la mano y sale listo para contar y marcar. Si espera precio o ya está contado, también te lo dice.',
+          'Toca «Ver ubicación» en la tarjeta del producto para saber en qué estante va; «Ver en el mapa» te muestra el lugar y el camino.',
           'Cuenta cada producto sin mirar la factura: escribe cuántas unidades llegaron, cuántas de esas vienen averiadas y cuántas van al almacén. Las demás entran a la bodega (por ejemplo, 15 buenas con 10 al almacén: 5 van a la bodega).',
           'Al marcar el renglón, lo que llegó bueno entra de una vez al inventario y queda tu nombre. Las averiadas no entran.',
           'Si un renglón aparece en Diferencias, vuélvelo a contar y corrige el número: el inventario se ajusta solo.',
@@ -491,9 +493,9 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
     secciones: [
       {
         pasos: [
-          'Puedes registrar una garantía desde el detalle de una venta (si el producto fue vendido) o directamente desde Inventario → Garantías.',
-          'Indica el producto, la cantidad y una observación del motivo.',
-          'Guarda — la garantía queda en estado "Pendiente" hasta que el proveedor la reciba o resuelva.',
+          'La garantía se registra al devolver o cambiar un producto de una venta, y eso lo hace un administrador: abre la venta, toca "Devolver" o "Cambiar" y marca el producto como defectuoso.',
+          'Escribe qué falla tiene. El producto sale del inventario y queda en Inventario › Garantías como pendiente.',
+          'Desde ahí se le envía el aviso al vendedor por WhatsApp o correo.',
         ],
       },
     ],
@@ -509,7 +511,7 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
           'Al vender una llave para duplicar, la venta ofrece anotar el cliente y quién la hizo. Si no lo hiciste en ese momento, la llave queda en Llaves, en "Vendidas sin registrar".',
           'Si el cliente vuelve porque no abre, búscalo en Llaves por su nombre, celular, modelo o ticket y toca "Repasar". No gasta modelo ni cobra nada.',
           'Si sigue sin abrir, toca "Hacer otra": sale un modelo del inventario y no se cobra.',
-          'Si tampoco funciona, toca "Devolver el dinero" y elige el medio. Cada paso queda con su fecha y quién lo hizo.',
+          'Si tampoco funciona, un administrador toca "Devolver el dinero" y elige el medio. Cada paso queda con su fecha y quién lo hizo.',
         ],
       },
     ],

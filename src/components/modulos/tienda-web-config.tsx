@@ -258,20 +258,20 @@ function FilaDia({ nombre, id, dia, onCambio, campo }: {
 }) {
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <label className="flex min-w-44 items-center gap-2 pb-2.5 text-sm font-semibold text-tinta">
+      <label className="flex w-full items-center gap-2 text-sm font-semibold text-tinta sm:w-auto sm:min-w-44 sm:pb-2.5">
         <Switch checked={dia.abierto} onCheckedChange={v => onCambio({ ...dia, abierto: v })} />
         {nombre}
       </label>
       {dia.abierto ? (
         <>
-          <div className="space-y-1">
+          <div className="min-w-0 flex-1 space-y-1 sm:flex-none">
             <Label htmlFor={`${id}-abre`} className="text-xs text-suave">Abre</Label>
-            <Input id={`${id}-abre`} type="time" className={`${campo} w-32`} value={dia.abre}
+            <Input id={`${id}-abre`} type="time" className={`${campo} w-full sm:w-32`} value={dia.abre}
               onChange={e => onCambio({ ...dia, abre: e.target.value })} />
           </div>
-          <div className="space-y-1">
+          <div className="min-w-0 flex-1 space-y-1 sm:flex-none">
             <Label htmlFor={`${id}-cierra`} className="text-xs text-suave">Cierra</Label>
-            <Input id={`${id}-cierra`} type="time" className={`${campo} w-32`} value={dia.cierra}
+            <Input id={`${id}-cierra`} type="time" className={`${campo} w-full sm:w-32`} value={dia.cierra}
               onChange={e => onCambio({ ...dia, cierra: e.target.value })} />
           </div>
         </>

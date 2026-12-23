@@ -215,3 +215,31 @@ export function cuadraConTotal(suma: number, totalFactura: number): boolean {
   if (!(totalFactura > 0)) return false
   return Math.abs(suma - totalFactura) <= totalFactura * 0.01
 }
+
+const llano = (t: string | null | undefined) =>
+  (t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
+
+/**
+ * Buscador del conteo: todas las palabras deben estar en el renglón, en cualquier orden y sin importar tildes. Un número
+ * (la medida) debe empezar igual: "1/2" no trae "1-1/2" ni "2" trae "12". En el código y la referencia vale cualquier parte
+ * si lo escrito trae letras o tiene al menos 3 cifras.
+ */
+export function coincideRenglon(r: {
+  descripcion: string
+  referencia: string | null
+  producto: { nombre: string; codigo: string | null; marca: string | null; unidad_medida: string | null } | null
+}, texto: string): boolean {
+  const p = r.producto
+  const nombre = llano([p?.nombre, p?.unidad_medida, p?.marca, r.descripcion].filter(Boolean).join(' | '))
+  const codigos = llano([p?.codigo, r.referencia].filter(Boolean).join(' | '))
+  return llano(texto).split(' ').filter(Boolean).every(palabra => {
+    const numero = /^\d/.test(palabra)
+    const enCodigo = codigos.includes(palabra) && (!numero || palabra.replace(/\D/g, '').length >= 3)
+    if (enCodigo) return true
+    if (!numero) return nombre.includes(palabra)
+    for (let i = nombre.indexOf(palabra); i >= 0; i = nombre.indexOf(palabra, i + 1)) {
+      if (i === 0 || !/[\d/.,-]/.test(nombre[i - 1])) return true
+    }
+    return false
+  })
+}

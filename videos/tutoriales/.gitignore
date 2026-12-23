@@ -1,0 +1,7 @@
+__pycache__/
+trabajo/
+*.mp4
+*.wav
+mapa-real.sql
+mapa-lugares.json
+ddl.json

@@ -14,7 +14,7 @@ import type { VistaMapa } from './mapa-3d'
 import { createClient } from '@/lib/supabase/client'
 import { MiniaturaProducto } from '@/components/ui/producto-miniatura'
 import {
-  NOMBRE_AREA, NOMBRE_TIPO, buscarUbicaciones, esMueble, hijosPorPadre, indexar, lugarCorto, muebleDe, rutaUbicacion,
+  NOMBRE_AREA, NOMBRE_TIPO, buscarUbicaciones, esMueble, filtrosPorPalabra, hijosPorPadre, indexar, lugarCorto, muebleDe, rutaUbicacion,
   type Ubicacion,
 } from '@/lib/mapa'
 import { cargarConteos, expandirMapa, recordarMapa, type DatosMapa, type MapaCompacto } from '@/lib/mapa-servidor'
@@ -123,13 +123,12 @@ export function MapaLocal({ mapa, esAdmin, productoInicial }: { mapa: MapaCompac
     if (t.length < 2) return
     let vigente = true
     const espera = setTimeout(async () => {
-      const { data } = await createClient()
+      let consulta = createClient()
         .from('productos')
         .select('id, nombre, unidad_medida, marca, imagen_url, producto_ubicaciones(ubicacion_id, estado)')
         .eq('activo', true)
-        .or(`nombre.ilike.%${t}%,codigo.ilike.%${t}%`)
-        .order('nombre')
-        .limit(8)
+      for (const f of filtrosPorPalabra(t)) consulta = consulta.or(f)
+      const { data } = await consulta.order('nombre').order('unidad_medida').limit(8)
       if (vigente) setBuscados({ texto: t, lista: (data ?? []).map(p => ({ ...p, ubicaciones: p.producto_ubicaciones ?? [] })) })
     }, 300)
     return () => { vigente = false; clearTimeout(espera) }
@@ -175,7 +174,7 @@ export function MapaLocal({ mapa, esAdmin, productoInicial }: { mapa: MapaCompac
                   <span className="min-w-0 flex-1">
                     <span className="block wrap-anywhere text-[15px] font-semibold text-tinta">{p.nombre}</span>
                     <span className="block truncate text-sm text-suave">
-                      {[p.unidad_medida, p.marca].filter(Boolean).join(', ')} · {p.ubicaciones.length ? `${p.ubicaciones.length} ubicación${p.ubicaciones.length === 1 ? '' : 'es'}` : 'sin ubicación'}
+                      {[p.unidad_medida, p.marca].filter(Boolean).join(', ')} · {p.ubicaciones.length ? p.ubicaciones.length === 1 ? '1 ubicación' : `${p.ubicaciones.length} ubicaciones` : 'sin ubicación'}
                     </span>
                   </span>
                 </button>

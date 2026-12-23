@@ -13,7 +13,7 @@ import { confirmar } from '@/components/ui/confirmar'
 import { Dialogo } from '@/components/ui/dialogo'
 import { MiniaturaProducto } from '@/components/ui/producto-miniatura'
 import { ElegirUbicacion } from './elegir-ubicacion'
-import { lugarCorto, type Ubicacion } from '@/lib/mapa'
+import { filtrosPorPalabra, lugarCorto, type Ubicacion } from '@/lib/mapa'
 
 export interface ProductoFila { id: string; nombre: string; codigo: string | null; unidad_medida: string | null; marca: string | null; imagen_url: string | null }
 export interface FilaUbicacion { ubicacion_id: string; estado: string; codigo: string; producto: ProductoFila }
@@ -207,8 +207,9 @@ function AgregarProducto({ abierto, alCambiar, lugar, ya, onElegir }: {
     if (t.length < 2) return
     let vigente = true
     const espera = setTimeout(async () => {
-      const { data } = await createClient().from('productos').select('id, nombre, codigo, unidad_medida, marca, imagen_url')
-        .eq('activo', true).or(`nombre.ilike.%${t}%,codigo.ilike.%${t}%`).order('nombre').order('unidad_medida').limit(30)
+      let consulta = createClient().from('productos').select('id, nombre, codigo, unidad_medida, marca, imagen_url').eq('activo', true)
+      for (const f of filtrosPorPalabra(t)) consulta = consulta.or(f)
+      const { data } = await consulta.order('nombre').order('unidad_medida').limit(30)
       if (vigente) setBuscados({ texto: t, lista: data ?? [] })
     }, 300)
     return () => { vigente = false; clearTimeout(espera) }

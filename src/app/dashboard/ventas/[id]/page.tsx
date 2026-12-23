@@ -75,7 +75,7 @@ export default async function VentaDetallePage({
   ] = await Promise.all([
     supabase
       .from('venta_items')
-      .select('id, nombre_producto, precio_unitario, iva_unitario, cantidad, descuento_linea, subtotal_linea, es_fraccionado, cantidad_fraccion, descuento_porcentaje, precio_cantidad_desde, producto_id, devolucion_items(cantidad, cantidad_fraccion), productos(imagen_url, medida_venta, producto_proveedores(proveedor_id, es_proveedor_principal, proveedores(id, nombre)))')
+      .select('id, nombre_producto, precio_unitario, iva_unitario, cantidad, descuento_linea, subtotal_linea, es_fraccionado, cantidad_fraccion, descuento_porcentaje, precio_cantidad_desde, producto_id, devolucion_items(cantidad, cantidad_fraccion), productos(imagen_url, medida_venta, cantidad_minima_venta, producto_proveedores(proveedor_id, es_proveedor_principal, proveedores(id, nombre)))')
       .eq('venta_id', id),
     supabase
       .from('venta_servicios')
@@ -146,7 +146,7 @@ export default async function VentaDetallePage({
   const acciones = (accion: AccionVenta | undefined) => (
         <VentaAcciones
           accion={accion}
-          key={JSON.stringify([(items ?? []).map(i => i.id + i.cantidad), (devoluciones ?? []).length])}
+          key={JSON.stringify([accion, (items ?? []).map(i => i.id + i.cantidad), (devoluciones ?? []).length])}
           ventaId={id}
           esAdmin={esAdmin}
           ventaTotal={Number(venta.total)}
@@ -178,6 +178,8 @@ export default async function VentaDetallePage({
               es_fraccionado: i.es_fraccionado,
               cantidad_fraccion: i.es_fraccionado ? fraccionRestante : Number(i.cantidad_fraccion),
               cantidad_fraccion_linea: Number(i.cantidad_fraccion),
+              medida_venta: (i.productos as { medida_venta?: string | null } | null)?.medida_venta ?? null,
+              cantidad_minima_venta: (i.productos as { cantidad_minima_venta?: number | null } | null)?.cantidad_minima_venta ?? null,
               producto_id: (i as any).producto_id,
               proveedores_producto: proveedoresProducto.map((p: any) => ({
                 id: p.proveedores?.id ?? p.proveedor_id,

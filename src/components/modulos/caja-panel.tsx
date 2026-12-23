@@ -157,7 +157,7 @@ export function CajaPanel({
         </span>
       </header>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className="space-y-4">
           {/* Lo principal: cuánto efectivo debe haber */}
           <section className="space-y-4 rounded-[18px] bg-superficie p-5">
@@ -228,17 +228,17 @@ export function CajaPanel({
             <h2 className={TITULO}>Saldos de los otros medios</h2>
             <div className="grid grid-cols-2 gap-2">
               {fondos5.map(f => (
-                <div key={f.medio} className="flex items-center gap-3 rounded-[14px] bg-superficie px-3.5 py-3">
-                  <MedioPagoIcono medio={f.medio} className="h-7 w-[42px] shrink-0" />
+                <div key={f.medio} className="flex items-center gap-2 rounded-[14px] bg-superficie px-2.5 py-3 sm:gap-3 sm:px-3.5">
+                  <MedioPagoIcono medio={f.medio} className="h-6 w-9 shrink-0 sm:h-7 sm:w-[42px]" />
                   <div className="min-w-0">
                     <p className="truncate text-sm text-suave">{f.nombre}</p>
-                    <p className="cifra text-[22px] font-bold leading-tight text-tinta">{pesos(saldosPorMedio[f.medio] ?? 0)}</p>
+                    <p className="cifra text-[19px] font-bold leading-tight text-tinta sm:text-[22px]">{pesos(saldosPorMedio[f.medio] ?? 0)}</p>
                   </div>
                 </div>
               ))}
               <div className="flex flex-col justify-center rounded-[14px] bg-superficie-2 px-3.5 py-3">
                 <p className="text-sm text-suave">Suma de los cinco</p>
-                <p className="cifra text-[22px] font-bold leading-tight text-tinta">{pesos(granTotalSaldosFondo)}</p>
+                <p className="cifra text-[19px] font-bold leading-tight text-tinta sm:text-[22px]">{pesos(granTotalSaldosFondo)}</p>
               </div>
             </div>
           </section>

@@ -18,6 +18,8 @@ export interface ProductoDelRenglon {
   medida_venta?: string | null
   stock_bodega: number
   stock_almacen: number
+  /** Dónde se guarda, para saber a dónde llevar lo que se cuenta */
+  ubicacion?: string | null
 }
 
 export interface RenglonVista {
