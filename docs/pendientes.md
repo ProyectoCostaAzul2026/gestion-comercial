@@ -98,7 +98,7 @@ próxima revisión.
 Quedan como pendientes hasta que el dueño responda las preguntas del final de `docs/plan-etapa-6.md`, donde está el plan
 completo:
 
-- **Etapa 6**: factura electrónica y mapa de la ferretería (los gráficos ampliables ya se hicieron el 2026-11-19).
+- **Etapa 6**: factura electrónica (los gráficos ampliables se hicieron el 2026-11-19 y el mapa de la ferretería el 2026-12-23).
 - **Etapa 7**: asistente de ventas por WhatsApp (con preparativos que se pueden ir haciendo desde la etapa 6).
 - **Etapa 8**: página web pública de la ferretería alimentada por la base, con el concepto de la tienda de Ranger y la
   identidad propia, instalable en el celular como app de ventas (aparte de la app del sistema). Plan, viabilidad y
@@ -106,19 +106,17 @@ completo:
   `docs/acta-decisiones-web.md`; etapas 0 (seguridad) y 1 (esquema `web` aislado) aplicadas en producción el
   2026-12-16, con la prueba de fuga en verde.
 
-## Mapa del local y códigos en los cajones (plan, 20-dic)
+## Mapa del local y códigos en los cajones
 
-Plan del dueño, todavía sin uso real porque exige organizar el local con detalle:
+**Hecho el 2026-12-23**: el mapa está en `/dashboard/mapa` y la mayoría de los productos activos ya tiene ubicación, toda
+por confirmar (nota 45 de `DATABASE.md`). Queda:
 
-1. **Mapa de la ferretería**: grabar un video recorriendo el local y armar con él una página (HTML dentro del sistema)
-   con la estructura real: zonas, estantes, cajones y racks. Cada lugar tiene un código propio (por ejemplo `E3-C12`).
-2. **Asignar productos a lugares**: desde el mapa o desde el producto. La columna `productos.ubicacion` ya se llena con un
-   formato estándar («Estante 3», «Cajón 12», «Rack cables»; ver la guía del catálogo), así que se pasa al mapa sin
-   volver a escribirla. Probablemente una tabla `ubicaciones` (lugar, zona, posición en el mapa) y `productos.ubicacion_id`.
+1. **Confirmar en el local**: medidas de los muebles y ubicación de los productos, mueble por mueble desde el mapa. Lo que
+   no quedó asignado se agrega desde el mapa o al revisar el producto.
+2. **Subir las fotos de los muebles** (Mapa, «Subir fotos de los muebles»); las guarda el bucket privado `mapa`.
 3. **Códigos para escanear en el lugar, no en el producto**: un tornillo no lleva código, pero su cajón sí. En Nueva venta,
    leer el código del cajón (cámara del celular o lector USB) agrega el producto; si el cajón guarda varias medidas, se
-   elige la medida.
-4. **Prueba**: primero en una sola zona (por ejemplo la tornillería) antes de organizar todo el local.
+   elige la medida. Primero en una sola zona (por ejemplo la tornillería).
 
 ## Videos promocionales
 

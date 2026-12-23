@@ -12,7 +12,7 @@
 -- que se asignan por inferencia o desde el video quedan «por confirmar» hasta que una persona revisa el producto. El texto
 -- productos.ubicacion (lo que ya muestran Ventas y Conteo) se llena solo con la ruta de esas ubicaciones.
 --
--- Estado: preparado; se aplica en la base real con el sí de Luis. Deshacer: ver el final.
+-- Estado: aplicada en la base real el 2026-12-23. Deshacer: ver el final.
 
 begin;
 

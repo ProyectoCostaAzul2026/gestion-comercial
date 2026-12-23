@@ -1934,7 +1934,7 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
       Vista Inventario › Revisión (`/dashboard/inventario/revision`).
 
 45. **Mapa del local** (migración `mapa_local`, SQL en `sql/mapa_local.sql`, prueba en `sql/pruebas_web/22_mapa_local.sql`,
-    45 casos; pendiente del sí de Luis para aplicarla):
+    45 casos; aplicada el 2026-12-23):
     - `mapa_plantas` (Piso 1, Piso 2: medidas y, si la planta no cubre todo el edificio, su área con piso `piso_*`),
       `mapa_estructura` (muros, puertas, escaleras con `destino_planta_id`, columnas, ventanas, barandas) y `ubicaciones`
       (zona › mueble › nivel › casilla; `codigo` único tipo `ALM-A-E03-N2-C1`, N1 abajo y C1 la primera de la izquierda de
