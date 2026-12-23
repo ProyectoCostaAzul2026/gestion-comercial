@@ -154,7 +154,7 @@ async function abrir(browser, usuario, vista, tema) {
       console.log(` · ${c.titulo}`)
       for (const [i, p] of c.pasos.entries()) {
         paso = { voz: p.voz, dur: p.voz && !ENSAYO ? DUR[idFrase(p.voz)] : 0, t: ahora() + .12 }
-        const reg = { voz: p.voz, audio: p.voz ? idFrase(p.voz) : null, dur: paso.dur, capitulo: c.titulo, rol: p.rol || c.rol || 'todos', nota: p.nota }
+        const reg = { voz: p.voz, audio: p.voz ? idFrase(p.voz) : null, dur: paso.dur, capitulo: c.titulo, rol: p.rol || c.rol || guion.rol || 'todos', nota: p.nota }
         try { if (p.hacer) await p.hacer(page, h) } catch (e) {
           console.log(`   FALLA en «${c.titulo}» paso ${i + 1}: ${e.message.split('\n')[0]}`); await page.screenshot({ path: path.join(dir, `falla-${n}-${i + 1}.png`) }).catch(() => {}); reg.falla = true
           if (process.env.PARAR) { console.log(await page.locator('body').innerText().catch(() => '')); process.exit(1) }
