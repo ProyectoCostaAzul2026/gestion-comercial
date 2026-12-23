@@ -165,23 +165,23 @@ export function ProductosUbicacion({ ubicacion, porId, ubicaciones, plantas, fil
               {ids.length ? 'Ninguno' : 'Todos'}
             </button>
           </div>
-          <div className="grid grid-cols-3 gap-2 text-sm font-semibold">
+          <div className="grid grid-cols-3 gap-1 text-sm font-semibold min-[380px]:gap-2">
             <button type="button" disabled={!ids.length || ocupado} onClick={() => gestionar('confirmar', ids)}
-              className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-accion px-1 text-sobre-accion disabled:opacity-50"><Check className="size-4" aria-hidden />Confirmar</button>
+              className="flex min-h-11 flex-wrap items-center justify-center gap-1 rounded-lg bg-accion px-1 text-sobre-accion disabled:opacity-50"><Check className="size-4" aria-hidden />Confirmar</button>
             <button type="button" disabled={!ids.length || ocupado} onClick={() => setMoviendo(true)}
-              className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-superficie px-1 text-tinta disabled:opacity-50"><MoveRight className="size-4" aria-hidden />Mover</button>
+              className="flex min-h-11 flex-wrap items-center justify-center gap-1 rounded-lg bg-superficie px-1 text-tinta disabled:opacity-50"><MoveRight className="size-4" aria-hidden />Mover</button>
             <button type="button" disabled={!ids.length || ocupado}
               onClick={async () => {
                 if (await confirmar({ titulo: `¿Quitar ${ids.length === 1 ? 'este producto' : `estos ${ids.length} productos`} de aquí?`, mensaje: 'Solo se borra dónde está; el producto, su precio y su stock no cambian.', tono: 'peligro', textoConfirmar: 'Quitar' })) gestionar('quitar', ids)
               }}
-              className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-superficie px-1 text-sale disabled:opacity-50"><Trash2 className="size-4" aria-hidden />Quitar</button>
+              className="flex min-h-11 flex-wrap items-center justify-center gap-1 rounded-lg bg-superficie px-1 text-sale disabled:opacity-50"><Trash2 className="size-4" aria-hidden />Quitar</button>
           </div>
         </div>
       )}
 
       <button type="button" onClick={() => setAgregando(true)}
         className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-linea text-[15px] font-semibold text-enlace">
-        <Plus className="size-4" aria-hidden />Agregar un producto aquí
+        <Plus className="size-4" aria-hidden />{ubicacion.tipo === 'casilla' && lista?.length ? 'Agregar otro producto' : 'Agregar un producto aquí'}
       </button>
 
       <ElegirUbicacion abierto={moviendo} alCambiar={setMoviendo} titulo="¿A dónde se mueven?" descripcion={`${ids.length} producto${ids.length === 1 ? '' : 's'} de ${lugarCorto(ubicacion, porId)}`}
@@ -216,7 +216,7 @@ function AgregarProducto({ abierto, alCambiar, lugar, ya, onElegir }: {
   const lista = t.length >= 2 && buscados.texto === t ? buscados.lista : null
 
   return (
-    <Dialogo abierto={abierto} alCambiar={alCambiar} titulo="Agregar productos" descripcion={lugar}>
+    <Dialogo abierto={abierto} alCambiar={alCambiar} titulo="Agregar productos" descripcion={lugar} contenidoDesplazable>
       <div className="space-y-3">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-tenue" aria-hidden />
