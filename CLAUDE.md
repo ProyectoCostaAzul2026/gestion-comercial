@@ -200,6 +200,10 @@ nómina).
   app): graba la app con datos ficticios (`demo/`, servidor que imita a Supabase en el 54321) y arma el video con
   `src/linea.json` (pulsos a 120 por minuto), la música de `musica/generar.py` y los efectos de `musica/efectos.py` (las
   teclas y toques caen donde los anota `demo/grabar.js` en `src/eventos.json`). Pasos en su `README.md`.
+- **Videos tutoriales** (`videos/tutoriales`, 2026-12-23): 28 videos verticales narrados (1 a 14 para todo el equipo, 15 a 28
+  solo administradores), grabados sobre la app con una base local de datos inventados. Un guion por video en `guiones/`; si
+  cambia una pantalla, se ajusta su guion y se graba solo ese. Los videos y el mapa real no van en el repositorio. Pasos en su
+  `README.md`.
 - `src/app/manifest.ts` e íconos `public/icono-*.png`: la app se puede instalar en la pantalla de inicio del celular con
   el nombre **Costa Azul Gestión** (fondo amarillo); la tienda web instalable se llama Costa Azul (fondo azul).
 - **Actualizar la app** (`src/components/layout/actualizar-app.tsx`, `src/lib/version-app.ts`, `/api/version`): cada
@@ -315,6 +319,10 @@ nómina).
   `saldosMedios` de `src/lib/caja-servidor.ts`). Contabilidad registra el gasto en la misma vista (`?desde=contabilidad`).
   Pagar nómina se hace en Empleados › Nómina. `registrar_venta` exige que los pagos sumen el total (migración
   `validar_pagos_venta`, 2026-11-19).
+- **Traslados en Caja**: un traslado deja dos movimientos `transferencia_caja_mayor`; el que tiene `referencia_tipo`
+  `transferencia_salida` resta y el otro suma. Los totales de entradas y salidas no los cuentan.
+- **Listas de ids largas** (recepciones de cientos de renglones): `traerPorIds()` de `src/lib/supabase/traer-todo.ts` consulta
+  por tandas; un `.in()` con todos los ids se pasa del largo de la dirección.
 - **Cierre de caja** (`cerrar_caja_arqueo`, `arqueo-panel.tsx`): lo que debe haber sobre la base es el saldo del medio
   `efectivo` en `saldos_medios_pago` desde el último cierre (lo mueven todas las RPC de dinero y el cierre lo deja en 0).
   Entradas y salidas del día salen de `movimientos_caja`; lo que no cuadra con ellas es efectivo de días sin cerrar.

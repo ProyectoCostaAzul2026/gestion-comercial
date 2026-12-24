@@ -36,6 +36,8 @@ async function abrir(browser, usuario, vista, tema) {
   const ctx = await browser.newContext({ ...VISTAS[vista], locale: 'es-CO', timezoneId: 'America/Bogota', permissions: ['clipboard-read', 'clipboard-write'] })
   await ctx.addCookies([{ name: 'tema', value: tema || 'claro', domain: 'localhost', path: '/' }])
   await ctx.addInitScript(SEÑAS)
+  // Sin ventana, la pantalla completa cambia la medida de la página y la gráfica ampliada sale cortada: se graba como en un iPhone
+  await ctx.addInitScript(() => { Element.prototype.requestFullscreen = undefined })
   // La imagen del QR fijo del negocio se sirve desde los archivos de prueba; nada más sale a internet
   await ctx.route('https://tutoriales.supabase.co/**', r => r.fulfill({ path: path.join(process.env.ARCHIVOS_QR || '', path.basename(r.request().url())) }))
   const page = await ctx.newPage(); if (ENSAYO) page.setDefaultTimeout(5000)
