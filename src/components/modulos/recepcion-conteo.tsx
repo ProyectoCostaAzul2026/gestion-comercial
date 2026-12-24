@@ -106,16 +106,19 @@ function Encabezado({ renglon }: { renglon: RenglonVista }) {
   const producto = renglon.producto
   const datos = [producto?.marca, renglon.referencia ? `Ref. ${renglon.referencia}` : producto?.codigo].filter(Boolean)
   return (
-    <div className="flex min-w-0 items-center gap-3">
-      {(!producto?.imagen_url || renglon.precio_aprobado == null) && (
-        <MiniaturaProducto url={producto?.imagen_url} nombre={renglon.descripcion} tam={producto?.imagen_url ? 'lg' : 'sm'} />
-      )}
-      <div className="min-w-0 wrap-anywhere">
-        <p className="text-base leading-snug font-bold text-tinta">{producto ? nombreConMedida(producto) : renglon.descripcion}</p>
-        {datos.length > 0 && <p className="mt-0.5 text-sm text-suave">{datos.join(' · ')}</p>}
-        {!renglon.producto_id && <span className="text-sm font-semibold text-aviso">Pendiente de asociar</span>}
-        {producto && <UbicacionProducto producto={{ id: producto.id, nombre: nombreConMedida(producto), ubicacion: producto.ubicacion }} sinUbicacion="Sin ubicación en el mapa" />}
+    <div className="min-w-0 space-y-1">
+      <div className="flex min-w-0 items-center gap-3">
+        {(!producto?.imagen_url || renglon.precio_aprobado == null) && (
+          <MiniaturaProducto url={producto?.imagen_url} nombre={renglon.descripcion} tam={producto?.imagen_url ? 'lg' : 'sm'} />
+        )}
+        <div className="min-w-0 wrap-anywhere">
+          <p className="text-base leading-snug font-bold text-tinta">{producto ? nombreConMedida(producto) : renglon.descripcion}</p>
+          {datos.length > 0 && <p className="mt-0.5 text-sm text-suave">{datos.join(' · ')}</p>}
+          {!renglon.producto_id && <span className="text-sm font-semibold text-aviso">Pendiente de asociar</span>}
+        </div>
       </div>
+      {/* Aparte del encabezado: al abrirlo, el estante en 3D usa todo el ancho y la foto no se corre */}
+      {producto && <UbicacionProducto producto={{ id: producto.id, nombre: nombreConMedida(producto), ubicacion: producto.ubicacion }} sinUbicacion="Sin ubicación en el mapa" />}
     </div>
   )
 }

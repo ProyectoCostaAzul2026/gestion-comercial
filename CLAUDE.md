@@ -277,7 +277,7 @@ nómina).
   navegador por `mapa-visor.tsx`, `mapa-local.tsx`, `mapa-dialogo.tsx`; migración `mapa_local`, nota 45 de `DATABASE.md`):
   modelo 3D y por plantas de la ferretería (Piso 1 con almacén y bodega, Piso 2 bodega; 10,5 m de frente por 12 de fondo) con
   las ubicaciones zona › mueble › nivel › casilla. Los muebles se dibujan en `src/lib/muebles-3d.ts` según `cuerpo`, `forma`
-  y `color`; de frente, `frente-mueble.tsx` (SVG). «¿Dónde está?» (`donde-esta.tsx`) en el detalle del producto, en el mapa
+  y `color` (ver «Estantes en 3D»). «¿Dónde está?» (`donde-esta.tsx`) en el detalle del producto, en el mapa
   (`?producto=`) y en cada línea de la venta (ventana, sin salir) resalta la casilla y marca el recorrido
   (`recorrido-mapa.tsx`, A* en rejilla de 25 cm, usa las escaleras). El recorrido sale de la ubicación marcada `es_partida`
   (centro del almacén) y con «Cambiar» (`?desde=`) de cualquier otra. Desde el mapa se confirman, mueven, quitan y agregan
@@ -292,6 +292,13 @@ nómina).
   material, los guarda armados por mapa (`WeakMap`), detecta el toque con cajas y dibuja solo cuando algo cambia (`pedir()`):
   todo cambio en la escena debe terminar en `s.pedir()`. Tocar un mueble lo abre de frente (`mueble-abierto.tsx`) con sus
   cubículos para asignar o quitar productos; el camino sale solo al buscar un producto o con «Cómo llegar» (`?ruta=1`).
+- **Estantes en 3D** (2026-12-24): en todo lugar que muestre una ubicación va el mueble en 3D parecido al real, con
+  `FrenteMueble` (`frente-mueble.tsx`: detalle, Editar producto, elegir ubicación, «Ver ubicación» de la venta y los conteos,
+  mapa). `muebles-3d.ts` arma el mueble (`malla-3d.ts` son las piezas) y `mercancia-3d.ts` lo que guarda, por el nombre del
+  mueble («Pinturas» lleva tarros). Los colores de gavetas, entrepaños y niveles salen de la **descripción** del mueble:
+  «gavetas azules (N3 a N5)», «entrepaños rojos», «repisa blanca encima (N5 a N7)»; para corregir uno se edita la descripción
+  en el mapa. La opción `fino` agrega el detalle de cerca; el mapa completo va sin él. `estudio-3d.ts` usa un solo WebGL para
+  todos los muebles de la página y copia el dibujo a un lienzo normal; sin WebGL queda el dibujo plano (`frente-plano.tsx`).
 - **Borrar una recepción** (`borrar-recepcion.tsx`, RPC `eliminar_recepcion`, administrador): terminada, se borra solo la
   recepción (stock, precios, costos y factura quedan; los adjuntos pasan a la factura); abierta, se confirma y se deshace todo
   (stock marcado, precios y costos guardados en `recepcion_items.antes`, factura sin pagos).
