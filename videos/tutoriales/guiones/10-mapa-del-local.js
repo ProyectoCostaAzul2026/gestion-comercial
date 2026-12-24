@@ -13,7 +13,7 @@ module.exports = {
     { titulo: 'Buscar un producto', pasos: [
       { voz: 'Busca lo que necesitas: codo de media.', hacer: async (p, h) => { await h.corte(async () => { await boton(p, '3D').click(); await p.waitForTimeout(400); await boton(p, 'Todo').click(); await p.waitForTimeout(900) }); await h.escribir(p.getByLabel('Buscar un producto o una ubicación'), 'codo 1/2', { ritmo: 100 }) } },
       { voz: 'Tócalo. El mueble se pinta de amarillo, y la línea verde es el camino desde el centro del almacén.', hacer: async (p, h) => { await h.esperar(.4); await h.tocar(p.locator('button').filter({ hasText: '1/2 Pulgada, Tubex' }).first()); await h.quieta(); await h.palabra('El mueble', .2); await h.bajar(-900, .8) }, pausa: 1.2 },
-      { voz: 'Abajo ves el estante, como es de verdad, con el nivel y la casilla marcados. Con el dedo lo giras. El nivel uno siempre es el de abajo, y se cuenta hacia arriba.', hacer: async (p, h) => { await h.acercar(texto(p, '¿Dónde está?')); await h.palabra('como es', .3); await h.acercar(estante(p), 110, 110); await h.palabra('Con el dedo', .1); await girarEstante(p, h, estante(p)) } },
+      { voz: 'Abajo ves el estante, como es de verdad, con el nivel y la casilla marcados. Con el dedo lo giras. El nivel uno siempre es el de abajo, y se cuenta hacia arriba.', hacer: async (p, h) => { const c = await estante(p).boundingBox(); await h.bajar(c.y + c.height - 590, .3); await h.palabra('Con el dedo', .1); await girarEstante(p, h, estante(p)) } },
       { voz: 'Si no estás en el almacén, toca Cambiar, y elige desde dónde sales.', hacer: async (p, h) => { await h.palabra('toca Cambiar', .1); await h.senalar(texto(p, 'Cambiar', true), 1.8) } },
     ] },
     { titulo: 'Ver qué hay en un mueble', pasos: [
