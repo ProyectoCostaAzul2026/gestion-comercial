@@ -1,7 +1,7 @@
 import { BotonAtras } from '@/components/ui/boton-atras'
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { traerTodo } from '@/lib/supabase/traer-todo'
+import { traerPorIds, traerTodo } from '@/lib/supabase/traer-todo'
 import { esAdmin } from '@/lib/permissions'
 import type { EstadoRecepcion } from '@/lib/recepcion'
 import { leerAdjuntos } from '@/lib/adjuntos-factura'
@@ -60,12 +60,8 @@ export default async function RecepcionDetallePage({ params }: { params: Promise
       supabase.from('facturas_proveedor').select('monto_total, estado').eq('id', rec.factura_id).maybeSingle(),
       supabase.from('configuracion_negocio').select('margen_default').maybeSingle(),
       supabase.from('unidades_medida').select('nombre').eq('activo', true).order('orden'),
-      idsProductos.length > 0
-        ? supabase.from('precios_cantidad').select('producto_id').in('producto_id', idsProductos)
-        : Promise.resolve({ data: [] as { producto_id: string }[] }),
-      idsProductos.length > 0
-        ? supabase.from('precios_fraccion').select('producto_id').in('producto_id', idsProductos)
-        : Promise.resolve({ data: [] as { producto_id: string }[] }),
+      traerPorIds(idsProductos, ids => supabase.from('precios_cantidad').select('producto_id').in('producto_id', ids)),
+      traerPorIds(idsProductos, ids => supabase.from('precios_fraccion').select('producto_id').in('producto_id', ids)),
     ])
     datosAdmin = {
       totalFactura: Number(factura?.monto_total ?? 0),
@@ -73,7 +69,7 @@ export default async function RecepcionDetallePage({ params }: { params: Promise
       margenDefault: config?.margen_default != null ? Number(config.margen_default) * 100 : 40,
       unidades: (unidades ?? []).map(u => u.nombre),
     }
-    conTramos = new Set([...(tramos ?? []), ...(tramosFraccion ?? [])].map(t => t.producto_id))
+    conTramos = new Set([...tramos, ...tramosFraccion].map(t => t.producto_id))
   }
 
   const recepcion: RecepcionVista = {
