@@ -36,6 +36,8 @@ async function abrir(browser, usuario, vista, tema) {
   const ctx = await browser.newContext({ ...VISTAS[vista], locale: 'es-CO', timezoneId: 'America/Bogota', permissions: ['clipboard-read', 'clipboard-write'] })
   await ctx.addCookies([{ name: 'tema', value: tema || 'claro', domain: 'localhost', path: '/' }])
   await ctx.addInitScript(SEÑAS)
+  // Sin ventana, la pantalla completa cambia la medida de la página y la gráfica ampliada sale cortada: se graba como en un iPhone
+  await ctx.addInitScript(() => { Element.prototype.requestFullscreen = undefined })
   // La imagen del QR fijo del negocio se sirve desde los archivos de prueba; nada más sale a internet
   await ctx.route('https://tutoriales.supabase.co/**', r => r.fulfill({ path: path.join(process.env.ARCHIVOS_QR || '', path.basename(r.request().url())) }))
   const page = await ctx.newPage(); if (ENSAYO) page.setDefaultTimeout(5000)
@@ -154,7 +156,7 @@ async function abrir(browser, usuario, vista, tema) {
       console.log(` · ${c.titulo}`)
       for (const [i, p] of c.pasos.entries()) {
         paso = { voz: p.voz, dur: p.voz && !ENSAYO ? DUR[idFrase(p.voz)] : 0, t: ahora() + .12 }
-        const reg = { voz: p.voz, audio: p.voz ? idFrase(p.voz) : null, dur: paso.dur, capitulo: c.titulo, rol: p.rol || c.rol || 'todos', nota: p.nota }
+        const reg = { voz: p.voz, audio: p.voz ? idFrase(p.voz) : null, dur: paso.dur, capitulo: c.titulo, rol: p.rol || c.rol || guion.rol || 'todos', nota: p.nota }
         try { if (p.hacer) await p.hacer(page, h) } catch (e) {
           console.log(`   FALLA en «${c.titulo}» paso ${i + 1}: ${e.message.split('\n')[0]}`); await page.screenshot({ path: path.join(dir, `falla-${n}-${i + 1}.png`) }).catch(() => {}); reg.falla = true
           if (process.env.PARAR) { console.log(await page.locator('body').innerText().catch(() => '')); process.exit(1) }

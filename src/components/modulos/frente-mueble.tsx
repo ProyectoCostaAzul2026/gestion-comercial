@@ -1,62 +1,42 @@
 'use client'
 
-// El mueble visto de frente, como se ve al pararse delante: sus niveles y casillas a escala, con la casilla que se busca
-// resaltada. Sirve de mapa cercano: el 3D lleva hasta el mueble y esto dice en qué hueco mirar.
+// El mueble de una ubicación en 3D, parecido al real, con la casilla que se busca señalada. Sirve de mapa cercano: el mapa
+// lleva hasta el mueble y esto dice en qué hueco mirar. Se gira arrastrando con el dedo y, con `onElegir`, se toca una
+// casilla para elegirla. three.js se baja solo al mostrarlo; sin WebGL queda el dibujo plano.
 
+import { useCallback, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { anchoFrente, muebleDe, type Ubicacion } from '@/lib/mapa'
+import { FrentePlano } from './frente-plano'
 
-const FONDO: Partial<Record<NonNullable<Ubicacion['forma']>, string>> = { gavetas: '#c9382e', cajones: '#6b7a8a', ganchos: 'none', vidrio: '#bfe3ee' }
+const Mueble3D = dynamic(() => import('./mueble-3d'), { ssr: false, loading: () => <div className="size-full animate-pulse rounded-xl bg-superficie-2" /> })
 
 export function FrenteMueble({ mueble, hijos, resaltadas, cuantos, onElegir, className }: {
   mueble: Ubicacion
   hijos: Map<string | null, Ubicacion[]>
   resaltadas: string[]
-  /** Productos en cada nivel o casilla: los huecos vacíos se ven más claros */
+  /** Productos en cada nivel o casilla: los huecos sin productos se dibujan vacíos */
   cuantos?: (id: string) => number
   onElegir?: (u: Ubicacion) => void
   className?: string
 }) {
-  const niveles = (hijos.get(mueble.id) ?? []).filter(n => n.tipo === 'nivel')
-  if (niveles.length === 0) return null
-  const W = Math.max(anchoFrente(mueble), 0.2)
-  const H = Math.max(Number(mueble.alto ?? 1), ...niveles.map(n => Number(n.z) + Number(n.alto ?? 0.3)))
-  const desde = Math.min(...niveles.map(n => Number(n.z)))
-  const base = desde > 1.2 ? desde - 0.15 : 0 // un mueble colgado se dibuja sin el vacío de abajo
-  // Escala por ejes: un mueble muy alto y angosto, o muy largo y bajo, igual se deja leer
-  const ancho = 320, margen = 26, alto = Math.min(340, Math.max(110, ((H - base) / W) * ancho, niveles.length * 22))
-  const ex = (ancho - margen - 4) / W, ey = (alto - 4) / (H - base)
-  const marca = new Set(resaltadas)
+  const [plano, setPlano] = useState(false)
+  const usarPlano = useCallback(() => setPlano(true), [])
+  if (plano) return <FrentePlano mueble={mueble} hijos={hijos} resaltadas={resaltadas} cuantos={cuantos} onElegir={onElegir} className={className} />
 
+  // El alto se sabe antes de cargar el 3D, para que la página no salte
+  const niveles = (hijos.get(mueble.id) ?? []).filter(n => n.tipo === 'nivel')
+  const W = Math.max(anchoFrente(mueble), 0.2), D = Number(mueble.ancho) + Number(mueble.fondo) - anchoFrente(mueble)
+  const H = Math.max(Number(mueble.alto ?? 1), ...niveles.map(n => Number(n.z) + Number(n.alto ?? 0.3)))
+  const desde = niveles.length ? Math.min(...niveles.map(n => Number(n.z))) : 0
+  const proporcion = Math.min(1.25, Math.max(0.62, (H - (desde > 0.3 ? desde : 0) + 0.25) / (W + D * 0.4 + 0.3)))
   return (
-    <svg viewBox={`0 0 ${ancho} ${alto}`} className={`w-full text-tinta ${className ?? ''}`} role="group" aria-label={`${mueble.nombre}, visto de frente`}>
-      <rect x={margen} y={2} width={W * ex} height={alto - 4} rx={3} fill={mueble.color ?? '#8aa4bd'} fillOpacity={0.14} stroke="currentColor" strokeOpacity={0.45} />
-      {niveles.map(n => {
-        const h = Math.max(Number(n.alto ?? 0.3) * ey, 9), y = alto - 2 - (Number(n.z) - base) * ey - h
-        const casillas = (hijos.get(n.id) ?? []).filter(c => c.tipo === 'casilla')
-        const partes: (Ubicacion | null)[] = casillas.length ? casillas : [null]
-        const w = (W * ex) / partes.length
-        const nivelMarcado = marca.has(n.id)
-        return (
-          <g key={n.id}>
-            <text x={margen - 4} y={y + h / 2 + 3.5} textAnchor="end" fontSize={10} fontWeight={nivelMarcado || casillas.some(c => marca.has(c.id)) ? 800 : 500} fill="currentColor">N{n.orden}</text>
-            {partes.map((c, i) => {
-              const u = c ?? n, marcada = nivelMarcado || marca.has(u.id), vacio = cuantos ? cuantos(u.id) === 0 : false
-              const relleno = marcada ? '#ffd21f' : FONDO[n.forma ?? 'entrepano'] ?? mueble.color ?? '#8aa4bd'
-              return (
-                <g key={u.id} onClick={onElegir ? () => onElegir(u) : undefined} className={onElegir ? 'cursor-pointer' : undefined}
-                  role={onElegir ? 'button' : undefined} aria-label={onElegir ? `${n.nombre}${c ? `, ${c.nombre.toLowerCase()}` : ''}` : undefined}>
-                  <rect x={margen + i * w + 0.8} y={y + 0.8} width={Math.max(w - 1.6, 1)} height={h - 1.6} rx={1.5} fill={relleno} fillOpacity={marcada ? 1 : vacio ? 0.12 : 0.42}
-                    stroke={marcada ? '#b27a00' : 'currentColor'} strokeOpacity={marcada ? 1 : 0.3} strokeWidth={marcada ? 2 : 0.7} />
-                  {c && w > 13 && h > 10 && (
-                    <text x={margen + (i + 0.5) * w} y={y + h / 2 + 3} textAnchor="middle" fontSize={8.5} fontWeight={marcada ? 800 : 500} fill={marcada ? '#12263a' : 'currentColor'} pointerEvents="none">{c.orden}</text>
-                  )}
-                </g>
-              )
-            })}
-          </g>
-        )
-      })}
-    </svg>
+    <figure className={`w-full space-y-1 ${className ?? ''}`}>
+      <div className="w-full" style={{ aspectRatio: 1 / proporcion }}>
+        <Mueble3D mueble={mueble} hijos={hijos} resaltadas={resaltadas} cuantos={cuantos} onElegir={onElegir} alFallar={usarPlano} />
+      </div>
+      <figcaption className="text-center text-xs text-suave">{onElegir ? 'Arrastra para girarlo. Toca una casilla para elegirla.' : 'Arrastra para girarlo.'}</figcaption>
+    </figure>
   )
 }
 

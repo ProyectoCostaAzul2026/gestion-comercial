@@ -6,7 +6,8 @@
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { Dialogo } from '@/components/ui/dialogo'
-import { buscarUbicaciones, hijosPorPadre, indexar, rutaUbicacion, type Ubicacion } from '@/lib/mapa'
+import { FrenteMueble } from './frente-mueble'
+import { buscarUbicaciones, hijosPorPadre, indexar, muebleDe, rutaUbicacion, type Ubicacion } from '@/lib/mapa'
 
 export function ElegirUbicacion({ abierto, alCambiar, titulo, descripcion, ubicaciones, plantas, elegidas = [], onElegir, children }: {
   abierto: boolean
@@ -28,6 +29,7 @@ export function ElegirUbicacion({ abierto, alCambiar, titulo, descripcion, ubica
   const buscando = !!texto.trim()
   const lista = buscando ? buscarUbicaciones(texto, ubicaciones, porId).slice(0, 40) : (hijos.get(actual) ?? [])
   const nodo = actual ? porId.get(actual) : null
+  const mueble = nodo ? muebleDe(nodo, porId) : null
   const elegir = (u: Ubicacion) => {
     onElegir(u)
     alCambiar(false)
@@ -50,11 +52,13 @@ export function ElegirUbicacion({ abierto, alCambiar, titulo, descripcion, ubica
               <ChevronLeft className="size-4" aria-hidden />{nodo.padre_id ? porId.get(nodo.padre_id)?.nombre : 'Todas las zonas'}
             </button>
             <button type="button" onClick={() => elegir(nodo)} className="flex min-h-11 w-full items-center justify-center rounded-xl bg-accion px-3 py-2 text-[15px] font-semibold text-sobre-accion">
-              Elegir {nodo.nombre}
+              Elegir {nodo.tipo === 'casilla' ? `${porId.get(nodo.padre_id!)?.nombre}, ${nodo.nombre.toLowerCase()}` : nodo.nombre}
             </button>
+            {/* El mueble en 3D: tocar una casilla la señala y el botón de arriba la elige */}
+            {mueble && <FrenteMueble key={mueble.id} mueble={mueble} hijos={hijos} resaltadas={nodo.id === mueble.id ? elegidas : [nodo.id]} onElegir={u => setActual(u.id)} className="mx-auto max-w-xs" />}
           </>
         )}
-        <ul className="max-h-[46vh] divide-y divide-linea overflow-y-auto rounded-xl border border-linea">
+        {(buscando || !nodo || lista.length > 0) && <ul className="max-h-[46vh] divide-y divide-linea overflow-y-auto rounded-xl border border-linea">
           {lista.map(u => {
             const entra = !buscando && (hijos.get(u.id) ?? []).length > 0
             return (
@@ -71,7 +75,7 @@ export function ElegirUbicacion({ abierto, alCambiar, titulo, descripcion, ubica
             )
           })}
           {lista.length === 0 && <li className="p-4 text-center text-sm text-suave">Sin resultados.</li>}
-        </ul>
+        </ul>}
       </div>
     </Dialogo>
   )

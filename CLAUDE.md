@@ -200,6 +200,10 @@ nómina).
   app): graba la app con datos ficticios (`demo/`, servidor que imita a Supabase en el 54321) y arma el video con
   `src/linea.json` (pulsos a 120 por minuto), la música de `musica/generar.py` y los efectos de `musica/efectos.py` (las
   teclas y toques caen donde los anota `demo/grabar.js` en `src/eventos.json`). Pasos en su `README.md`.
+- **Videos tutoriales** (`videos/tutoriales`, 2026-12-23): 28 videos verticales narrados (1 a 14 para todo el equipo, 15 a 28
+  solo administradores), grabados sobre la app con una base local de datos inventados. Un guion por video en `guiones/`; si
+  cambia una pantalla, se ajusta su guion y se graba solo ese. Los videos y el mapa real no van en el repositorio. Pasos en su
+  `README.md`.
 - `src/app/manifest.ts` e íconos `public/icono-*.png`: la app se puede instalar en la pantalla de inicio del celular con
   el nombre **Costa Azul Gestión** (fondo amarillo); la tienda web instalable se llama Costa Azul (fondo azul).
 - **Actualizar la app** (`src/components/layout/actualizar-app.tsx`, `src/lib/version-app.ts`, `/api/version`): cada
@@ -273,7 +277,7 @@ nómina).
   navegador por `mapa-visor.tsx`, `mapa-local.tsx`, `mapa-dialogo.tsx`; migración `mapa_local`, nota 45 de `DATABASE.md`):
   modelo 3D y por plantas de la ferretería (Piso 1 con almacén y bodega, Piso 2 bodega; 10,5 m de frente por 12 de fondo) con
   las ubicaciones zona › mueble › nivel › casilla. Los muebles se dibujan en `src/lib/muebles-3d.ts` según `cuerpo`, `forma`
-  y `color`; de frente, `frente-mueble.tsx` (SVG). «¿Dónde está?» (`donde-esta.tsx`) en el detalle del producto, en el mapa
+  y `color` (ver «Estantes en 3D»). «¿Dónde está?» (`donde-esta.tsx`) en el detalle del producto, en el mapa
   (`?producto=`) y en cada línea de la venta (ventana, sin salir) resalta la casilla y marca el recorrido
   (`recorrido-mapa.tsx`, A* en rejilla de 25 cm, usa las escaleras). El recorrido sale de la ubicación marcada `es_partida`
   (centro del almacén) y con «Cambiar» (`?desde=`) de cualquier otra. Desde el mapa se confirman, mueven, quitan y agregan
@@ -288,6 +292,13 @@ nómina).
   material, los guarda armados por mapa (`WeakMap`), detecta el toque con cajas y dibuja solo cuando algo cambia (`pedir()`):
   todo cambio en la escena debe terminar en `s.pedir()`. Tocar un mueble lo abre de frente (`mueble-abierto.tsx`) con sus
   cubículos para asignar o quitar productos; el camino sale solo al buscar un producto o con «Cómo llegar» (`?ruta=1`).
+- **Estantes en 3D** (2026-12-24): en todo lugar que muestre una ubicación va el mueble en 3D parecido al real, con
+  `FrenteMueble` (`frente-mueble.tsx`: detalle, Editar producto, elegir ubicación, «Ver ubicación» de la venta y los conteos,
+  mapa). `muebles-3d.ts` arma el mueble (`malla-3d.ts` son las piezas) y `mercancia-3d.ts` lo que guarda, por el nombre del
+  mueble («Pinturas» lleva tarros). Los colores de gavetas, entrepaños y niveles salen de la **descripción** del mueble:
+  «gavetas azules (N3 a N5)», «entrepaños rojos», «repisa blanca encima (N5 a N7)»; para corregir uno se edita la descripción
+  en el mapa. La opción `fino` agrega el detalle de cerca; el mapa completo va sin él. `estudio-3d.ts` usa un solo WebGL para
+  todos los muebles de la página y copia el dibujo a un lienzo normal; sin WebGL queda el dibujo plano (`frente-plano.tsx`).
 - **Borrar una recepción** (`borrar-recepcion.tsx`, RPC `eliminar_recepcion`, administrador): terminada, se borra solo la
   recepción (stock, precios, costos y factura quedan; los adjuntos pasan a la factura); abierta, se confirma y se deshace todo
   (stock marcado, precios y costos guardados en `recepcion_items.antes`, factura sin pagos).
@@ -315,6 +326,10 @@ nómina).
   `saldosMedios` de `src/lib/caja-servidor.ts`). Contabilidad registra el gasto en la misma vista (`?desde=contabilidad`).
   Pagar nómina se hace en Empleados › Nómina. `registrar_venta` exige que los pagos sumen el total (migración
   `validar_pagos_venta`, 2026-11-19).
+- **Traslados en Caja**: un traslado deja dos movimientos `transferencia_caja_mayor`; el que tiene `referencia_tipo`
+  `transferencia_salida` resta y el otro suma. Los totales de entradas y salidas no los cuentan.
+- **Listas de ids largas** (recepciones de cientos de renglones): `traerPorIds()` de `src/lib/supabase/traer-todo.ts` consulta
+  por tandas; un `.in()` con todos los ids se pasa del largo de la dirección.
 - **Cierre de caja** (`cerrar_caja_arqueo`, `arqueo-panel.tsx`): lo que debe haber sobre la base es el saldo del medio
   `efectivo` en `saldos_medios_pago` desde el último cierre (lo mueven todas las RPC de dinero y el cierre lo deja en 0).
   Entradas y salidas del día salen de `movimientos_caja`; lo que no cuadra con ellas es efectivo de días sin cerrar.

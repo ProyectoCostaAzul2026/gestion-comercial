@@ -1526,7 +1526,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                                 </span>
                               </button>
                             )}
-                            <UbicacionDesplegable ubicacion={p.ubicacion} className={`pr-3 ${p.vender_por_fraccion ? '-mt-1 pl-3' : '-mt-1.5 pl-[72px]'}`}
+                            <UbicacionDesplegable productoId={p.id} ubicacion={p.ubicacion} className={`pr-3 ${p.vender_por_fraccion ? '-mt-1 pl-3' : '-mt-1.5 pl-[72px]'}`}
                               onMapa={() => setDondeEsta({ id: p.id, nombre: p.nombre })} />
                           </li>
                         )
@@ -1626,7 +1626,7 @@ export function NuevaVentaForm({ clienteGeneral, catalogo, maxDescuentoPct = 0.1
                                 {item.es_fraccionado ? `Por ${item.medida_venta}` : `${item.stock_almacen} en almacén`}
                               </p>
                               {!item.kit && (
-                                <UbicacionDesplegable ubicacion={item.ubicacion} onMapa={() => setDondeEsta({ id: item.producto_id, nombre: item.nombre })} />
+                                <UbicacionDesplegable productoId={item.producto_id} ubicacion={item.ubicacion} onMapa={() => setDondeEsta({ id: item.producto_id, nombre: item.nombre })} />
                               )}
                             </div>
                             <p className="cifra shrink-0 text-[21px] font-bold text-tinta">{pesos(subtotal)}</p>

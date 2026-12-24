@@ -33,6 +33,11 @@ node herramientas/componer.js "$TRABAJO/02-registrar-una-venta" salida.mp4
 El ensayo corre solo las acciones, sin voz ni grabación, y deja una foto por paso. La base se restaura antes de cada
 grabación, porque los videos registran ventas de verdad.
 
+## Índice
+
+`python3 herramientas/indice.py indice.html carpeta-de-videos` arma la lista de qué video ver para cada tarea, con el minuto de
+cada parte (los toma de los MP4). Se imprime a PDF desde el navegador.
+
 ## Mapa del local
 
 Con un tercer argumento, `sembrar.py` carga el mapa del negocio (`mapa-real.sql` y `mapa-lugares.json`) para que en los videos

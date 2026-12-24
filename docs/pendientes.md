@@ -140,6 +140,10 @@ sube al repositorio.
    precios), familias y tarjetas, listas de trabajo y lo del administrador. Lo acompaña una guía escrita con las reglas y
    el plan de trabajo (con las cifras del catálogo; no se sube al repositorio). Cómo rehacerlo en el README del video.
 
+4. **Videos tutoriales de todo el sistema** (23-dic, `videos/tutoriales`): 28 videos verticales narrados, 1 a 14 para todo el
+   equipo y 15 a 28 solo para administradores, más un índice en PDF de qué video ver para cada tarea. Los archivos se
+   entregan aparte, no van en el repositorio.
+
 Para el video de la ferretería se necesita del dueño: el logo en buena calidad, fotos o videos del local y del equipo, la música (con
 licencia libre) y si el video lleva voz (grabada por alguien del negocio o generada). La licencia de Remotion es gratuita
 para personas y empresas de hasta 3 empleados; si el negocio tiene más, confirmar si aplica la licencia de empresa.

@@ -7,7 +7,7 @@ import { FrenteMueble, mueblesDe } from './frente-mueble'
 import { NOMBRE_AREA, alturaEnPalabras, cajaUbicacion, hijosPorPadre, indexar, rutaUbicacion, type Ubicacion } from '@/lib/mapa'
 import type { UbicacionesProducto } from '@/lib/mapa-servidor'
 
-/** Bloque «¿Dónde está?» del detalle del producto: sus ubicaciones, el mueble visto de frente y el botón al mapa */
+/** Bloque «¿Dónde está?» del detalle del producto: sus ubicaciones, el mueble en 3D y el botón al mapa */
 export function DondeEsta({ productoId, datos }: { productoId: string; datos: UbicacionesProducto }) {
   const porId = useMemo(() => indexar(datos.ubicaciones), [datos.ubicaciones])
   const hijos = useMemo(() => hijosPorPadre(datos.ubicaciones), [datos.ubicaciones])

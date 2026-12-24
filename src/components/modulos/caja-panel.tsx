@@ -42,7 +42,7 @@ interface CajaPanelProps {
 const TIPO_MOV_LABEL: Record<string, string> = {
   ingreso: 'Ingreso', egreso: 'Egreso', gasto: 'Gasto',
   retiro: 'Retiro', pago_proveedor: 'Pago proveedor',
-  nomina: 'Nómina', transferencia_caja_mayor: 'Transfer. Caja Mayor',
+  nomina: 'Nómina', transferencia_caja_mayor: 'Traslado',
 }
 
 const ORIGEN_LABEL: Record<string, string> = {
@@ -276,7 +276,9 @@ export function CajaPanel({
             </div>
             <ul className="max-h-[32rem] overflow-y-auto rounded-2xl bg-superficie">
               {movimientosFiltrados.map(m => {
+                // Un traslado deja dos movimientos: el que sale de un medio y el que llega al otro
                 const esIngreso = m.tipo_movimiento === 'ingreso'
+                  || (m.tipo_movimiento === 'transferencia_caja_mayor' && m.referencia_tipo !== 'transferencia_salida')
                 const Flecha = esIngreso ? ArrowDownLeft : ArrowUpRight
                 const href = enlaceMovimiento(m)
                 return (

@@ -33,3 +33,20 @@ export async function traerParaTotal<T>(consulta: Parameters<typeof traerTodo<T>
   if (error) throw new Error('No fue posible consultar todas las filas para calcular el total.', { cause: error })
   return { data }
 }
+
+/** Los ids de un filtro `.in()` viajan en la dirección: con cientos de ellos la petición se rechaza por larga */
+const IDS_POR_PETICION = 150
+
+/** Repite una consulta con `.in('columna', ids)` por tandas de ids y junta las filas */
+export async function traerPorIds<T>(
+  ids: string[],
+  consulta: (tanda: string[]) => PromiseLike<{ data: T[] | null; error: PostgrestError | null }>
+): Promise<{ data: T[]; error: PostgrestError | null }> {
+  const tandas: string[][] = []
+  for (let i = 0; i < ids.length; i += IDS_POR_PETICION) tandas.push(ids.slice(i, i + IDS_POR_PETICION))
+  const respuestas = await Promise.all(tandas.map(t => consulta(t)))
+  return {
+    data: respuestas.flatMap(r => r.data ?? []),
+    error: respuestas.find(r => r.error)?.error ?? null,
+  }
+}

@@ -78,7 +78,7 @@ export default function Estante3D({ mueble, niveles, frente, lado, alFallar }: {
         return { ...n, z: alto - (fila.offsetTop + fila.offsetHeight - 5) / escala, alto: fila.offsetHeight / escala, columnas: n.columnas || fila.childElementCount }
       }).reverse()
       limpiar()
-      const piezas = armarMueble({ ...mueble, x: 0, y: 0, frente: 'fachada', ancho, alto, fondo: profundidad }, filas)
+      const piezas = armarMueble({ ...mueble, x: 0, y: 0, frente: 'fachada', ancho, alto, fondo: profundidad }, filas, { mercancia: false, fino: true })
       for (const geometria of [piezas.opaco, piezas.vidrio]) {
         if (!geometria) continue
         geometria.translate(-ancho / 2, -alto / 2, 0).scale(plano.clientWidth / ancho, escala, fondo / profundidad)

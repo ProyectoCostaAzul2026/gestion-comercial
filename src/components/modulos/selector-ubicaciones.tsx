@@ -6,7 +6,8 @@
 import { useMemo, useState } from 'react'
 import { MapPin, Plus, X } from 'lucide-react'
 import { ElegirUbicacion } from './elegir-ubicacion'
-import { NOMBRE_AREA, indexar, rutaUbicacion, type Ubicacion } from '@/lib/mapa'
+import { FrenteMueble, mueblesDe } from './frente-mueble'
+import { NOMBRE_AREA, hijosPorPadre, indexar, rutaUbicacion, type Ubicacion } from '@/lib/mapa'
 
 export interface DatosSelectorUbicaciones {
   ubicaciones: Ubicacion[]
@@ -21,6 +22,8 @@ export function SelectorUbicaciones({ datos, elegidas, onCambio }: {
   onCambio: (ids: string[]) => void
 }) {
   const porId = useMemo(() => indexar(datos.ubicaciones), [datos.ubicaciones])
+  const hijos = useMemo(() => hijosPorPadre(datos.ubicaciones), [datos.ubicaciones])
+  const muebles = mueblesDe(elegidas, porId).slice(0, 2)
   const porConfirmar = useMemo(() => new Set(datos.asignadas.filter(a => a.estado === 'por_confirmar').map(a => a.ubicacion_id)), [datos.asignadas])
   const [abierto, setAbierto] = useState(false)
   const plantaNombre = (id: string) => datos.plantas.find(p => p.id === id)?.nombre ?? id
@@ -54,6 +57,11 @@ export function SelectorUbicaciones({ datos, elegidas, onCambio }: {
             )
           })}
         </ul>
+      )}
+      {muebles.length > 0 && (
+        <div className={muebles.length > 1 ? 'grid gap-3 sm:grid-cols-2' : ''}>
+          {muebles.map(m => <FrenteMueble key={m.id} mueble={m} hijos={hijos} resaltadas={elegidas} className="mx-auto max-w-xs" />)}
+        </div>
       )}
       <button type="button" onClick={() => setAbierto(true)}
         className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-linea text-[15px] font-semibold text-enlace">
