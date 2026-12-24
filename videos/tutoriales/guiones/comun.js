@@ -60,3 +60,14 @@ Object.assign(module.exports, { codigo6 })
 /** Muestra la dirección pública en vez de la del equipo donde se graba */
 const publica = p => p.evaluate(() => { const w = document.createTreeWalker(document.body, 4); while (w.nextNode()) if (w.currentNode.data.includes('http://localhost:3000')) w.currentNode.data = w.currentNode.data.replace('http://localhost:3000', 'https://gestion-comercial-alpha.vercel.app') })
 Object.assign(module.exports, { publica })
+/** Estante en 3D que se ve en la pantalla (o dentro de donde se pida) */
+const estante = (donde, n = 0) => donde.locator('canvas[data-mueble]:visible').nth(n)
+/** Gira un estante con el dedo y lo devuelve */
+async function girarEstante(p, h, lienzo, dx = 130) {
+  const c = await lienzo.boundingBox(), x0 = c.x + c.width / 2 - dx / 2, y = c.y + c.height * .55, n = 26
+  const dedo = (x, op) => p.evaluate(([x, y, op]) => { const d = document.getElementById('t-dedo'); d.style.transition = 'opacity .2s'; d.style.opacity = op; d.style.transform = `translate(${x}px,${y}px)` }, [x, y, op])
+  await dedo(x0, 1); await p.mouse.move(x0, y); await p.mouse.down()
+  for (const ida of [true, false]) for (let i = 1; i <= n; i++) { const f = i / n, s = f < .5 ? 2 * f * f : 1 - (2 - 2 * f) ** 2 / 2, x = x0 + dx * (ida ? s : 1 - s); await p.mouse.move(x, y); await dedo(x, 1); await p.waitForTimeout(24) }
+  await p.mouse.up(); await dedo(x0, 0); await p.evaluate(() => { document.getElementById('t-dedo').style.transition = '' })
+}
+Object.assign(module.exports, { estante, girarEstante })

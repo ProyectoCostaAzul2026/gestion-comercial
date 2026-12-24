@@ -1,4 +1,4 @@
-const { buscar, resultado, cobrar, boton } = require('./comun')
+const { buscar, resultado, cobrar, boton, estante } = require('./comun')
 
 module.exports = {
   id: '02-registrar-una-venta', numero: 2, titulo: 'Registrar una venta', serie: 'Para todo el equipo', rol: 'todos', usuario: 'jhon', inicio: '/dashboard',
@@ -17,8 +17,8 @@ module.exports = {
       { voz: 'Escribe el nombre y la medida, o el código. No hace falta escribirlo completo.', hacer: async (p, h) => { await h.en(.1); await h.escribir(buscar(p), 'bombillo 9', { fijo: true, ritmo: 130 }) } },
       { voz: 'Sale primero la medida que pediste. Cada resultado trae la foto, el precio, y cuántos hay en almacén.', hacer: async (p, h) => {
         const r = resultado(p, 'BOM-0002'); await h.senalar(r.getByText('9 W', { exact: true }), 1.5, { fijo: true }); await h.palabra('la foto'); await h.senalar(r, 2.6, { fijo: true, margen: 0 }) } },
-      { voz: 'Si no sabes dónde está, toca: Ver ubicación. Te dice el estante, el nivel y la casilla. Vuelve a tocarlo, y se cierra.', hacer: async (p, h) => {
-        const u = p.getByText('Ver ubicación').first(); await h.palabra('toca', .1); await h.tocar(u, { fijo: true }); await h.senalar(p.locator('details[open] ul').first(), 2.2, { fijo: true, margen: 2 }); await h.palabra('Vuelve a', 0); await h.tocar(u, { fijo: true }) } },
+      { voz: 'Si no sabes dónde está, toca: Ver ubicación. Te muestra el estante, con el nivel y la casilla marcados. Vuelve a tocarlo, y se cierra.', hacer: async (p, h) => {
+        const u = p.getByText('Ver ubicación').first(); await h.palabra('toca', .1); await h.tocar(u, { fijo: true }); await estante(p).waitFor(); await h.palabra('el estante', .1); await h.acercar(estante(p), 175, 130); await h.palabra('Vuelve a', .5); await h.acercar(u, 200, 170); await h.tocar(u, { fijo: true }); await h.bajar(-400, .4) } },
       { voz: 'Lo toco, y queda en la venta. Fíjate siempre en la medida, porque cada una es un producto distinto.', hacer: async (p, h) => { await h.tocar(resultado(p, 'BOM-0002'), { fijo: true, fy: .3 }) } },
     ] },
     { titulo: 'Cantidades y precio por cantidad', pasos: [
@@ -29,10 +29,10 @@ module.exports = {
         const c = p.getByLabel(/^Cantidad de/).first(); await h.palabra('seis', .5); await h.tocar(c, { fijo: true, despues: .2 }); await c.fill(''); await p.keyboard.type('6'); await p.keyboard.press('Tab'); await h.palabra('baja el precio', 0); await h.senalar(p.getByText(/\$5\.000 c\/u/).first(), 1.8, { fijo: true }) } },
       { voz: 'Si te equivocas de producto, lo quitas con la caneca.', hacer: async (p, h) => { await h.palabra('la caneca', .5); await h.senalar(p.locator('button[aria-label^="Quitar"]').filter({ has: p.locator('svg.lucide-trash-2, svg.lucide-trash') }).first(), 1.3, { fijo: true }) } },
       { voz: 'También puedes verlo en el mapa del local: abre Ver ubicación, y toca Ver en el mapa. Te muestra el estante, y el camino para llegar.', hacer: async (p, h) => {
-        await h.palabra('abre Ver', .3); await h.tocar(p.getByText('Ver ubicación').first(), { fijo: true }); await h.palabra('Ver en el', .1); await h.tocar(boton(p, 'Ver en el mapa'), { fijo: true }); await h.en(1); await h.esperar(1.2) }, pausa: .3 },
-      { voz: 'Más abajo está el código del lugar, y la casilla exacta, marcada en amarillo.', hacer: async (p, h) => { await h.bajar(445, 2.4) }, pausa: 1 },
+        await h.palabra('abre Ver', .3); await h.tocar(p.getByText('Ver ubicación').first(), { fijo: true }); await estante(p).waitFor(); await h.palabra('Ver en el', .8); await h.tocar(boton(p, 'Ver en el mapa')); await h.en(1); await h.esperar(1.2) }, pausa: .3 },
+      { voz: 'Más abajo está el código del lugar, y el estante, con la casilla exacta marcada.', hacer: async (p, h) => { await h.bajar(445, 1.8); await h.palabra('el estante', .1); await h.acercar(estante(p.getByRole('dialog')), 120, 60) }, pausa: 1 },
       { voz: 'Cierras el mapa, y sigues en la misma venta.', hacer: async (p, h) => {
-        await h.tocar(p.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).first()) } },
+        await h.tocar(p.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).first()); await h.bajar(-900, .8); await h.tocar(p.getByText('Ver ubicación').first(), { fijo: true }) } },
     ] },
     { titulo: 'Si no hay en almacén', pasos: [
       { voz: 'Solo se vende lo que está en almacén. Este pegante dice, en rojo: solo en bodega.', hacer: async (p, h) => {
