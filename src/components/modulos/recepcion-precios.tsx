@@ -30,8 +30,8 @@ const productos = (n: number) => `${n} producto${n === 1 ? '' : 's'}`
 /**
  * Pestaña "Precios" (solo administrador): con un margen, sugiere el precio de cada producto con el costo nuevo y
  * propone el mayor entre el actual y el sugerido (en un producto nuevo, el sugerido). Al guardar quedan el costo y la
- * referencia del proveedor y el precio de venta (aprobar_precios_recepcion): cada producto con su botón, o todos los que
- * faltan, por tandas. Lo escrito y no guardado queda como borrador en este equipo (localStorage, por recepción y persona):
+ * referencia del proveedor y el precio de venta (aprobar_precios_recepcion): cada producto con su botón, o todos los que se
+ * escribieron, por tandas. Un precio sugerido que nadie tocó solo se guarda con el botón de su producto. Lo escrito y no guardado queda como borrador en este equipo (localStorage, por recepción y persona):
  * cambiar de pestaña, recargar o actualizar la app no lo pierde.
  */
 export function RecepcionPrecios({ recepcion, renglones, margenDefault, usuarioId }: {
@@ -108,6 +108,8 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault, usuarioI
   }
   const precios: Record<string, string> = Object.fromEntries(conProducto.map(r => [r.id, editados[r.id] ?? propuesta(r)]))
   const porGuardar = conProducto.filter(r => aprobadoDe(r) == null || Number(aprobadoDe(r)) !== Number(precios[r.id]))
+  // El botón del final guarda solo lo que se escribió: los sugeridos sin revisar se quedan pendientes
+  const escritos = porGuardar.filter(r => editados[r.id] != null)
   const guardando = progreso !== null
 
   // Al cambiar el precio, el margen vuelve a mostrar el que deja ese precio
@@ -183,19 +185,19 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault, usuarioI
     refrescarLuego()
   }, [enviar, marcarGuardados, refrescarLuego])
 
-  const guardarTodos = async () => {
-    const lista = porGuardar.map(r => ({ renglon_id: r.id, precio_venta: Number(precios[r.id] ?? '') })).filter(p => p.precio_venta > 0)
-    const sinPrecio = porGuardar.length - lista.length
+  const guardarEscritos = async () => {
+    const lista = escritos.map(r => ({ renglon_id: r.id, precio_venta: Number(precios[r.id] ?? '') })).filter(p => p.precio_venta > 0)
+    const sinPrecio = escritos.length - lista.length
     if (lista.length === 0) {
-      const r = porGuardar[0]
-      toast.error(r ? `Escribe el precio de "${nombreConMedida(r.producto!)}"` : 'Todos los precios ya están guardados')
+      const r = escritos[0]
+      if (r) toast.error(`Escribe el precio de "${nombreConMedida(r.producto!)}"`)
       return
     }
     const ok = await confirmar({
-      titulo: `¿Aprobar los precios de ${productos(lista.length)}?`,
-      mensaje: 'El precio de venta de cada producto cambia ya mismo en Ventas y en el inventario.'
+      titulo: `¿Guardar los precios que escribiste en ${productos(lista.length)}?`,
+      mensaje: 'El precio de venta de esos productos cambia ya mismo en Ventas y en el inventario. Los sugeridos que no has tocado no se guardan.'
         + (sinPrecio > 0 ? ` ${sinPrecio === 1 ? 'Un producto no tiene precio y queda' : `${sinPrecio} productos no tienen precio y quedan`} por fuera.` : ''),
-      textoConfirmar: 'Aprobar precios',
+      textoConfirmar: 'Guardar precios',
     })
     if (!ok) return
     setProgreso({ van: 0, total: lista.length })
@@ -219,7 +221,7 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault, usuarioI
         duration: Infinity,
       })
     } else {
-      toast.success(`Precios aprobados: ${productos(res.guardados.length)}`, { id: AVISO, description: 'Ya se puede contar la mercancía.' })
+      toast.success(`Precios guardados: ${productos(res.guardados.length)}`, { id: AVISO, description: 'Esa mercancía ya se puede contar.' })
     }
   }
 
@@ -243,7 +245,7 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault, usuarioI
         <details className="border-t border-linea text-sm text-suave">
           <summary className="min-h-11 cursor-pointer pt-3 font-semibold text-enlace">Cómo se proponen y aprueban los precios</summary>
           <p>Se propone el mayor entre el precio actual y el sugerido. Para productos nuevos se usa el sugerido. Puedes ajustar cada margen o precio.</p>
-          <p className="mt-2">Toca «Guardar» en cada producto, o el botón del final para guardar todos los que faltan. Quedan el costo, la referencia de {recepcion.proveedor_nombre} y el precio de venta. Los productos nuevos quedan activos.</p>
+          <p className="mt-2">Toca «Guardar» en cada producto que revises. El botón del final guarda juntos solo los precios que escribiste; los sugeridos que no has tocado quedan pendientes. Quedan el costo, la referencia de {recepcion.proveedor_nombre} y el precio de venta. Los productos nuevos quedan activos.</p>
           <p className="mt-2">Lo que escribes y no has guardado queda como borrador en este equipo, aunque cambies de pestaña o cierres la app.</p>
           <p className="mt-2">Para contar un renglón hace falta guardar su precio. Vuelve a guardarlo si cambia el costo.</p>
         </details>
@@ -268,14 +270,17 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault, usuarioI
           <p className="text-sm text-suave" aria-live="polite">
             {progreso ? `Guardando: ${progreso.van} de ${progreso.total}. No cierres la app.`
               : porGuardar.length === 0 ? 'Todos los precios están guardados.'
-              : `${conProducto.length - porGuardar.length} de ${conProducto.length} guardados. ${sinBorrador
-                ? 'Este navegador no deja guardar el borrador: guarda antes de salir.'
-                : 'Lo que falta queda como borrador en este equipo.'}`}
+              : `${conProducto.length - porGuardar.length} de ${conProducto.length} guardados. ${escritos.length === 0
+                ? 'Toca «Guardar» en cada producto que revises.'
+                : sinBorrador ? 'Este navegador no deja guardar el borrador: guarda antes de salir.'
+                : 'Lo que escribiste queda como borrador en este equipo.'}`}
           </p>
-          <Button type="button" onClick={guardarTodos} disabled={guardando || ocupados.size > 0 || porGuardar.length === 0}
+          <Button type="button" onClick={guardarEscritos} disabled={guardando || ocupados.size > 0 || escritos.length === 0}
             className="h-12 w-full bg-brand-yellow text-base font-bold text-steel-900 hover:bg-brand-yellow hover:brightness-105">
             {progreso ? `Guardando ${progreso.van} de ${progreso.total}…`
-              : porGuardar.length === 0 ? 'Precios aprobados' : `Aprobar costos y precios (${porGuardar.length})`}
+              : porGuardar.length === 0 ? 'Precios guardados'
+              : escritos.length === 0 ? 'Nada escrito por guardar'
+              : `Guardar ${escritos.length === 1 ? 'el que escribí' : `los ${escritos.length} que escribí`}`}
           </Button>
         </div>
       )}

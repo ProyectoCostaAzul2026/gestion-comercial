@@ -142,7 +142,8 @@ sube al repositorio.
 
 4. **Videos tutoriales de todo el sistema** (23-dic, `videos/tutoriales`): 28 videos verticales narrados, 1 a 14 para todo el
    equipo y 15 a 28 solo para administradores, más un índice en PDF de qué video ver para cada tarea. Los archivos se
-   entregan aparte, no van en el repositorio.
+   entregan aparte, no van en el repositorio. Falta volver a grabar el 19 (Recepción, administrador): desde el 28-dic los precios
+   se guardan producto por producto; el guion ya está cambiado.
 
 Para el video de la ferretería se necesita del dueño: el logo en buena calidad, fotos o videos del local y del equipo, la música (con
 licencia libre) y si el video lleva voz (grabada por alguien del negocio o generada). La licencia de Remotion es gratuita
