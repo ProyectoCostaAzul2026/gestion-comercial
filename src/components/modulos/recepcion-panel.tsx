@@ -94,7 +94,7 @@ export function RecepcionPanel({ recepcion, renglones, productosProveedor, esAdm
       )}
       {pestana === 'conteo' && <RecepcionConteo recepcion={recepcion} renglones={renglones} esAdmin={esAdmin} />}
       {pestana === 'precios' && datosAdmin && (
-        <RecepcionPrecios recepcion={recepcion} renglones={renglones} margenDefault={datosAdmin.margenDefault} />
+        <RecepcionPrecios recepcion={recepcion} renglones={renglones} margenDefault={datosAdmin.margenDefault} usuarioId={usuarioId} />
       )}
       {pestana === 'cierre' && datosAdmin && (
         <RecepcionCierre recepcion={recepcion} renglones={renglones} totalFactura={datosAdmin.totalFactura} estadoPago={datosAdmin.estadoPago} />

@@ -1,4 +1,4 @@
-const { boton, texto } = require('./comun')
+const { boton, texto, estante, girarEstante } = require('./comun')
 const tarjeta = (p, n) => p.getByRole('button', { name: n }).first()
 const migas = p => p.getByText('Categorias', { exact: true }).or(p.getByRole('button', { name: 'Categorías' })).first()
 module.exports = {
@@ -22,7 +22,7 @@ module.exports = {
     { titulo: 'La ficha del producto', pasos: [
       { voz: 'Toca una medida, y se abre la ficha. Arriba están la foto, el código, la marca y el precio.', hacer: async (p, h) => { await h.tocar(tarjeta(p, /^9 W/)); await p.waitForURL(/inventario\/[0-9a-f-]{20}/); await h.palabra('el precio', .3); await h.senalar(p.getByText('Precio de venta').locator('xpath=../..').first(), 1.3, { margen: 0 }) } },
       { voz: 'En Existencias ves cuántos hay en almacén, que es lo que está a la mano, y cuántos en bodega. La raya marca el mínimo: por debajo de ahí, toca pedir.', hacer: async (p, h) => { await h.acercar(texto(p, 'La raya marca')); await h.palabra('en almacén', .1); await h.senalar(p.getByText('Almacén', { exact: true }).first().locator('xpath=..'), 1.4, { margen: 0 }); await h.palabra('en bodega', .1); await h.senalar(p.getByText('Bodega', { exact: true }).first().locator('xpath=..'), 1.2, { margen: 0 }); await h.palabra('La raya', .1); await h.senalar(texto(p, 'La raya marca'), 1.6) } },
-      { voz: 'Más abajo dice dónde está: el estante, el nivel y la casilla. La casilla se ve en amarillo, y puedes ver el recorrido en el mapa.', hacer: async (p, h) => { await h.acercar(texto(p, '¿Dónde está?')); await h.bajar(330, 1.6); await h.palabra('ver el recorrido', .2); await h.senalar(p.getByRole('link', { name: /recorrido en el mapa/ }), 1.8) } },
+      { voz: 'Más abajo dice dónde está: el estante, con el nivel y la casilla marcados. Con el dedo lo giras. Y también puedes ver el recorrido en el mapa.', hacer: async (p, h) => { await h.acercar(texto(p, '¿Dónde está?')); await h.palabra('el estante', .1); await h.acercar(estante(p), 110, 110); await h.palabra('Con el dedo', .1); await girarEstante(p, h, estante(p)); await h.palabra('ver el recorrido', .5); await h.senalar(p.getByRole('link', { name: /recorrido en el mapa/ }), 1.8) } },
       { voz: 'Si sigues bajando están los precios por cantidad, y los demás datos: la categoría, la ubicación completa y la descripción.', hacer: async (p, h) => { await h.bajar(620, 2.2); await h.palabra('los demás', 0); await h.bajar(420, 1.6) } },
     ] },
     { titulo: 'Pasar de bodega a almacén', pasos: [

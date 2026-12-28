@@ -2,16 +2,19 @@
 
 import Link from 'next/link'
 import { MiniaturaProducto } from '@/components/ui/producto-miniatura'
-import { useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from '@/lib/avisos'
-import { confirmar } from '@/components/ui/confirmar'
+import { confirmar, elegir } from '@/components/ui/confirmar'
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { margenEscrito, precioPropuesto, preciosDelRenglon } from '@/lib/recepcion'
+import {
+  borradorVacio, claveBorradorPrecios, guardarPorTandas, leerBorradorPrecios, motivoGuardado, type PrecioPorGuardar,
+} from '@/lib/precios-recepcion'
 import { INPUT_CLS, LABEL_CLS } from './producto-form'
 import { nombreConMedida, pesos, type RecepcionVista, type RenglonVista } from './recepcion-tipos'
 
@@ -20,16 +23,22 @@ const ivaDe = (r: RenglonVista) => ({
   ivaIncluido: r.producto!.iva_incluido,
   porcentajeIva: r.producto!.porcentaje_iva,
 })
+// Un solo aviso del guardado de todos: el siguiente reemplaza al anterior
+const AVISO = 'precios-recepcion'
+const productos = (n: number) => `${n} producto${n === 1 ? '' : 's'}`
 
 /**
  * Pestaña "Precios" (solo administrador): con un margen, sugiere el precio de cada producto con el costo nuevo y
- * propone el mayor entre el actual y el sugerido (en un producto nuevo, el sugerido). Al aprobar se guardan el costo y
- * la referencia del proveedor y el precio de venta (aprobar_precios_recepcion).
+ * propone el mayor entre el actual y el sugerido (en un producto nuevo, el sugerido). Al guardar quedan el costo y la
+ * referencia del proveedor y el precio de venta (aprobar_precios_recepcion): cada producto con su botón, o todos los que
+ * faltan, por tandas. Lo escrito y no guardado queda como borrador en este equipo (localStorage, por recepción y persona):
+ * cambiar de pestaña, recargar o actualizar la app no lo pierde.
  */
-export function RecepcionPrecios({ recepcion, renglones, margenDefault }: {
+export function RecepcionPrecios({ recepcion, renglones, margenDefault, usuarioId }: {
   recepcion: RecepcionVista
   renglones: RenglonVista[]
   margenDefault: number
+  usuarioId: string
 }) {
   const supabase = useMemo(() => createClient(), [])
   const router = useRouter()
@@ -38,10 +47,11 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault }: {
   const pendientes = renglones.length - conProducto.length
   const [margen, setMargen] = useState(String(margenDefault))
   const margenNum = Number(margen)
-  const margenValido = margenNum >= 0 && margenNum < 100
+  const margenValido = margen.trim() !== '' && margenNum >= 0 && margenNum < 100
 
-  const sugeridoDe = (r: RenglonVista, m: number) =>
-    preciosDelRenglon(r.costo_unitario, recepcion.costos_con_iva, ivaDe(r), m, r.producto!.precio_venta).sugerido
+  const costosConIva = recepcion.costos_con_iva
+  const sugeridoDe = useCallback((r: RenglonVista, m: number) =>
+    preciosDelRenglon(r.costo_unitario, costosConIva, ivaDe(r), m, r.producto!.precio_venta).sugerido, [costosConIva])
 
   // Precio de cada renglón: el que escribió el administrador o, si no, el propuesto (lo ya aprobado, mientras no pida
   // proponer de nuevo con otro margen)
@@ -50,54 +60,167 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault }: {
   const [editados, setEditados] = useState<Record<string, string>>({})
   // Margen propio de un renglón, mientras se escribe: manda sobre el general y calcula su precio
   const [margenes, setMargenes] = useState<Record<string, string>>({})
-  const [guardando, setGuardando] = useState(false)
-  const propuesta = (r: RenglonVista) => (!reproponer && r.precio_aprobado != null
-    ? String(r.precio_aprobado)
-    : String(precioPropuesto(r.producto!.precio_venta, sugeridoDe(r, margenAplicado), r.producto!.activo)))
+  // Lo guardado en esta visita, sin esperar a que la página pida los datos otra vez
+  const [guardados, setGuardados] = useState<Record<string, number>>({})
+  // De lo guardado, lo posterior a la última propuesta: conserva su precio
+  const [guardadosDespues, setGuardadosDespues] = useState<string[]>([])
+  const [ocupados, setOcupados] = useState<ReadonlySet<string>>(new Set())
+  const [progreso, setProgreso] = useState<{ van: number; total: number } | null>(null)
+
+  // Borrador en el navegador
+  const clave = claveBorradorPrecios(recepcion.id, usuarioId)
+  const [cargado, setCargado] = useState(false)
+  const [sinBorrador, setSinBorrador] = useState(false)
+  useEffect(() => {
+    try {
+      const b = editable ? leerBorradorPrecios(window.localStorage.getItem(clave), renglones.map(r => r.id)) : null
+      if (b) {
+        setEditados(b.editados)
+        setMargenes(b.margenes)
+        setMargen(b.margen)
+        setMargenAplicado(b.margenAplicado)
+        setReproponer(b.reproponer)
+        setGuardadosDespues(b.guardadosDespues)
+      }
+      if (!editable) window.localStorage.removeItem(clave)
+    } catch { /* sin almacenamiento: sigue sin borrador */ }
+    setCargado(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al abrir la pestaña
+  }, [])
+  useEffect(() => {
+    if (!cargado || !editable) return
+    const b = { editados, margenes, margen, margenAplicado, reproponer, guardadosDespues }
+    try {
+      if (borradorVacio(b, margenDefault)) window.localStorage.removeItem(clave)
+      else window.localStorage.setItem(clave, JSON.stringify(b))
+    } catch {
+      setSinBorrador(true)
+    }
+  }, [cargado, editable, clave, margenDefault, editados, margenes, margen, margenAplicado, reproponer, guardadosDespues])
+
+  const aprobadoDe = (r: RenglonVista) => guardados[r.id] ?? r.precio_aprobado
+  const despues = useMemo(() => new Set(guardadosDespues), [guardadosDespues])
+  const propuesta = (r: RenglonVista) => {
+    const aprobado = aprobadoDe(r)
+    return aprobado != null && (!reproponer || despues.has(r.id))
+      ? String(aprobado)
+      : String(precioPropuesto(r.producto!.precio_venta, sugeridoDe(r, margenAplicado), r.producto!.activo))
+  }
   const precios: Record<string, string> = Object.fromEntries(conProducto.map(r => [r.id, editados[r.id] ?? propuesta(r)]))
+  const porGuardar = conProducto.filter(r => aprobadoDe(r) == null || Number(aprobadoDe(r)) !== Number(precios[r.id]))
+  const guardando = progreso !== null
+
   // Al cambiar el precio, el margen vuelve a mostrar el que deja ese precio
-  const ponerPrecio = (id: string, valor: string) => {
+  const ponerPrecio = useCallback((id: string, valor: string) => {
     setEditados(prev => ({ ...prev, [id]: valor }))
     setMargenes(prev => { const { [id]: _quitado, ...resto } = prev; void _quitado; return resto })
-  }
-  const ponerMargen = (r: RenglonVista, valor: string) => {
+  }, [])
+  const ponerMargen = useCallback((r: RenglonVista, valor: string) => {
     setMargenes(prev => ({ ...prev, [r.id]: valor }))
     const m = margenEscrito(valor)
     const precio = m == null ? 0 : sugeridoDe(r, m)
     if (precio > 0) setEditados(prev => ({ ...prev, [r.id]: String(precio) }))
-  }
+  }, [sugeridoDe])
 
-  const proponerConMargen = () => {
+  const proponerConMargen = async () => {
     if (!margenValido) { toast.error('El margen debe estar entre 0 y 99'); return }
+    const escritos = Object.keys(editados).length
+    if (escritos > 0) {
+      const que = await elegir({
+        titulo: `Tienes ${escritos} precio${escritos === 1 ? '' : 's'} escrito${escritos === 1 ? '' : 's'} sin guardar`,
+        mensaje: `Al proponer con el ${margen} % puedes conservar lo que escribiste, y cambian solo los demás, o reemplazarlo todo.`,
+        tono: 'aviso',
+        enColumna: true,
+        opciones: [
+          { valor: 'conservar', texto: 'Conservar los que escribí', estilo: 'principal' },
+          { valor: 'reemplazar', texto: 'Reemplazar todos', estilo: 'peligro' },
+        ],
+      })
+      if (!que) return
+      if (que === 'reemplazar') { setEditados({}); setMargenes({}) }
+    }
     setMargenAplicado(margenNum)
     setReproponer(true)
-    setEditados({})
-    setMargenes({})
+    setGuardadosDespues([])
   }
 
-  const aprobar = async () => {
-    const lista = conProducto.map(r => ({ renglon_id: r.id, precio_venta: Number(precios[r.id] ?? '') }))
-    const malo = lista.find(p => !(p.precio_venta > 0))
-    if (malo) {
-      const r = conProducto.find(x => x.id === malo.renglon_id)!
-      toast.error(`Escribe el precio de "${nombreConMedida(r.producto!)}"`)
+  // Los datos de las demás pestañas se piden cuando se deja de guardar un momento, no con cada producto
+  const refresco = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const refrescarLuego = useCallback(() => {
+    if (refresco.current) clearTimeout(refresco.current)
+    refresco.current = setTimeout(() => { refresco.current = null; router.refresh() }, 1500)
+  }, [router])
+  useEffect(() => () => {
+    if (refresco.current) { clearTimeout(refresco.current); router.refresh() }
+  }, [router])
+
+  const enviar = useCallback(async (tanda: PrecioPorGuardar[]) => {
+    const { error } = await supabase.rpc('aprobar_precios_recepcion', { p_recepcion_id: recepcion.id, p_precios: tanda.map(p => ({ ...p })) })
+    return error
+  }, [supabase, recepcion.id])
+
+  // Quita del borrador lo que ya quedó en la base, salvo que se haya cambiado mientras se guardaba
+  const marcarGuardados = useCallback((tanda: PrecioPorGuardar[]) => {
+    const van = new Map(tanda.map(p => [p.renglon_id, p.precio_venta]))
+    setGuardados(prev => ({ ...prev, ...Object.fromEntries(van) }))
+    setGuardadosDespues(prev => [...new Set([...prev, ...van.keys()])])
+    setEditados(prev => Object.fromEntries(Object.entries(prev).filter(([id, v]) => van.get(id) !== Number(v))))
+    setMargenes(prev => Object.fromEntries(Object.entries(prev).filter(([id]) => !van.has(id))))
+  }, [])
+
+  const guardarUno = useCallback(async (r: RenglonVista, texto: string) => {
+    const precio = Number(texto)
+    if (!(precio > 0)) { toast.error(`Escribe el precio de "${nombreConMedida(r.producto!)}"`); return }
+    setOcupados(prev => new Set(prev).add(r.id))
+    const res = await guardarPorTandas([{ renglon_id: r.id, precio_venta: precio }], enviar, marcarGuardados)
+    setOcupados(prev => { const s = new Set(prev); s.delete(r.id); return s })
+    const motivo = res.corte ?? res.rechazados[0]?.mensaje
+    if (motivo) {
+      toast.error('No se guardó el precio', { description: `${nombreConMedida(r.producto!)}: ${motivoGuardado(motivo)}. Lo que escribiste sigue aquí.` })
+      return
+    }
+    toast.success(`Precio guardado: ${pesos(precio)}`, { description: nombreConMedida(r.producto!) })
+    refrescarLuego()
+  }, [enviar, marcarGuardados, refrescarLuego])
+
+  const guardarTodos = async () => {
+    const lista = porGuardar.map(r => ({ renglon_id: r.id, precio_venta: Number(precios[r.id] ?? '') })).filter(p => p.precio_venta > 0)
+    const sinPrecio = porGuardar.length - lista.length
+    if (lista.length === 0) {
+      const r = porGuardar[0]
+      toast.error(r ? `Escribe el precio de "${nombreConMedida(r.producto!)}"` : 'Todos los precios ya están guardados')
       return
     }
     const ok = await confirmar({
-      titulo: `¿Aprobar los precios de ${lista.length} producto${lista.length === 1 ? '' : 's'}?`,
-      mensaje: 'El precio de venta de cada producto cambia ya mismo en Ventas y en el inventario.',
+      titulo: `¿Aprobar los precios de ${productos(lista.length)}?`,
+      mensaje: 'El precio de venta de cada producto cambia ya mismo en Ventas y en el inventario.'
+        + (sinPrecio > 0 ? ` ${sinPrecio === 1 ? 'Un producto no tiene precio y queda' : `${sinPrecio} productos no tienen precio y quedan`} por fuera.` : ''),
       textoConfirmar: 'Aprobar precios',
     })
     if (!ok) return
-    setGuardando(true)
-    const { data, error } = await supabase.rpc('aprobar_precios_recepcion', { p_recepcion_id: recepcion.id, p_precios: lista })
-    setGuardando(false)
-    if (error) { toast.error('No se pudieron aprobar los precios', { description: error.message }); return }
-    toast.success(`Precios aprobados: ${data} producto${data === 1 ? '' : 's'}`, { description: 'Ya se puede contar la mercancía.' })
-    setReproponer(false)
-    setEditados({})
-    setMargenes({})
-    router.refresh()
+    setProgreso({ van: 0, total: lista.length })
+    const res = await guardarPorTandas(lista, enviar, (tanda, van) => {
+      marcarGuardados(tanda)
+      setProgreso({ van, total: lista.length })
+    })
+    setProgreso(null)
+    if (res.guardados.length > 0) refrescarLuego()
+    if (res.corte) {
+      toast.error(res.guardados.length > 0 ? `Se guardaron ${res.guardados.length} de ${lista.length} precios` : 'No se pudieron guardar los precios', {
+        description: `${motivoGuardado(res.corte)}. Los que faltan siguen escritos aquí: vuelve a tocar el botón para continuar.`,
+        id: AVISO,
+        duration: Infinity,
+      })
+    } else if (res.rechazados.length > 0) {
+      const primero = conProducto.find(r => r.id === res.rechazados[0].renglon_id)
+      toast.error(`Se guardaron ${res.guardados.length} de ${lista.length} precios`, {
+        description: `Falta ${primero ? nombreConMedida(primero.producto!) : 'un producto'}: ${res.rechazados[0].mensaje}${res.rechazados.length > 1 ? ` (y ${res.rechazados.length - 1} más)` : ''}`,
+        id: AVISO,
+        duration: Infinity,
+      })
+    } else {
+      toast.success(`Precios aprobados: ${productos(res.guardados.length)}`, { id: AVISO, description: 'Ya se puede contar la mercancía.' })
+    }
   }
 
   if (conProducto.length === 0) {
@@ -112,7 +235,7 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault }: {
             <Label htmlFor="recepcion-margen" className={LABEL_CLS}>Margen %</Label>
             <Input id="recepcion-margen" type="number" inputMode="decimal" min={0} max={99} step="0.5" value={margen} onChange={e => setMargen(e.target.value)} className={`h-11 ${INPUT_CLS}`} />
           </div>
-          <Button type="button" variant="outline" onClick={proponerConMargen} disabled={!editable}
+          <Button type="button" variant="outline" onClick={proponerConMargen} disabled={!editable || guardando}
             className="h-auto min-h-11 flex-1 border-enlace/40 bg-enlace/10 px-2 font-semibold whitespace-normal text-enlace hover:bg-enlace/15">
             Proponer precios
           </Button>
@@ -120,8 +243,9 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault }: {
         <details className="border-t border-linea text-sm text-suave">
           <summary className="min-h-11 cursor-pointer pt-3 font-semibold text-enlace">Cómo se proponen y aprueban los precios</summary>
           <p>Se propone el mayor entre el precio actual y el sugerido. Para productos nuevos se usa el sugerido. Puedes ajustar cada margen o precio.</p>
-          <p className="mt-2">Al aprobar se guardan el costo, la referencia de {recepcion.proveedor_nombre} y el precio de venta. Los productos nuevos quedan activos.</p>
-          <p className="mt-2">Para contar un renglón hace falta aprobar su precio. Repite la aprobación si cambia el costo o si agregas renglones.</p>
+          <p className="mt-2">Toca «Guardar» en cada producto, o el botón del final para guardar todos los que faltan. Quedan el costo, la referencia de {recepcion.proveedor_nombre} y el precio de venta. Los productos nuevos quedan activos.</p>
+          <p className="mt-2">Lo que escribes y no has guardado queda como borrador en este equipo, aunque cambies de pestaña o cierres la app.</p>
+          <p className="mt-2">Para contar un renglón hace falta guardar su precio. Vuelve a guardarlo si cambia el costo.</p>
         </details>
       </div>
 
@@ -132,75 +256,114 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault }: {
       )}
 
       <ul className="space-y-2">
-        {conProducto.map(r => {
-          const p = r.producto!
-          const precioNum = Number(precios[r.id] ?? '')
-          const propio = margenEscrito(margenes[r.id])
-          const calc = preciosDelRenglon(r.costo_unitario, recepcion.costos_con_iva, ivaDe(r), propio ?? (margenValido ? margenNum : margenDefault), precioNum)
-          const margenMostrado = margenes[r.id] ?? (calc.margen != null ? String(calc.margen) : '')
-          const cambioCosto = r.costo_anterior && r.costo_anterior > 0 && r.costo_unitario > 0
-            ? Math.round(((calc.costoNuevo - r.costo_anterior) / r.costo_anterior) * 1000) / 10 : null
-          const aprobado = r.precio_aprobado != null && Number(r.precio_aprobado) === precioNum
-          return (
-            <li key={r.id} className="space-y-3 rounded-2xl border border-linea bg-superficie p-3 sm:p-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <MiniaturaProducto url={p.imagen_url} nombre={p.nombre} tam="sm" />
-                <Link href={`/dashboard/inventario/${p.id}`} className="min-w-32 flex-1 text-base leading-tight font-bold wrap-anywhere text-tinta hover:underline">{nombreConMedida(p)}</Link>
-                {!p.activo && <span className="rounded-full border border-brand-blue/40 px-2 py-0.5 text-xs font-semibold text-enlace">Nuevo: se activa al aprobar</span>}
-                {aprobado && <span className="inline-flex items-center gap-1 text-xs text-entra"><CheckCircle2 className="h-3.5 w-3.5" />Aprobado</span>}
-              </div>
-              <p className="flex flex-wrap items-center gap-1 text-sm text-suave">
-                Costo {r.costo_anterior ? pesos(r.costo_anterior) : 'nuevo'}
-                <ArrowRight className="h-3 w-3" />
-                <span className="text-tinta">{r.costo_unitario > 0 ? pesos(calc.costoNuevo) : 'sin costo (no cambia)'}</span>
-                {cambioCosto != null && cambioCosto !== 0 && (
-                  <span className={cambioCosto > 0 ? 'text-sale' : 'text-entra'}>({cambioCosto > 0 ? '+' : ''}{cambioCosto} %)</span>
-                )}
-                {p.tiene_iva && <span>· {p.iva_incluido ? 'con IVA' : 'sin IVA'}</span>}
-              </p>
-              <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-end gap-2 border-t border-linea pt-2 sm:grid-cols-[1fr_1fr_1fr_1.5fr]">
-                <div>
-                  <p className={LABEL_CLS}>Actual</p>
-                  <p className="cifra flex min-h-11 items-center text-xl font-bold wrap-anywhere text-tinta">{pesos(p.precio_venta)}</p>
-                </div>
-                <div>
-                  <p className={LABEL_CLS}>Sugerido</p>
-                  {calc.sugerido > 0 && editable ? (
-                    <button type="button" onClick={() => ponerPrecio(r.id, String(calc.sugerido))}
-                      className="cifra min-h-11 rounded-xl bg-enlace/10 px-2 text-xl font-bold text-enlace hover:underline" title="Usar este precio">{pesos(calc.sugerido)}</button>
-                  ) : <p className="text-sm text-steel-500">{calc.sugerido > 0 ? pesos(calc.sugerido) : '—'}</p>}
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor={`margen-${r.id}`} className={LABEL_CLS}>Margen %</Label>
-                  <Input id={`margen-${r.id}`} type="number" inputMode="decimal" min={0} max={99} step="0.5" value={margenMostrado} disabled={!editable || !(r.costo_unitario > 0)}
-                    onChange={e => ponerMargen(r, e.target.value)} className={`h-11 ${INPUT_CLS} ${calc.margen != null && calc.margen < 0 ? 'text-sale' : ''}`} />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor={`precio-${r.id}`} className={LABEL_CLS}>Precio nuevo</Label>
-                  <Input id={`precio-${r.id}`} type="number" inputMode="decimal" min={0} step={50} value={precios[r.id] ?? ''} disabled={!editable}
-                    onChange={e => ponerPrecio(r.id, e.target.value)} className={`${INPUT_CLS} cifra h-12 border-enlace/50 bg-enlace/10 px-3 text-2xl font-bold`} />
-                </div>
-              </div>
-              <p className="text-sm text-suave">
-                {calc.margen != null && calc.margen < 0 && <span className="font-semibold text-sale">Queda bajo el costo. </span>}
-                {margenes[r.id] != null && propio == null && <span className="font-semibold text-sale">El margen va de 0 a 99. </span>}
-                {margenes[r.id] != null && propio != null && calc.margen != null && Math.abs(calc.margen - propio) >= 0.1 && (
-                  <span>Con el precio redondeado, el margen queda en {calc.margen.toLocaleString('es-CO')} %. </span>
-                )}
-                {p.vender_por_fraccion && <span>Se vende por fracción: revisa su precio por {p.medida_venta || 'unidad de medida'} en Editar producto. </span>}
-                {r.tiene_tramos && <span>Tiene precios por cantidad: revísalos en Editar producto.</span>}
-              </p>
-            </li>
-          )
-        })}
+        {conProducto.map(r => (
+          <FilaPrecio key={r.id} r={r} costosConIva={costosConIva} precio={precios[r.id] ?? ''} margenPropio={margenes[r.id]}
+            margenGeneral={margenValido ? margenNum : margenDefault} aprobado={aprobadoDe(r)} editable={editable}
+            ocupado={ocupados.has(r.id)} bloqueado={guardando} onPrecio={ponerPrecio} onMargen={ponerMargen} onGuardar={guardarUno} />
+        ))}
       </ul>
 
       {editable && (
-        <Button type="button" onClick={aprobar} disabled={guardando}
-          className="h-12 w-full bg-brand-yellow text-base font-bold text-steel-900 hover:bg-brand-yellow hover:brightness-105">
-          {guardando ? 'Aprobando…' : 'Aprobar costos y precios'}
-        </Button>
+        <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 -mx-4 space-y-2 border-t border-linea bg-superficie/95 px-4 py-2 backdrop-blur lg:bottom-4 lg:mx-0 lg:rounded-2xl lg:border">
+          <p className="text-sm text-suave" aria-live="polite">
+            {progreso ? `Guardando: ${progreso.van} de ${progreso.total}. No cierres la app.`
+              : porGuardar.length === 0 ? 'Todos los precios están guardados.'
+              : `${conProducto.length - porGuardar.length} de ${conProducto.length} guardados. ${sinBorrador
+                ? 'Este navegador no deja guardar el borrador: guarda antes de salir.'
+                : 'Lo que falta queda como borrador en este equipo.'}`}
+          </p>
+          <Button type="button" onClick={guardarTodos} disabled={guardando || ocupados.size > 0 || porGuardar.length === 0}
+            className="h-12 w-full bg-brand-yellow text-base font-bold text-steel-900 hover:bg-brand-yellow hover:brightness-105">
+            {progreso ? `Guardando ${progreso.van} de ${progreso.total}…`
+              : porGuardar.length === 0 ? 'Precios aprobados' : `Aprobar costos y precios (${porGuardar.length})`}
+          </Button>
+        </div>
       )}
     </div>
   )
 }
+
+/** Un producto de la lista. Con `memo`: al escribir en uno no se dibujan otra vez los cientos restantes. */
+const FilaPrecio = memo(function FilaPrecio({ r, costosConIva, precio, margenPropio, margenGeneral, aprobado, editable, ocupado, bloqueado, onPrecio, onMargen, onGuardar }: {
+  r: RenglonVista
+  costosConIva: boolean
+  precio: string
+  /** Margen escrito en este renglón, si lo hay */
+  margenPropio: string | undefined
+  margenGeneral: number
+  aprobado: number | null
+  editable: boolean
+  ocupado: boolean
+  /** Se están guardando todos */
+  bloqueado: boolean
+  onPrecio: (id: string, valor: string) => void
+  onMargen: (r: RenglonVista, valor: string) => void
+  onGuardar: (r: RenglonVista, precio: string) => void
+}) {
+  const p = r.producto!
+  const precioNum = Number(precio)
+  const propio = margenEscrito(margenPropio)
+  const calc = preciosDelRenglon(r.costo_unitario, costosConIva, ivaDe(r), propio ?? margenGeneral, precioNum)
+  const margenMostrado = margenPropio ?? (calc.margen != null ? String(calc.margen) : '')
+  const cambioCosto = r.costo_anterior && r.costo_anterior > 0 && r.costo_unitario > 0
+    ? Math.round(((calc.costoNuevo - r.costo_anterior) / r.costo_anterior) * 1000) / 10 : null
+  const guardado = aprobado != null && Number(aprobado) === precioNum
+  return (
+    <li className="space-y-3 rounded-2xl border border-linea bg-superficie p-3 sm:p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <MiniaturaProducto url={p.imagen_url} nombre={p.nombre} tam="sm" />
+        <Link href={`/dashboard/inventario/${p.id}`} className="min-w-32 flex-1 text-base leading-tight font-bold wrap-anywhere text-tinta hover:underline">{nombreConMedida(p)}</Link>
+        {!p.activo && aprobado == null && <span className="rounded-full border border-brand-blue/40 px-2 py-0.5 text-xs font-semibold text-enlace">Nuevo: se activa al guardar</span>}
+        {guardado && <span className="inline-flex items-center gap-1 text-sm font-semibold text-entra"><CheckCircle2 className="size-4" aria-hidden />Guardado</span>}
+      </div>
+      <p className="flex flex-wrap items-center gap-1 text-sm text-suave">
+        Costo {r.costo_anterior ? pesos(r.costo_anterior) : 'nuevo'}
+        <ArrowRight className="h-3 w-3" />
+        <span className="text-tinta">{r.costo_unitario > 0 ? pesos(calc.costoNuevo) : 'sin costo (no cambia)'}</span>
+        {cambioCosto != null && cambioCosto !== 0 && (
+          <span className={cambioCosto > 0 ? 'text-sale' : 'text-entra'}>({cambioCosto > 0 ? '+' : ''}{cambioCosto} %)</span>
+        )}
+        {p.tiene_iva && <span>· {p.iva_incluido ? 'con IVA' : 'sin IVA'}</span>}
+      </p>
+      <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-end gap-2 border-t border-linea pt-2 sm:grid-cols-[1fr_1fr_1fr_1.5fr]">
+        <div>
+          <p className={LABEL_CLS}>Actual</p>
+          <p className="cifra flex min-h-11 items-center text-xl font-bold wrap-anywhere text-tinta">{pesos(p.precio_venta)}</p>
+        </div>
+        <div>
+          <p className={LABEL_CLS}>Sugerido</p>
+          {calc.sugerido > 0 && editable ? (
+            <button type="button" disabled={bloqueado} onClick={() => onPrecio(r.id, String(calc.sugerido))}
+              className="cifra min-h-11 rounded-xl bg-enlace/10 px-2 text-xl font-bold text-enlace hover:underline" title="Usar este precio">{pesos(calc.sugerido)}</button>
+          ) : <p className="text-sm text-steel-500">{calc.sugerido > 0 ? pesos(calc.sugerido) : '—'}</p>}
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`margen-${r.id}`} className={LABEL_CLS}>Margen %</Label>
+          <Input id={`margen-${r.id}`} type="number" inputMode="decimal" min={0} max={99} step="0.5" value={margenMostrado} disabled={!editable || bloqueado || !(r.costo_unitario > 0)}
+            onChange={e => onMargen(r, e.target.value)} className={`h-11 ${INPUT_CLS} ${calc.margen != null && calc.margen < 0 ? 'text-sale' : ''}`} />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`precio-${r.id}`} className={LABEL_CLS}>Precio nuevo</Label>
+          <Input id={`precio-${r.id}`} type="number" inputMode="decimal" min={0} step={50} value={precio} disabled={!editable || bloqueado}
+            onChange={e => onPrecio(r.id, e.target.value)} className={`${INPUT_CLS} cifra h-12 border-enlace/50 bg-enlace/10 px-3 text-2xl font-bold`} />
+        </div>
+      </div>
+      <p className="text-sm text-suave">
+        {calc.margen != null && calc.margen < 0 && <span className="font-semibold text-sale">Queda bajo el costo. </span>}
+        {margenPropio != null && propio == null && <span className="font-semibold text-sale">El margen va de 0 a 99. </span>}
+        {margenPropio != null && propio != null && calc.margen != null && Math.abs(calc.margen - propio) >= 0.1 && (
+          <span>Con el precio redondeado, el margen queda en {calc.margen.toLocaleString('es-CO')} %. </span>
+        )}
+        {p.vender_por_fraccion && <span>Se vende por fracción: revisa su precio por {p.medida_venta || 'unidad de medida'} en Editar producto. </span>}
+        {r.tiene_tramos && <span>Tiene precios por cantidad: revísalos en Editar producto.</span>}
+      </p>
+      {editable && (
+        <Button type="button" variant="outline" onClick={() => onGuardar(r, precio)} disabled={bloqueado || ocupado}
+          aria-label={`Guardar el precio de ${nombreConMedida(p)}`}
+          className={`h-11 w-full rounded-xl font-bold ${guardado ? 'border-linea bg-transparent text-suave hover:bg-velo/5 hover:text-tinta' : 'border-enlace/40 bg-enlace/10 text-enlace hover:bg-enlace/15 hover:text-enlace'}`}>
+          {ocupado ? 'Guardando…' : guardado ? 'Volver a guardar' : 'Guardar'}
+        </Button>
+      )}
+    </li>
+  )
+})

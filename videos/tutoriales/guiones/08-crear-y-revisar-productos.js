@@ -1,4 +1,4 @@
-const { boton, texto, elegir } = require('./comun')
+const { boton, texto, elegir, estante } = require('./comun')
 const tarjeta = (p, n) => p.getByRole('button', { name: n }).first()
 module.exports = {
   id: '08-crear-y-revisar-productos', numero: 8, titulo: 'Crear, completar y revisar productos', serie: 'Para todo el equipo', rol: 'todos', usuario: 'jhon', inicio: '/dashboard/inventario',
@@ -30,7 +30,7 @@ module.exports = {
     { titulo: 'Revisar el catálogo', pasos: [
       { voz: 'La Revisión del catálogo dice qué productos se han comprobado en el último mes. La idea es revisar unos pocos cada día.', hacer: async (p, h) => { await h.corte(async () => { p.once('dialog', d => d.accept()); await p.goto(h.base + '/dashboard/inventario'); await p.waitForTimeout(500) }); await h.tocar(p.getByRole('link', { name: /Revisión del catálogo/ }).first()); await p.waitForURL('**/revision') } },
       { voz: 'Primero salen los que nunca se han revisado. Toca uno, y se abren todos sus datos.', hacer: async (p, h) => { await h.bajar(330, 1); await h.palabra('Toca uno', .1); await h.tocar(p.getByRole('link', { name: /^Broca - Para Metal/ }).first()); await p.waitForURL('**/editar**') } },
-      { voz: 'Ten el producto en la mano, y compara de arriba a abajo: la foto, la medida, la marca, dónde está, y cuántos hay de verdad.', hacer: async (p, h) => { await h.palabra('compara', 0); for (let i = 0; i < 4; i++) { await h.bajar(430, .9); await h.esperar(.35) } } },
+      { voz: 'Ten el producto en la mano, y compara de arriba a abajo: la foto, la medida, la marca, dónde está, y cuántos hay de verdad.', hacer: async (p, h) => { await h.palabra('compara', 0); await h.bajar(430, .9); await h.palabra('dónde está', .9); await h.acercar(estante(p), 130, 150); await h.palabra('cuántos hay', .5); await h.acercar(p.getByLabel(/^Stock Almacén/).first(), 200, 260); await h.senalar(p.getByLabel(/^Stock Almacén/).first(), 1.1) } },
       { voz: 'Corrige lo que esté mal, y al final toca: Revisado. Queda con la fecha y con tu nombre.', hacer: async (p, h) => { await h.bajar(3000, 1.4); await h.palabra('toca', .1); await h.tocar(boton(p, 'Revisado')); await h.esperar(1) }, pausa: 1 },
       { rol: 'admin', voz: 'Recuerda: en un producto que ya existe, el precio de venta sale bloqueado para el equipo. Si está mal, avísale a un administrador.' },
     ] },

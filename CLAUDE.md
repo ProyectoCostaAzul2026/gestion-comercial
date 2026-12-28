@@ -307,6 +307,11 @@ nómina).
   escrito). La medida debe empezar igual ("1/2" no trae "1-1/2"). Al marcar el último que coincidía se limpia para el siguiente.
   Cada tarjeta del conteo (de recepción y de inventario) trae «Ver ubicación» con el mapa en ventana (`UbicacionProducto` en
   `ubicacion-desplegable.tsx`).
+- **Guardar los precios de la recepción** (`recepcion-precios.tsx`, `src/lib/precios-recepcion.ts`, 2026-12-28): cada producto
+  tiene su botón «Guardar» y el del final guarda los que faltan por tandas de 40 (`guardarPorTandas`: lo ya guardado queda, dice
+  cuál rechazó la base y se detiene si no hay conexión). Lo escrito sin guardar es un borrador en `localStorage` por recepción y
+  persona. Necesita la migración `aprobar_precios_por_partes`. La API corta toda petición de más de 8 s: una lista larga se
+  manda siempre por partes.
 - **Margen por producto en la recepción**: en Precios, cada renglón tiene su margen y su precio (uno calcula el otro); el
   general solo propone. Al marcar se ve grande el precio de venta.
 - **Avisar al vendedor** (`enviar-proveedor.tsx`, `src/lib/mensaje-proveedor.ts`, `api/correo/proveedor`): la devolución o
