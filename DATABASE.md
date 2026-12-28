@@ -1981,7 +1981,7 @@ NULL. La tienda lo llama después de responder, solo cuando la búsqueda no enco
     2026-12-23): `mapa_completo()` (plantas, estructura, ubicaciones y conteos en una respuesta, sin los campos vacíos) y
     `mapa_conteos()` (por ubicación, total y por confirmar). `SECURITY INVOKER`: mandan las políticas de cada tabla.
 50. **Guardar precios de una recepción grande** (migraciones `tiempo_aprobar_precios`, aplicada el 2026-12-28, y
-    `aprobar_precios_por_partes`; SQL en `sql/` con esos nombres, prueba en `28_aprobar_precios_por_partes.sql`): la API cancela
+    `aprobar_precios_por_partes`, del mismo día; SQL en `sql/` con esos nombres, prueba en `28_aprobar_precios_por_partes.sql`): la API cancela
     toda petición de más de 8 s (error 57014, rol `authenticated`) y aprobar 681 renglones juntos tardaba más, así que no
     quedaba ninguno. La función tiene 60 s y acepta parte de los renglones; la app manda uno o tandas de 40. Toda RPC que
     recorra una lista sin tope debe recibirla por partes.
