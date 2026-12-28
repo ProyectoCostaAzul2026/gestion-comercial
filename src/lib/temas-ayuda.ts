@@ -666,7 +666,7 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
           'Aprueba los precios apenas estén transcritos los renglones: los empleados solo pueden contar un renglón cuando su precio está aprobado, para contar sabiendo el precio.',
           'En la pestaña Precios pon el margen y toca "Proponer precios". Se propone el mayor entre el precio actual y el sugerido, para no bajar precios sin querer; en un producto nuevo, el sugerido.',
           'Cada producto tiene además su propio margen: escríbelo y el precio se calcula solo, o escribe el precio y verás el margen que deja.',
-          'Revisa cada precio, el costo nuevo y el margen que deja. Toca "Guardar" en cada producto a medida que lo revisas, o "Aprobar costos y precios" al final para guardar todos los que faltan. Se guardan el costo y la referencia del proveedor y el precio de venta, y el cambio queda en el historial de precios.',
+          'Revisa cada precio, el costo nuevo y el margen que deja. Toca "Guardar" en cada producto a medida que lo revisas. El botón de abajo guarda juntos solo los precios que escribiste; un precio sugerido que no has tocado se guarda únicamente con el botón de su producto. Se guardan el costo y la referencia del proveedor y el precio de venta, y el cambio queda en el historial de precios.',
           'Lo que escribes y no has guardado queda como borrador en ese equipo: no se pierde al cambiar de pestaña, recargar o actualizar la app. En otro equipo no aparece hasta que lo guardes.',
           'Si después se agregan renglones o cambias el costo o el producto de uno, vuelve a aprobar: hasta entonces ese renglón no se puede contar.',
         ],

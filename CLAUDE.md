@@ -308,7 +308,7 @@ nómina).
   Cada tarjeta del conteo (de recepción y de inventario) trae «Ver ubicación» con el mapa en ventana (`UbicacionProducto` en
   `ubicacion-desplegable.tsx`).
 - **Guardar los precios de la recepción** (`recepcion-precios.tsx`, `src/lib/precios-recepcion.ts`, 2026-12-28): cada producto
-  tiene su botón «Guardar» y el del final guarda los que faltan por tandas de 40 (`guardarPorTandas`: lo ya guardado queda, dice
+  tiene su botón «Guardar» y el del final guarda solo los que se escribieron (nunca un sugerido sin tocar), por tandas de 40 (`guardarPorTandas`: lo ya guardado queda, dice
   cuál rechazó la base y se detiene si no hay conexión). Lo escrito sin guardar es un borrador en `localStorage` por recepción y
   persona. Necesita la migración `aprobar_precios_por_partes`. La API corta toda petición de más de 8 s: una lista larga se
   manda siempre por partes.
