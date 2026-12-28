@@ -11,10 +11,11 @@ import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { margenEscrito, precioPropuesto, preciosDelRenglon } from '@/lib/recepcion'
+import { coincideRenglon, margenEscrito, precioPropuesto, preciosDelRenglon } from '@/lib/recepcion'
 import {
   borradorVacio, claveBorradorPrecios, guardarPorTandas, leerBorradorPrecios, motivoGuardado, type PrecioPorGuardar,
 } from '@/lib/precios-recepcion'
+import { BuscadorRenglones } from './buscador-renglones'
 import { INPUT_CLS, LABEL_CLS } from './producto-form'
 import { nombreConMedida, pesos, type RecepcionVista, type RenglonVista } from './recepcion-tipos'
 
@@ -111,6 +112,34 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault, usuarioI
   // El botón del final guarda solo lo que se escribió: los sugeridos sin revisar se quedan pendientes
   const escritos = porGuardar.filter(r => editados[r.id] != null)
   const guardando = progreso !== null
+
+  // Buscador y «Solo los que faltan»: esconden sin desmontar, así que no se pierde lo escrito
+  const [busqueda, setBusqueda] = useState('')
+  const [soloFaltan, setSoloFaltan] = useState(false)
+  const campoBusqueda = useRef<HTMLInputElement>(null)
+  const lista = useRef<HTMLUListElement>(null)
+  const alturaPrevia = useRef<number | null>(null)
+  const buscando = busqueda.trim() !== ''
+  const coinciden = useMemo(() => new Set(renglones.filter(r => coincideRenglon(r, busqueda)).map(r => r.id)), [renglones, busqueda])
+  const faltan = new Set(porGuardar.map(r => r.id))
+  const visible = (r: RenglonVista) => coinciden.has(r.id) && (!soloFaltan || faltan.has(r.id))
+  const cuantosVisibles = conProducto.filter(visible).length
+  /** Los resultados se ven desde el primero; al borrar la búsqueda se vuelve a donde iba en la lista */
+  const buscar = (texto: string) => {
+    const empieza = !buscando && texto.trim() !== ''
+    if (empieza) alturaPrevia.current = window.scrollY
+    setBusqueda(texto)
+    requestAnimationFrame(() => {
+      if (texto.trim() === '') {
+        if (alturaPrevia.current != null) window.scrollTo({ top: alturaPrevia.current })
+        alturaPrevia.current = null
+      } else mostrarPrimero()
+    })
+  }
+  const mostrarPrimero = () => {
+    const ul = lista.current
+    if (ul && ul.getBoundingClientRect().top < 0) ul.scrollIntoView({ block: 'start' })
+  }
 
   // Al cambiar el precio, el margen vuelve a mostrar el que deja ese precio
   const ponerPrecio = useCallback((id: string, valor: string) => {
@@ -257,9 +286,28 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault, usuarioI
         </p>
       )}
 
-      <ul className="space-y-2">
+      <div className="sticky top-[calc(var(--alto-barra,3.5rem)+env(safe-area-inset-top))] z-20 -mx-1 space-y-1.5 bg-fondo px-1 py-2 lg:top-0">
+        <BuscadorRenglones ref={campoBusqueda} valor={busqueda} onCambio={buscar} etiqueta="Buscar producto para ponerle precio" />
+        <div className="flex min-h-11 items-center justify-between gap-3">
+          <p role="status" className="px-1 text-sm text-suave">
+            {!buscando && !soloFaltan ? productos(conProducto.length)
+              : cuantosVisibles > 0 ? `${productos(cuantosVisibles)}${soloFaltan ? ' sin guardar' : ''}`
+              : !buscando ? 'Todos los precios están guardados.'
+              : soloFaltan && conProducto.some(r => coinciden.has(r.id)) ? 'Los que coinciden ya están guardados.'
+              : 'Ningún producto de esta factura coincide. Prueba con otra palabra o con la referencia.'}
+          </p>
+          {editable && (
+            <button type="button" aria-pressed={soloFaltan} onClick={() => { setSoloFaltan(v => !v); requestAnimationFrame(mostrarPrimero) }}
+              className={`min-h-11 shrink-0 rounded-xl border px-3 text-sm font-semibold ${soloFaltan ? 'border-tinta bg-tinta text-fondo' : 'border-linea text-suave hover:bg-velo/5 hover:text-tinta'}`}>
+              Solo los que faltan
+            </button>
+          )}
+        </div>
+      </div>
+
+      <ul ref={lista} className="scroll-mt-44 space-y-2 lg:scroll-mt-32">
         {conProducto.map(r => (
-          <FilaPrecio key={r.id} r={r} costosConIva={costosConIva} precio={precios[r.id] ?? ''} margenPropio={margenes[r.id]}
+          <FilaPrecio key={r.id} r={r} oculto={!visible(r)} costosConIva={costosConIva} precio={precios[r.id] ?? ''} margenPropio={margenes[r.id]}
             margenGeneral={margenValido ? margenNum : margenDefault} aprobado={aprobadoDe(r)} editable={editable}
             ocupado={ocupados.has(r.id)} bloqueado={guardando} onPrecio={ponerPrecio} onMargen={ponerMargen} onGuardar={guardarUno} />
         ))}
@@ -289,8 +337,10 @@ export function RecepcionPrecios({ recepcion, renglones, margenDefault, usuarioI
 }
 
 /** Un producto de la lista. Con `memo`: al escribir en uno no se dibujan otra vez los cientos restantes. */
-const FilaPrecio = memo(function FilaPrecio({ r, costosConIva, precio, margenPropio, margenGeneral, aprobado, editable, ocupado, bloqueado, onPrecio, onMargen, onGuardar }: {
+const FilaPrecio = memo(function FilaPrecio({ r, oculto, costosConIva, precio, margenPropio, margenGeneral, aprobado, editable, ocupado, bloqueado, onPrecio, onMargen, onGuardar }: {
   r: RenglonVista
+  /** No coincide con lo que se busca */
+  oculto: boolean
   costosConIva: boolean
   precio: string
   /** Margen escrito en este renglón, si lo hay */
@@ -314,7 +364,7 @@ const FilaPrecio = memo(function FilaPrecio({ r, costosConIva, precio, margenPro
     ? Math.round(((calc.costoNuevo - r.costo_anterior) / r.costo_anterior) * 1000) / 10 : null
   const guardado = aprobado != null && Number(aprobado) === precioNum
   return (
-    <li className="space-y-3 rounded-2xl border border-linea bg-superficie p-3 sm:p-4">
+    <li className={`space-y-3 rounded-2xl border border-linea bg-superficie p-3 sm:p-4${oculto ? ' hidden!' : ''}`}>
       <div className="flex flex-wrap items-center gap-2">
         <MiniaturaProducto url={p.imagen_url} nombre={p.nombre} tam="sm" />
         <Link href={`/dashboard/inventario/${p.id}`} className="min-w-32 flex-1 text-base leading-tight font-bold wrap-anywhere text-tinta hover:underline">{nombreConMedida(p)}</Link>

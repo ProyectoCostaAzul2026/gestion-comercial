@@ -4,12 +4,13 @@ import { MiniaturaProducto } from '@/components/ui/producto-miniatura'
 import { useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from '@/lib/avisos'
-import { CheckCircle2, AlertTriangle, Clock, Store, Warehouse, Tag, ClipboardList, Pencil, Search, X } from 'lucide-react'
+import { CheckCircle2, AlertTriangle, Clock, Store, Warehouse, Tag, ClipboardList, Pencil } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { FotoInventario } from '@/components/ui/foto-inventario'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { BuscadorRenglones } from './buscador-renglones'
 import { coincideRenglon, diferenciaRenglon, motivoNoContable, textoReparto, unidadesBuenas, validarConteo } from '@/lib/recepcion'
 import { INPUT_CLS, LABEL_CLS } from './producto-form'
 import { UbicacionProducto } from './ubicacion-desplegable'
@@ -199,19 +200,7 @@ export function RecepcionConteo({ recepcion, renglones, esAdmin }: {
     <div className="flex flex-col gap-5">
       {renglones.length > 0 && (
         <div className="-order-2 sticky top-[calc(var(--alto-barra,3.5rem)+env(safe-area-inset-top))] z-20 -mx-1 -mb-2 space-y-1.5 bg-fondo px-1 py-2 lg:top-0">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-tenue" aria-hidden />
-            <Input ref={campoBusqueda} type="text" inputMode="search" enterKeyHint="search" autoComplete="off" value={busqueda}
-              onChange={e => setBusqueda(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
-              aria-label="Buscar producto para contar" placeholder="Nombre, medida o referencia"
-              className={`h-12 pl-10 pr-11 ${INPUT_CLS}`} />
-            {buscando && (
-              <button type="button" onClick={() => { setBusqueda(''); campoBusqueda.current?.focus() }} aria-label="Borrar búsqueda"
-                className="absolute right-0 top-0 grid size-12 place-items-center text-suave hover:text-tinta">
-                <X className="size-[18px]" aria-hidden />
-              </button>
-            )}
-          </div>
+          <BuscadorRenglones ref={campoBusqueda} valor={busqueda} onCambio={setBusqueda} etiqueta="Buscar producto para contar" />
           {buscando && (
             <p role="status" className="px-1 text-sm text-suave">
               {visibles.size === 0 ? 'Ningún producto de esta factura coincide. Prueba con otra palabra o con la referencia.'
