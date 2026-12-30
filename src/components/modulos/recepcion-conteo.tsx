@@ -3,7 +3,7 @@
 import { MiniaturaProducto } from '@/components/ui/producto-miniatura'
 import { useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { toast } from '@/lib/avisos'
+import { avisarConteoGuardado, toast } from '@/lib/avisos'
 import { CheckCircle2, AlertTriangle, Clock, Store, Warehouse, Tag, ClipboardList, Pencil } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { FotoInventario } from '@/components/ui/foto-inventario'
@@ -48,9 +48,10 @@ function FilaConteo({ renglon, onListo }: { renglon: RenglonVista; onListo: () =
     setGuardando(false)
     if (error) { toast.error(error.message); return }
     const movidas = Number(data ?? 0)
-    if (renglon.cantidad_contada == null) toast.success(buenas ? `Contado: entran ${textoReparto(validacion.reparto)}` : 'Contado sin ingreso al inventario')
-    else if (movidas !== 0 || renglon.cantidad_almacen !== validacion.reparto.almacen) toast.success(`Conteo corregido: ${textoReparto(validacion.reparto)}`)
-    else toast.success('Conteo guardado')
+    const nombre = renglon.producto ? nombreConMedida(renglon.producto) : renglon.descripcion
+    const corregido = renglon.cantidad_contada != null && (movidas !== 0 || renglon.cantidad_almacen !== validacion.reparto.almacen)
+    avisarConteoGuardado(`${nombre}: ${corregido ? 'corregido, ' : ''}${buenas ? textoReparto(validacion.reparto) : 'nada entra al inventario'}.`,
+      nContadas === renglon.cantidad_facturada)
     onListo()
     router.refresh()
   }
