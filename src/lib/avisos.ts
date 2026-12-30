@@ -39,3 +39,24 @@ export const toast = Object.assign(
     custom: sonner.custom,
   },
 )
+
+// El rojo pleno distingue este aviso de los errores, que llevan fondo normal y solo la franja y el ícono en rojo
+const ROJO = {
+  toast: 'bg-brand-red! border-brand-red! text-white!',
+  title: 'text-white! text-lg!',
+  description: 'text-white!',
+  icon: '[&>svg]:text-white!',
+  closeButton: 'text-white!',
+}
+let ultimoConteo: string | number | undefined
+
+/**
+ * Aviso «Conteo guardado» de la recepción: verde si las unidades son las de la factura y rojo si no (lo pidió el dueño así,
+ * para que se note y se vuelva a contar). Quita el anterior: al contar seguido no se amontonan.
+ */
+export function avisarConteoGuardado(detalle: string, cuadra: boolean) {
+  if (ultimoConteo !== undefined) sonner.dismiss(ultimoConteo)
+  ultimoConteo = cuadra
+    ? toast.success('Conteo guardado', { description: detalle })
+    : toast.warning('Conteo guardado', { description: `${detalle} No son las unidades de la factura: vuelve a contar.`, classNames: ROJO })
+}

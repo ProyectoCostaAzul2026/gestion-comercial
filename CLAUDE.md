@@ -178,7 +178,8 @@ nómina).
   tono, textoConfirmar })` o `elegir({ opciones })` de `src/components/ui/confirmar.tsx` (promesa; la ventana la dibuja
   `ProveedorConfirmaciones` en el layout raíz), nunca `window.confirm` ni "¿Seguro? Sí / No" en línea. Ventanas propias con
   `Dialogo`, `PieDialogo` y `DetalleDialogo` (`src/components/ui/dialogo.tsx`). Los avisos se importan de `@/lib/avisos`
-  (no de `sonner`): título corto y el detalle en `description`; la duración se calcula según lo largo del texto.
+  (no de `sonner`): título corto y el detalle en `description`; la duración se calcula según lo largo del texto. Marcar
+  un conteo de la recepción usa `avisarConteoGuardado`: verde si las unidades son las de la factura y fondo rojo si no.
 - **Botones y filtros parejos**: `rejilla-2` (dos columnas; si quedan impares, el último a lo ancho) y `rejilla-3` (tres
   columnas sin huecos en el celular; desde `sm` manda su `sm:grid-cols-*`), en `globals.css`. Filas de Guardar y Cancelar
   con `grid grid-cols-2`; fechas "desde" y "hasta" lado a lado con el mismo ancho.
